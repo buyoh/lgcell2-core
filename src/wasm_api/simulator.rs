@@ -174,13 +174,14 @@ fn convert_to_circuit_json(input: WasmCircuitInput) -> CircuitJson {
         .map(|(name, sub)| (name, convert_sub_circuit(sub)))
         .collect();
 
+    // Bug fix: CircuitJson から generators / testers を削除した際（7a12363）、
+    // ここでの初期化が残ったため wasm feature のビルドが E0560 で失敗していた。
+    // 既定の cargo test は wasm feature をビルドしないため検知できなかった。
+    // 削除済みフィールドの初期化を除去する。
     CircuitJson {
         wires,
         input: input_components,
         output: Vec::new(),
-        // バグ修正: コミット 7a12363 で CircuitJson から generators/testers フィールドが削除されたが、
-        // wasm feature 限定のこの箇所が追従しておらず E0560 でビルドが失敗していた。
-        // generator は input 配列に統合されているため、フィールド指定を削除して解消した。
         modules,
         subs,
     }

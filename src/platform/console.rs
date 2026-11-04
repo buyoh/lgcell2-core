@@ -54,11 +54,19 @@ impl Console for CrosstermConsole {
     }
 
     fn leave_alternate_screen(&mut self) -> Result<(), String> {
-        let mut out = stdout();
-        execute!(out, cursor::Show, LeaveAlternateScreen)
-            .map_err(|err| format!("failed to leave alternate screen: {err}"))?;
-
-        terminal::disable_raw_mode().map_err(|err| format!("failed to disable raw mode: {err}"))
+        // Bug fix: 以前は画面復帰の execute! が失敗すると `?` で抜け、
+        // disable_raw_mode() が呼ばれず端末が raw モードのまま残った。
+        // 全ステップを実行してから、エラーをまとめて返す。
+        run_restore_steps(
+            || {
+                execute!(stdout(), cursor::Show, LeaveAlternateScreen)
+                    .map_err(|err| format!("failed to leave alternate screen: {err}"))
+            },
+            || {
+                terminal::disable_raw_mode()
+                    .map_err(|err| format!("failed to disable raw mode: {err}"))
+            },
+        )
     }
 
     fn write_frame(&mut self, content: &str) -> Result<(), String> {
@@ -92,6 +100,23 @@ impl Console for CrosstermConsole {
     }
 }
 
+/// 端末復帰の各手順を、途中で失敗しても最後まで実行する。
+/// 失敗したものがあれば、そのメッセージを `; ` で連結して返す。
+fn run_restore_steps(
+    leave_screen: impl FnOnce() -> Result<(), String>,
+    disable_raw: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    let errors: Vec<String> = [leave_screen(), disable_raw()]
+        .into_iter()
+        .filter_map(Result::err)
+        .collect();
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors.join("; "))
+    }
+}
+
 fn read_key_event() -> Result<Option<KeyInput>, String> {
     let event = event::read().map_err(|err| format!("read event failed: {err}"))?;
     let Event::Key(key_event) = event else {
@@ -109,3 +134,7 @@ fn read_key_event() -> Result<Option<KeyInput>, String> {
 
     Ok(mapped)
 }
+
+#[cfg(test)]
+#[path = "console_tests.rs"]
+mod console_tests;

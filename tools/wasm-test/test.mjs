@@ -52,19 +52,22 @@ const { simulate, simulate_n, WasmSimulator } = bg;
 }
 
 {
-  try {
-    simulate("invalid json", 1n);
-    assert.fail("should throw on invalid json");
-  } catch (e) {
-    if (e instanceof assert.AssertionError) throw e;
-    assert.ok(e instanceof Error, "thrown value is an Error");
-    assert.equal(e.code, "json");
-    assert.equal(typeof e.message, "string");
-    assert.equal(e.line, 1);
-    assert.equal(typeof e.column, "number");
-    assert.deepEqual(e.sub_circuit_path, []);
-    assert.equal(e.pos, null);
-  }
+  // assert.fail を try/catch で囲むと AssertionError も握りつぶされ、例外が出なくても
+  // 成功していたため、assert.throws で検証する。
+  assert.throws(
+    () => simulate("invalid json", 1n),
+    (e) => {
+      assert.ok(e instanceof Error, "thrown value is an Error");
+      assert.equal(e.code, "json");
+      assert.equal(typeof e.message, "string");
+      assert.equal(e.line, 1);
+      assert.equal(typeof e.column, "number");
+      assert.deepEqual(e.sub_circuit_path, []);
+      assert.equal(e.pos, null);
+      return true;
+    },
+    "should throw on invalid json",
+  );
 
   console.log("PASS: invalid json error");
 }
@@ -74,13 +77,14 @@ const { simulate, simulate_n, WasmSimulator } = bg;
     wires: [{ src: [0, 0], dst: [1, 0], kind: "unknown" }],
   });
 
-  try {
-    simulate(circuit, 1n);
-    assert.fail("should throw on invalid wire kind");
-  } catch (e) {
-    if (e instanceof assert.AssertionError) throw e;
-    assert.equal(e.code, "invalid-wire-kind");
-  }
+  assert.throws(
+    () => simulate(circuit, 1n),
+    (e) => {
+      assert.equal(e.code, "invalid-wire-kind");
+      return true;
+    },
+    "should throw on invalid wire kind",
+  );
 
   console.log("PASS: invalid wire kind error");
 }

@@ -55,11 +55,7 @@ impl CircuitBuilder {
 
     /// 回路を構築する。
     pub fn build(self) -> Result<Circuit, CircuitError> {
-        if self.modules.is_empty() {
-            Circuit::with_components(self.cells, self.wires, self.inputs, self.outputs)
-        } else {
-            Circuit::with_modules(self.cells, self.wires, self.inputs, self.outputs, self.modules)
-        }
+        Circuit::with_modules(self.cells, self.wires, self.inputs, self.outputs, self.modules)
     }
 }
 

@@ -8,12 +8,14 @@ use lgcell2_core::parser::json::{
 };
 use lgcell2_core::simulation::{Simulator, SimulatorSimple};
 
+/// simulation 型テストの `check.json` 全体。既定の tick 数とケース一覧を持つ。
 #[derive(serde::Deserialize)]
 struct CheckFile {
     ticks: usize,
     cases: Vec<TestCase>,
 }
 
+/// `check.json` の 1 ケース。初期値、ケース固有の Input/Output、期待値を持つ。
 #[derive(serde::Deserialize)]
 struct TestCase {
     name: String,
@@ -26,19 +28,10 @@ struct TestCase {
     #[serde(default)]
     output: Vec<OutputCaseJson>,
     #[serde(default)]
-    generators: Vec<GeneratorJson>,
-    #[serde(default)]
     expected: BTreeMap<String, bool>,
 }
 
-#[derive(serde::Deserialize)]
-struct GeneratorJson {
-    target: [i32; 2],
-    pattern: String,
-    #[serde(default, rename = "loop")]
-    is_loop: bool,
-}
-
+/// ケース固有の Input コンポーネント。circuit.json の input と target 単位でマージする。
 #[derive(serde::Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum InputCaseJson {
@@ -50,6 +43,7 @@ enum InputCaseJson {
     },
 }
 
+/// ケース固有の Output コンポーネント。circuit.json の output と target 単位でマージする。
 #[derive(serde::Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum OutputCaseJson {
@@ -66,18 +60,18 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
     // 1. circuit.json を読み込み JSON モデルとしてパース
     let circuit_path = format!("resources/tests/{}/circuit.json", test_dir);
     let circuit_content = std::fs::read_to_string(&circuit_path)
-        .unwrap_or_else(|_| panic!("Failed to read {}", circuit_path));
+        .unwrap_or_else(|e| panic!("Failed to read {}: {}", circuit_path, e));
 
     let circuit_json: CircuitJson = serde_json::from_str(&circuit_content)
-        .unwrap_or_else(|_| panic!("Failed to parse {}", circuit_path));
+        .unwrap_or_else(|e| panic!("Failed to parse {}: {}", circuit_path, e));
 
     // 2. check.json を読み込みテストケースを取得
     let check_path = format!("resources/tests/{}/check.json", test_dir);
     let check_content = std::fs::read_to_string(&check_path)
-        .unwrap_or_else(|_| panic!("Failed to read {}", check_path));
+        .unwrap_or_else(|e| panic!("Failed to read {}: {}", check_path, e));
 
     let check: CheckFile = serde_json::from_str(&check_content)
-        .unwrap_or_else(|_| panic!("Failed to parse {}/check.json", test_dir));
+        .unwrap_or_else(|e| panic!("Failed to parse {}: {}", check_path, e));
 
     // ケース名に一致するテストケースを取得
     let test_case = check
@@ -101,7 +95,6 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
             &circuit_json,
             &test_case.input,
             &test_case.output,
-            &test_case.generators,
         )
         .unwrap_or_else(|e| panic!("Failed to build circuit for test case {}: {}", case_name, e))
     };
@@ -148,7 +141,6 @@ fn build_circuit_with_case_inputs(
     circuit_json: &CircuitJson,
     case_inputs: &[InputCaseJson],
     case_outputs: &[OutputCaseJson],
-    case_generators: &[GeneratorJson],
 ) -> Result<Circuit, ParseError> {
     let mut cells = BTreeSet::new();
     let mut wires = Vec::with_capacity(circuit_json.wires.len());
@@ -199,15 +191,6 @@ fn build_circuit_with_case_inputs(
         }
     }
 
-    for generator in case_generators {
-        let target = Pos::new(generator.target[0], generator.target[1]);
-        let pattern = parse_pattern(&generator.pattern)?;
-        inputs_by_target.insert(
-            target,
-            Input::Generator(Generator::new(target, pattern, generator.is_loop)),
-        );
-    }
-
     let mut outputs_by_target: BTreeMap<Pos, Output> = BTreeMap::new();
     for output in &circuit_json.output {
         match output {
@@ -252,8 +235,14 @@ fn parse_pos(pos_str: &str) -> Pos {
     let parts: Vec<&str> = pos_str.split(',').collect();
     assert!(parts.len() == 2, "Invalid position format: {}", pos_str);
 
-    let x: i32 = parts[0].trim().parse().expect("Invalid x coordinate");
-    let y: i32 = parts[1].trim().parse().expect("Invalid y coordinate");
+    let x: i32 = parts[0]
+        .trim()
+        .parse()
+        .unwrap_or_else(|e| panic!("Invalid x coordinate in '{}': {}", pos_str, e));
+    let y: i32 = parts[1]
+        .trim()
+        .parse()
+        .unwrap_or_else(|e| panic!("Invalid y coordinate in '{}': {}", pos_str, e));
     Pos::new(x, y)
 }
 
@@ -261,12 +250,13 @@ fn parse_pos(pos_str: &str) -> Pos {
 pub fn test_validation_case(test_dir: &str) {
     let circuit_path = format!("resources/tests/{}/circuit.json", test_dir);
     let circuit_content = std::fs::read_to_string(&circuit_path)
-        .unwrap_or_else(|_| panic!("Failed to read {}", circuit_path));
+        .unwrap_or_else(|e| panic!("Failed to read {}: {}", circuit_path, e));
 
     let expected_path = format!("resources/tests/{}/expected.json", test_dir);
     let expected_content = std::fs::read_to_string(&expected_path)
-        .unwrap_or_else(|_| panic!("Failed to read {}", expected_path));
+        .unwrap_or_else(|e| panic!("Failed to read {}: {}", expected_path, e));
 
+    /// parse_error 型テストの `expected.json`。エラーメッセージに含まれるべき部分文字列を持つ。
     #[derive(serde::Deserialize)]
     #[serde(deny_unknown_fields)]
     struct ExpectedError {
@@ -281,7 +271,7 @@ pub fn test_validation_case(test_dir: &str) {
     }
 
     let expected: ExpectedError = serde_json::from_str(&expected_content)
-        .unwrap_or_else(|_| panic!("Failed to parse {}", expected_path));
+        .unwrap_or_else(|e| panic!("Failed to parse {}: {}", expected_path, e));
 
     let result = parse_circuit_json(&circuit_content);
     let err = result.expect_err(&format!(

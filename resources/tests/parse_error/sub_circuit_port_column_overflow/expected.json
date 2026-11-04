@@ -1,0 +1,6 @@
+{
+  "error_contains": "port column constraint violated",
+  "code": "port-column-invalid",
+  "sub_circuit_path": ["wrap"],
+  "pos": [0, -2147483648]
+}

@@ -49,24 +49,6 @@ impl SimulatorSimple {
             .enumerate()
             .map(|(index, &pos)| (pos, index))
             .collect::<HashMap<_, _>>();
-        let last_output = TickOutput {
-            tick: None,
-            cells: match &output_format {
-                OutputFormat::AllCell => circuit
-                    .sorted_cells()
-                    .iter()
-                    .copied()
-                    .map(|pos| (pos, false))
-                    .collect(),
-                OutputFormat::ViewPort(rects) => circuit
-                    .sorted_cells()
-                    .iter()
-                    .copied()
-                    .filter(|pos| rects.iter().any(|rect| rect.contains(*pos)))
-                    .map(|pos| (pos, false))
-                    .collect(),
-            },
-        };
 
         // モジュール関連の事前計算
         let mut sub_simulators = Vec::new();
@@ -93,19 +75,26 @@ impl SimulatorSimple {
             }
         }
 
-        Self {
+        let mut simulator = Self {
             circuit,
             prev_cell_values: vec![false; cell_count],
             cell_values: vec![false; cell_count],
             cell_pos_to_index,
             tick: 0,
             cell_index: 0,
-            last_output,
+            last_output: TickOutput {
+                tick: None,
+                cells: HashMap::new(),
+            },
             output_format,
             sub_simulators,
             module_output_cells,
             module_triggers,
-        }
+        };
+        // 初期出力は build_output() で構築する（出力形式ごとの構築ロジックを 1 箇所にまとめる）。
+        // 構築直後は全セルが false、tick は未実行（None）なので、以前の個別の初期化と同じ結果になる。
+        simulator.last_output = simulator.build_output(None);
+        simulator
     }
 
     fn apply_inputs(&mut self) {

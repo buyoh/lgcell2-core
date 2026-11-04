@@ -230,3 +230,8 @@ tests:
     type: parse_error
     path: parse_error/sub_circuit_unused_invalid
     comment: "参照されない定義も検証され、定義名付きで報告される"
+
+  - name: validation_sub_circuit_port_column_overflow
+    type: parse_error
+    path: parse_error/sub_circuit_port_column_overflow
+    comment: "i32 境界をまたいでラップするポート列を拒否"

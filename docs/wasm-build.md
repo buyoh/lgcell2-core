@@ -18,7 +18,7 @@ Node.js（動作確認テスト用）も必要です。
 | Feature | 内容 | デフォルト |
 |---------|------|-----------|
 | `cli` | clap 等の CLI 専用依存 | 有効 |
-| `wasm` | wasm-bindgen / serde-wasm-bindgen | 無効 |
+| `wasm` | wasm-bindgen / tsify-next / serde-wasm-bindgen | 無効 |
 
 - `cargo build` / `cargo test` は `cli` feature が有効な状態で動作します（従来通り）。
 - WASM ビルドでは `--no-default-features --features wasm` を指定し、CLI 依存を除外します。
@@ -50,23 +50,30 @@ NO_DEBUG=true ./build-wasm.sh
 
 ```bash
 # release
-cargo build --release \
-  --target wasm32-unknown-unknown --lib \
-  --no-default-features --features wasm
 wasm-pack build --target bundler --no-default-features --features wasm
 
 # debug
-cargo build \
-  --target wasm32-unknown-unknown --lib \
-  --no-default-features --features wasm
 wasm-pack build --dev --out-dir pkg-dev --target bundler --no-default-features --features wasm
 ```
 
+wasm-pack は内部で `cargo build --lib --target wasm32-unknown-unknown` を実行するため、事前の `cargo build` は不要です。
+
 出力形式は `--target bundler`（ES Modules）です。
+
+コンパイルが通るかだけを確認する場合は、wasm-pack を使わずに次を実行します。
+
+```bash
+cargo check --no-default-features --features wasm --lib --target wasm32-unknown-unknown
+```
 
 ## WASM API
 
-`src/wasm_api.rs` で定義されるエクスポート関数:
+`src/wasm_api/` で定義されます。TypeScript の型定義はビルド後の `pkg/lgcell2_core.d.ts` に出力されます。
+
+- ステートレス API: `simulate` / `simulate_n`（`src/wasm_api/legacy.rs`）
+- ステートフル API: `WasmSimulator`（`src/wasm_api/simulator.rs`、型は `src/wasm_api/types.rs`）
+
+エラーはいずれも例外（`Error`）としてスローされます。
 
 ### `simulate(circuit_json: string, ticks: bigint): string`
 
@@ -92,6 +99,69 @@ const parsed = JSON.parse(result);
 const result = simulate_n(circuitJson, 3);
 const parsed = JSON.parse(result);
 ```
+
+### `WasmSimulator`
+
+回路を保持し、tick 単位またはセル単位（ステップ）で実行できるステートフルなシミュレータです。
+
+```javascript
+const sim = WasmSimulator.fromJson(circuitJson);
+const result = sim.run(3);           // 3 tick 実行して最終状態を返す
+console.log(result.tick, sim.currentTick);
+
+// UI をブロックしないよう、少しずつ進める
+const step = sim.runSteps(1000);
+if (!step.completed) {
+  // setTimeout 等で再度 runSteps を呼ぶ
+}
+
+sim.setCell(0, 0, true);
+const value = sim.getCell(1, 0);
+sim.free();
+```
+
+#### 構築
+
+| API | 説明 |
+|---|---|
+| `new WasmSimulator(input: WasmCircuitInput)` | 型付きの回路データから構築する |
+| `WasmSimulator.fromJson(circuitJson: string)` | 回路 JSON 文字列（[回路 JSON 仕様](spec/circuit-json.md)）から構築する |
+
+#### 実行・状態
+
+| API | 説明 |
+|---|---|
+| `run(ticks: number): WasmTickResult` | 指定 tick 数を実行し、最終状態を返す |
+| `runSteps(maxSteps: number): WasmStepRunResult` | 最大 `maxSteps` セル分だけ処理を進める。tick が完了した時点で止まり `completed: true` を返す |
+| `currentTick: number`（読み取り専用） | 完了した tick 数 |
+| `isUpdating: boolean`（読み取り専用） | tick の途中かどうか。`true` の間、`getState()` / `getCell()` は前 tick の値を含む |
+| `getState(): WasmCellState[]` | 全セルの状態を返す |
+| `getCell(x: number, y: number): boolean \| undefined` | 指定セルの値を返す。セルがなければ `undefined` |
+| `setCell(x: number, y: number, value: boolean): void` | 指定セルの値を設定する（入力注入用）。存在しないセルなら例外 |
+| `free(): void` | wasm 側のメモリを解放する |
+
+#### 入力型
+
+| 型 | フィールド |
+|---|---|
+| `WasmCircuitInput` | `wires: WasmWireInput[]`、`generators?: WasmGeneratorInput[]`、`modules?: WasmModuleInput[]`、`sub_circuits?: Map<string, WasmSubCircuitInput>` |
+| `WasmWireInput` | `src: [number, number]`、`dst: [number, number]`、`kind: "positive" \| "negative"` |
+| `WasmGeneratorInput` | `target: [number, number]`、`pattern: string`（`0` / `1` の列）、`loop?: boolean` |
+| `WasmModuleInput` | `type: string`（現状 `"sub"` のみ有効）、`sub_circuit: string \| undefined`、`input: [number, number][]`、`output: [number, number][]` |
+| `WasmSubCircuitInput` | `wires: WasmWireInput[]`、`sub_input: [number, number][]`、`sub_output: [number, number][]`、`modules?: WasmModuleInput[]` |
+
+#### 戻り値型
+
+| 型 | フィールド |
+|---|---|
+| `WasmTickResult` | `tick: number`、`cells: WasmCellState[]` |
+| `WasmStepRunResult` | `steps_executed: number`、`ticks_completed: number`（0 または 1）、`completed: boolean` |
+| `WasmCellState` | `x: number`、`y: number`、`value: boolean` |
+
+#### 既知の制約
+
+- `new WasmSimulator(input)` と `fromJson` では受け付ける回路の形が異なります。`new` は Input を `generators`、サブ回路を `sub_circuits` で受け取り、Output（Tester）は指定できません。`fromJson` は回路 JSON 仕様に従います。
+- `currentTick` は内部の tick 数を 32 ビットに切り詰めて返します。2^32 tick を超えると正しい値になりません。
 
 ## エラー
 
