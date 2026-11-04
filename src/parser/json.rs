@@ -226,12 +226,11 @@ fn topological_sort(subs: &HashMap<String, SubCircuitJson>) -> Result<Vec<String
     for (name, sub_def) in subs {
         let mut sub_deps = Vec::new();
         for module in &sub_def.modules {
-            if module.module_type == "sub" {
-                if let Some(ref sub_name) = module.sub_circuit {
-                    if !sub_deps.contains(&sub_name.as_str()) {
-                        sub_deps.push(sub_name.as_str());
-                    }
-                }
+            if module.module_type == "sub"
+                && let Some(ref sub_name) = module.sub_circuit
+                && !sub_deps.contains(&sub_name.as_str())
+            {
+                sub_deps.push(sub_name.as_str());
             }
         }
         deps.insert(name.as_str(), sub_deps);
@@ -261,13 +260,13 @@ fn topological_sort(subs: &HashMap<String, SubCircuitJson>) -> Result<Vec<String
         result.push(node.to_string());
         // node が構築された → node に依存しているサブ回路の in_degree を減らす
         for (&name, dep_list) in &deps {
-            if dep_list.contains(&node) {
-                if let Some(deg) = in_degree.get_mut(name) {
-                    *deg -= 1;
-                    if *deg == 0 {
-                        queue.push(name);
-                        queue.sort();
-                    }
+            if dep_list.contains(&node)
+                && let Some(deg) = in_degree.get_mut(name)
+            {
+                *deg -= 1;
+                if *deg == 0 {
+                    queue.push(name);
+                    queue.sort();
                 }
             }
         }
@@ -331,8 +330,8 @@ fn build_sub_circuit(
     }
 
     // ポート列制約検証
-    Circuit::validate_port_column_public(sub_input).map_err(ParseError::Circuit)?;
-    Circuit::validate_port_column_public(sub_output).map_err(ParseError::Circuit)?;
+    Circuit::validate_port_column(sub_input).map_err(ParseError::Circuit)?;
+    Circuit::validate_port_column(sub_output).map_err(ParseError::Circuit)?;
 
     // sub_output の x > sub_input の x
     if !sub_input.is_empty() && !sub_output.is_empty() && sub_output[0].x <= sub_input[0].x {
@@ -348,12 +347,7 @@ fn build_sub_circuit(
         modules.push(resolved);
     }
 
-    if modules.is_empty() {
-        Circuit::with_components(cells, wires, Vec::new(), Vec::new()).map_err(ParseError::from)
-    } else {
-        Circuit::with_modules(cells, wires, Vec::new(), Vec::new(), modules)
-            .map_err(ParseError::from)
-    }
+    Circuit::with_modules(cells, wires, Vec::new(), Vec::new(), modules).map_err(ParseError::from)
 }
 
 /// ModuleJson から ResolvedModule を構築する。

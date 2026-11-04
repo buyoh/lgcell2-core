@@ -52,12 +52,9 @@ const { simulate, simulate_n } = bg;
 }
 
 {
-  try {
-    simulate("invalid json", 1n);
-    assert.fail("should throw on invalid json");
-  } catch (_e) {
-    assert.ok(true, "error thrown for invalid json");
-  }
+  // assert.fail を try/catch で囲むと AssertionError も握りつぶされ、例外が出なくても
+  // 成功していたため、assert.throws で検証する。
+  assert.throws(() => simulate("invalid json", 1n), Error, "should throw on invalid json");
 
   console.log("PASS: invalid json error");
 }
@@ -67,12 +64,7 @@ const { simulate, simulate_n } = bg;
     wires: [{ src: [0, 0], dst: [1, 0], kind: "unknown" }],
   });
 
-  try {
-    simulate(circuit, 1n);
-    assert.fail("should throw on invalid wire kind");
-  } catch (_e) {
-    assert.ok(true, "error thrown for invalid wire kind");
-  }
+  assert.throws(() => simulate(circuit, 1n), Error, "should throw on invalid wire kind");
 
   console.log("PASS: invalid wire kind error");
 }

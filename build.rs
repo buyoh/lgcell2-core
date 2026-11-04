@@ -4,11 +4,14 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 
+/// `resources/tests/test-manifest.yaml` 全体。生成するテストの一覧を持つ。
 #[derive(Debug, Deserialize)]
 struct TestManifest {
     tests: Vec<TestCase>,
 }
 
+/// manifest の 1 エントリ。テスト名、種別（`simulation` / `parse_error`）、
+/// `resources/tests/` からの相対パスを持つ。
 #[derive(Debug, Deserialize)]
 struct TestCase {
     name: String,
@@ -50,37 +53,48 @@ fn generate_tests() {
     }
 }
 
+/// manifest の comment を生成コードのコメント行にする。
+/// 改行を含む場合も生成コードが壊れないよう、行ごとに `// ` を付ける。
+fn comment_lines(comment: Option<&str>) -> String {
+    comment
+        .map(|comment| {
+            comment
+                .lines()
+                .map(|line| format!("// {}\n", line))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn write_simulation_tests(f: &mut fs::File, test: &TestCase) {
-    let comment_line = if let Some(comment) = &test.comment {
-        format!("// {}\n", comment)
-    } else {
-        String::new()
-    };
+    let comment_line = comment_lines(test.comment.as_deref());
 
     // resources/tests/{path}/check.json を読み込んでケース名を抽出
     let check_path = format!("resources/tests/{}/check.json", test.path);
-    let check_content =
-        fs::read_to_string(&check_path).unwrap_or_else(|_| panic!("Failed to read {}", check_path));
+    let check_content = fs::read_to_string(&check_path)
+        .unwrap_or_else(|e| panic!("Failed to read {}: {}", check_path, e));
 
+    /// simulation 型テストの `check.json`。ケース名の抽出にのみ使う。
     #[derive(Deserialize)]
     struct CheckFile {
         cases: Vec<CaseEntry>,
     }
 
+    /// `check.json` の 1 ケース（名前のみ読む）。
     #[derive(Deserialize)]
     struct CaseEntry {
         name: String,
     }
 
     let check: CheckFile = serde_json::from_str(&check_content)
-        .unwrap_or_else(|_| panic!("Failed to parse {}", check_path));
+        .unwrap_or_else(|e| panic!("Failed to parse {}: {}", check_path, e));
 
     for case in check.cases {
         writeln!(
             f,
             r#"{}#[test]
 fn test_{}_{}_() {{
-    test_simulation_case("{}", "{}")
+    test_simulation_case({:?}, {:?})
 }}
 "#,
             comment_line, test.name, case.name, test.path, case.name
@@ -90,17 +104,13 @@ fn test_{}_{}_() {{
 }
 
 fn write_validation_test(f: &mut fs::File, test: &TestCase) {
-    let comment_line = if let Some(comment) = &test.comment {
-        format!("// {}\n", comment)
-    } else {
-        String::new()
-    };
+    let comment_line = comment_lines(test.comment.as_deref());
 
     writeln!(
         f,
         r#"{}#[test]
 fn test_{}_() {{
-    test_validation_case("{}")
+    test_validation_case({:?})
 }}
 "#,
         comment_line, test.name, test.path

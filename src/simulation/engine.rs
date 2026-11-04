@@ -86,7 +86,12 @@ pub trait Simulator {
     /// 指定 tick 数だけ進め、各 tick の状態を収集して返す。
     /// 呼び出し前後で更新完了状態が保証される。
     fn run_with_snapshots(&mut self, ticks: u64) -> Vec<TickOutput> {
-        let mut snapshots = Vec::with_capacity(ticks as usize);
+        // Bug fix: 以前は `Vec::with_capacity(ticks as usize)` で外部入力の tick 数のまま
+        // 事前確保しており、巨大な値で capacity overflow の panic や確保失敗の abort が起きた
+        // （wasm32 では `as usize` で上位ビットも切り捨てられた）。
+        // 事前確保をやめ、push に応じて伸長させる。
+        // tick 数の上限は別途検討する（docs-ai/task/code-review-2026-11-04/03）。
+        let mut snapshots = Vec::new();
         for _ in 0..ticks {
             self.tick();
             snapshots.push(self.last_output().clone());

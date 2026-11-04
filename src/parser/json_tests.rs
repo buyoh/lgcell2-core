@@ -7,11 +7,6 @@ fn output_cell(sim: &SimulatorSimple, pos: crate::circuit::Pos) -> Option<bool> 
     sim.last_output().cells.get(&pos).copied()
 }
 
-fn sim_cell_at(sim: &mut SimulatorSimple, pos: crate::circuit::Pos, ticks: u64) -> bool {
-    sim.run(ticks);
-    output_cell(sim, pos).unwrap_or(false)
-}
-
 #[test]
 fn parse_valid_json_to_circuit() {
     let input = r#"

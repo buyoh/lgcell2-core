@@ -296,8 +296,8 @@ fn verify_testers_detects_mismatch_after_tick() {
     let mismatches = sim.verify_testers();
     assert_eq!(mismatches.len(), 1);
     assert_eq!(mismatches[0].tick, 0);
-    assert_eq!(mismatches[0].expected, true);
-    assert_eq!(mismatches[0].actual, false);
+    assert!(mismatches[0].expected);
+    assert!(!mismatches[0].actual);
 }
 
 #[test]
@@ -388,7 +388,7 @@ impl SnapshotCacheProbeSimulator {
 impl Simulator for SnapshotCacheProbeSimulator {
     fn step(&mut self) -> StepResult {
         let pos = Pos::new(0, 0);
-        let value = self.tick % 2 == 0;
+        let value = self.tick.is_multiple_of(2);
         self.last_output = crate::simulation::TickOutput {
             tick: self.tick,
             cells: HashMap::from([(pos, value)]),
@@ -442,6 +442,72 @@ fn run_with_snapshots_uses_last_output_cache_per_tick() {
     assert_eq!(snapshots[1].tick, 1);
     assert_eq!(snapshots[2].tick, 2);
     assert_eq!(sim.last_output_calls.get(), 3);
+}
+
+/// 指定 tick に達したら決まったメッセージで panic するスタブ。
+/// `run_with_snapshots` に巨大な tick 数を渡しても、テストを短時間で打ち切るために使う。
+#[derive(Debug)]
+struct StopAfterTicksSimulator {
+    inner: SnapshotCacheProbeSimulator,
+    limit: u64,
+}
+
+impl Simulator for StopAfterTicksSimulator {
+    fn step(&mut self) -> StepResult {
+        if self.inner.tick >= self.limit {
+            panic!("stub: tick limit reached");
+        }
+        self.inner.step()
+    }
+
+    fn verify_testers(&self) -> Vec<crate::simulation::TesterResult> {
+        self.inner.verify_testers()
+    }
+
+    fn circuit(&self) -> &Circuit {
+        self.inner.circuit()
+    }
+
+    fn set_cell(&mut self, pos: Pos, value: bool) -> Result<(), crate::base::SimulationError> {
+        self.inner.set_cell(pos, value)
+    }
+
+    fn last_output(&self) -> &crate::simulation::TickOutput {
+        self.inner.last_output()
+    }
+
+    fn replay_tick(&mut self) {
+        self.inner.replay_tick();
+    }
+
+    fn current_tick(&self) -> u64 {
+        self.inner.current_tick()
+    }
+
+    fn current_cell(&self) -> Option<Pos> {
+        self.inner.current_cell()
+    }
+
+    fn set_output_format(&mut self, output_format: OutputFormat) {
+        self.inner.set_output_format(output_format);
+    }
+
+    fn is_updating(&self) -> bool {
+        self.inner.is_updating()
+    }
+}
+
+/// 修正前は `Vec::with_capacity(u64::MAX as usize)` が "capacity overflow" で panic していた。
+/// 修正後は事前確保せずに tick を進め、スタブの panic で打ち切られる。
+#[test]
+#[should_panic(expected = "stub: tick limit reached")]
+fn run_with_snapshots_does_not_preallocate_by_tick_count() {
+    let mut sim = StopAfterTicksSimulator {
+        inner: SnapshotCacheProbeSimulator::new(),
+        limit: 3,
+    };
+
+    sim.run_with_snapshots(u64::MAX);
 }
 
 // --- Module simulation tests ---

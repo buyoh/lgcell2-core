@@ -39,10 +39,8 @@ fn run_view_loop_with_config<C: Console>(
         render_once(&mut console, &renderer, &simulator, paused)?;
 
         loop {
-            if let Some(limit) = max_iterations {
-                if iterations >= limit {
-                    break;
-                }
+            if max_iterations.is_some_and(|limit| iterations >= limit) {
+                break;
             }
             iterations += 1;
 

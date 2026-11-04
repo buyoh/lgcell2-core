@@ -460,3 +460,54 @@ fn circuit_with_modules_multiple_ports_valid() {
     assert!(circuit.cells().contains(&Pos::new(2, 0)));
     assert!(circuit.cells().contains(&Pos::new(2, 1)));
 }
+
+/// sub_input / sub_output が 2 個ずつのサブ回路（2 ビット反転）。
+fn two_port_sub_circuit() -> Circuit {
+    let sub_cells = BTreeSet::from([
+        Pos::new(0, 0),
+        Pos::new(0, 1),
+        Pos::new(1, 0),
+        Pos::new(1, 1),
+    ]);
+    let sub_wires = vec![
+        Wire::new(Pos::new(0, 0), Pos::new(1, 0), WireKind::Negative),
+        Wire::new(Pos::new(0, 1), Pos::new(1, 1), WireKind::Negative),
+    ];
+    Circuit::new(sub_cells, sub_wires).expect("sub-circuit must be valid")
+}
+
+/// 修正前は `ports[0].y + i as i32` が i32 の上限を超え、debug では overflow の panic、
+/// release ではラップして連続していないポート列を受理していた。
+#[test]
+fn circuit_with_modules_rejects_port_column_wrapping_at_i32_boundary() {
+    let cells = BTreeSet::from([Pos::new(0, 0)]);
+    let wires = vec![];
+    let module = ResolvedModule::new(
+        two_port_sub_circuit(),
+        vec![Pos::new(1, i32::MAX), Pos::new(1, i32::MIN)],
+        vec![Pos::new(2, 0), Pos::new(2, 1)],
+        vec![Pos::new(0, 0), Pos::new(0, 1)],
+        vec![Pos::new(1, 0), Pos::new(1, 1)],
+    );
+
+    let err = Circuit::with_modules(cells, wires, Vec::new(), Vec::new(), vec![module])
+        .expect_err("must reject port column wrapping around i32 boundary");
+    assert!(matches!(err, crate::base::CircuitError::InvalidPortColumn));
+}
+
+#[test]
+fn circuit_with_modules_accepts_port_column_ending_at_i32_max() {
+    let cells = BTreeSet::from([Pos::new(0, 0)]);
+    let wires = vec![];
+    let module = ResolvedModule::new(
+        two_port_sub_circuit(),
+        vec![Pos::new(1, i32::MAX - 1), Pos::new(1, i32::MAX)],
+        vec![Pos::new(2, i32::MAX - 1), Pos::new(2, i32::MAX)],
+        vec![Pos::new(0, 0), Pos::new(0, 1)],
+        vec![Pos::new(1, 0), Pos::new(1, 1)],
+    );
+
+    let circuit = Circuit::with_modules(cells, wires, Vec::new(), Vec::new(), vec![module])
+        .expect("contiguous port column ending at i32::MAX must be valid");
+    assert_eq!(circuit.modules().len(), 1);
+}

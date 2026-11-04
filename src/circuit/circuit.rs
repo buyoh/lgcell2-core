@@ -242,27 +242,21 @@ impl Circuit {
         self.incoming.get(&dst).map(Vec::as_slice).unwrap_or(&[])
     }
 
-    /// ポート列制約を検証する（内部用）。
+    /// ポート列制約を検証する（クレート内でパーサーのサブ回路検証からも使う）。
     /// 全ポートが同一 x 座標で、y 座標が連続であることをチェック。
-    fn validate_port_column(ports: &[Pos]) -> Result<(), CircuitError> {
-        if ports.is_empty() {
+    pub(crate) fn validate_port_column(ports: &[Pos]) -> Result<(), CircuitError> {
+        let Some(first) = ports.first() else {
             return Ok(());
-        }
-        let x = ports[0].x;
-        for (i, port) in ports.iter().enumerate() {
-            if port.x != x {
-                return Err(CircuitError::InvalidPortColumn);
-            }
-            if port.y != ports[0].y + i as i32 {
+        };
+        // Bug fix: 以前は `ports[0].y + i as i32` で期待値を計算しており、
+        // i32 の境界付近の座標で debug では overflow の panic、release ではラップして
+        // 連続していないポート列を受理していた。隣接要素の差を i64 で比較する。
+        for pair in ports.windows(2) {
+            if pair[1].x != first.x || i64::from(pair[1].y) - i64::from(pair[0].y) != 1 {
                 return Err(CircuitError::InvalidPortColumn);
             }
         }
         Ok(())
-    }
-
-    /// ポート列制約を検証する（パーサーからのサブ回路検証用）。
-    pub fn validate_port_column_public(ports: &[Pos]) -> Result<(), CircuitError> {
-        Self::validate_port_column(ports)
     }
 }
 
