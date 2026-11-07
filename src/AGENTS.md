@@ -37,7 +37,7 @@ src/
 │   └── console.rs      #   Console trait と crossterm 実装
 ├── wasm_api/           # WASM エクスポート（wasm feature のみ。base, circuit, parser, simulation に依存）
 │   ├── simulator.rs    #   WasmSimulator（ステートフル API）
-│   ├── legacy.rs       #   simulate / simulate_n（JSON 文字列を返す旧 API）
+│   ├── legacy.rs       #   simulate（JSON 文字列を返す旧 API）
 │   ├── error.rs        #   ErrorInfo → throw する Error オブジェクト
 │   └── types.rs        #   TS 型を生成する入出力型（tsify）
 └── bin/lgcell2/        # CLI（cli feature のみ）

@@ -53,7 +53,7 @@ Negative ワイヤを 2 本束ねることで NAND ゲートを構成できま�
 
 | 用語 | 意味 | 使われる場所 |
 |---|---|---|
-| tick 番号 | 実行する（した）tick の 0 始まりの番号。最初の tick は tick 0 | JSON 出力の `ticks[].tick`（CLI 通常モード、WASM の `simulate` / `simulate_n`）、generator の `pattern[t]`、tester の `expected[t]` |
+| tick 番号 | 実行する（した）tick の 0 始まりの番号。最初の tick は tick 0 | JSON 出力の `ticks[].tick`（CLI 通常モード、WASM の `simulate`）、generator の `pattern[t]`、tester の `expected[t]` |
 | 完了 tick 数 | 完了した tick の数。初期状態は 0、tick 0 の完了後は 1 | View モードのステータスバー、WASM の `run()` の戻り値・`currentTick` |
 
 完了 tick 数が n のとき、次に実行する tick の番号は n です。

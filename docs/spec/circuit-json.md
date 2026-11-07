@@ -306,7 +306,7 @@ NOT ゲートの入力に generator で `0, 1` を与え、出力が `1, 0` に�
 
 ## シミュレーション出力
 
-CLI の通常モード（[cli.md](../cli.md)）と、WASM の旧 API `simulate` / `simulate_n`（[wasm-build.md](../wasm-build.md)）は、シミュレーション結果を次の JSON で返します。
+CLI の通常モード（[cli.md](../cli.md)）と、WASM の旧 API `simulate`（[wasm-build.md](../wasm-build.md)）は、シミュレーション結果を次の JSON で返します。
 
 ```json
 { "ticks": [ { "tick": 0, "cells": { "0,0": 0, "1,0": 1 } } ] }

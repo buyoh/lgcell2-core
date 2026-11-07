@@ -41,8 +41,9 @@ impl WasmSimulator {
     }
 
     /// 指定 tick 数を実行し、最終状態を返す。
-    pub fn run(&mut self, ticks: u32) -> WasmTickResult {
-        self.simulator.run(u64::from(ticks));
+    /// `ticks` は `u64`（JavaScript `BigInt`）。
+    pub fn run(&mut self, ticks: u64) -> WasmTickResult {
+        self.simulator.run(ticks);
         self.build_tick_result()
     }
 
@@ -69,11 +70,13 @@ impl WasmSimulator {
         }
     }
 
-    /// 現在の tick 番号を返す。
+    /// 現在の tick 番号を返す（JavaScript `BigInt`）。
     #[wasm_bindgen(js_name = "currentTick", getter)]
-    pub fn current_tick(&self) -> u32 {
-        // u64 → u32: Web 用途では 2^32 tick を超えることは想定しない
-        self.simulator.current_tick() as u32
+    pub fn current_tick(&self) -> u64 {
+        // Bug fix: 以前は u32 を返し、内部の u64 を `as u32` で黙って切り捨てていたため、
+        // 2^32 tick 以降に誤った値を返していた。
+        // tick は u64 のまま JS の BigInt として返す（docs-ai/done-task/wasm-tick-u64）。
+        self.simulator.current_tick()
     }
 
     /// tick 内の更新処理中かどうかを返す。
@@ -352,6 +355,19 @@ mod tests {
         assert_eq!(sim.current_tick(), 0);
         sim.run(2);
         assert_eq!(sim.current_tick(), 2);
+    }
+
+    #[test]
+    fn current_tick_returns_u64_matching_tick_result() {
+        // 回帰テスト: current_tick は以前 `as u32` で切り捨てていた。
+        // 戻り値を u64 で受けることで、型が u32 に戻るとコンパイルエラーになる。
+        let input = make_simple_input();
+        let mut sim = WasmSimulator::new(input).unwrap();
+        let result = sim.run(3);
+        let tick: u64 = sim.current_tick();
+        assert_eq!(tick, 3);
+        assert_eq!(tick, result.tick);
+        assert_eq!(tick, sim.build_tick_result().tick);
     }
 
     #[test]

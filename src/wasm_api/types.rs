@@ -77,8 +77,15 @@ pub struct WasmCellState {
 }
 
 /// tick 実行後の結果。
+/// `tick` は JavaScript では `bigint`。
+//
+// Bug fix: 以前は `large_number_types_as_bigints` を指定しておらず、`tick` は JS の
+// `number` になっていた。serde-wasm-bindgen の既定の設定では 2^53 − 1 を超える u64 は
+// シリアライズエラーとなり、tsify-next がそのエラーで panic していた（release では abort）。
+// `large_number_types_as_bigints` を指定し、常に `bigint` として変換する。
+// この属性は TS の型定義と変換設定の両方を決めるため、両者はずれない。
 #[derive(Debug, Serialize, Tsify)]
-#[tsify(into_wasm_abi)]
+#[tsify(into_wasm_abi, large_number_types_as_bigints)]
 pub struct WasmTickResult {
     pub tick: u64,
     pub cells: Vec<WasmCellState>,
@@ -88,7 +95,10 @@ pub struct WasmTickResult {
 #[derive(Debug, Serialize, Tsify)]
 #[tsify(into_wasm_abi)]
 pub struct WasmStepRunResult {
+    /// 実行したステップ（セル）数。`max_steps` 以下。
     pub steps_executed: u32,
+    /// 完了した tick 数。0 または 1（`completed` と同値）。
+    /// tick 番号が必要な場合は `currentTick` を使う。
     pub ticks_completed: u32,
     pub completed: bool,
 }
@@ -123,5 +133,29 @@ impl From<crate::base::ErrorInfo> for WasmErrorInfo {
             line: info.line,
             column: info.column,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // 回帰テスト: WasmTickResult.tick は既定の設定では 2^53 超でシリアライズエラーとなり
+    // tsify-next が panic していた。`large_number_types_as_bigints` が有効であれば、
+    // serde-wasm-bindgen 0.6.5 の `serialize_u64` は常に `Ok(BigInt)` を返す（ser.rs）。
+    // 2^53 超の値で実際に変換するには JS の実行環境が必要なため、ここでは属性が
+    // 有効であること（変換設定と TS の型定義）を確認する。
+
+    #[test]
+    fn tick_result_serializes_large_numbers_as_bigint() {
+        assert!(<WasmTickResult as Tsify>::SERIALIZATION_CONFIG.large_number_types_as_bigints);
+    }
+
+    #[test]
+    fn tick_result_declares_tick_as_bigint() {
+        let decl = <WasmTickResult as Tsify>::DECL;
+        // doc コメントにも `tick: bigint` が含まれるため、interface のフィールド宣言（`;` 付き）で確認する
+        assert!(decl.contains("tick: bigint;"), "unexpected DECL: {decl}");
+        assert!(!decl.contains("tick: number;"), "unexpected DECL: {decl}");
     }
 }

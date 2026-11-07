@@ -21,7 +21,7 @@ if (wasmInstance.exports.__wbindgen_start) {
   wasmInstance.exports.__wbindgen_start();
 }
 
-const { simulate, simulate_n, WasmSimulator } = bg;
+const { simulate, WasmSimulator } = bg;
 
 // simulate (BigInt)
 {
@@ -37,18 +37,31 @@ const { simulate, simulate_n, WasmSimulator } = bg;
   console.log("PASS: simulate (BigInt)");
 }
 
-// simulate_n (number)
+// simulate_n は削除された（tick を表す値は bigint に統一）
+{
+  assert.equal(bg.simulate_n, undefined, "simulate_n should not be exported");
+  console.log("PASS: simulate_n is not exported");
+}
+
+// WasmSimulator の tick は bigint
 {
   const circuit = JSON.stringify({
     wires: [{ src: [0, 0], dst: [1, 0], kind: "positive" }],
   });
+  const sim = WasmSimulator.fromJson(circuit);
 
-  const result = simulate_n(circuit, 3);
-  const parsed = JSON.parse(result);
+  const result = sim.run(3n);
+  assert.equal(typeof result.tick, "bigint", "WasmTickResult.tick is bigint");
+  assert.equal(typeof sim.currentTick, "bigint", "currentTick is bigint");
+  assert.equal(result.tick, 3n, "tick is 3n after run(3n)");
+  assert.equal(result.tick, sim.currentTick, "tick equals currentTick");
 
-  assert.ok(Array.isArray(parsed.ticks), "ticks is array");
-  assert.equal(parsed.ticks.length, 3, "3 ticks");
-  console.log("PASS: simulate_n (number)");
+  // number を渡すと TypeError（webui の追従漏れを検出できる）
+  assert.throws(() => sim.run(3), TypeError, "run(number) should throw TypeError");
+  assert.equal(sim.currentTick, 3n, "currentTick unchanged after rejected run");
+
+  sim.free();
+  console.log("PASS: WasmSimulator tick is bigint");
 }
 
 {
