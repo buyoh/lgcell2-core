@@ -70,10 +70,12 @@ cargo check --no-default-features --features wasm --lib --target wasm32-unknown-
 
 `src/wasm_api/` で定義されます。TypeScript の型定義はビルド後の `pkg/lgcell2_core.d.ts` に出力されます。
 
-- ステートレス API: `simulate` / `simulate_n`（`src/wasm_api/legacy.rs`）
+- ステートレス API: `simulate`（`src/wasm_api/legacy.rs`）
 - ステートフル API: `WasmSimulator`（`src/wasm_api/simulator.rs`、型は `src/wasm_api/types.rs`）
 
 エラーはいずれも例外（`Error`）としてスローされます。
+
+tick 番号・tick 数を表す値（`simulate` の `ticks`、`run` の `ticks`、`currentTick`、`WasmTickResult.tick`）はすべて `bigint` です。`number` を渡すと `TypeError` になります（ただし文字列や真偽値は `BigInt` に変換されて受け付けられるため、主な防御は TypeScript の型定義です）。
 
 ### `simulate(circuit_json: string, ticks: bigint): string`
 
@@ -91,22 +93,13 @@ const parsed = JSON.parse(result);
 // parsed.ticks[0].tick === 0
 ```
 
-### `simulate_n(circuit_json: string, ticks: number): string`
-
-`simulate` と同じ機能ですが、`ticks` を JavaScript の `number`（`u32` 範囲）で渡せます。
-
-```javascript
-const result = simulate_n(circuitJson, 3);
-const parsed = JSON.parse(result);
-```
-
 ### `WasmSimulator`
 
 回路を保持し、tick 単位またはセル単位（ステップ）で実行できるステートフルなシミュレータです。
 
 ```javascript
 const sim = WasmSimulator.fromJson(circuitJson);
-const result = sim.run(3);           // 3 tick 実行して最終状態を返す
+const result = sim.run(3n);          // 3 tick 実行して最終状態を返す（bigint）
 console.log(result.tick, sim.currentTick);
 
 // UI をブロックしないよう、少しずつ進める
@@ -131,9 +124,9 @@ sim.free();
 
 | API | 説明 |
 |---|---|
-| `run(ticks: number): WasmTickResult` | 指定 tick 数を実行し、最終状態を返す |
+| `run(ticks: bigint): WasmTickResult` | 指定 tick 数を実行し、最終状態を返す |
 | `runSteps(maxSteps: number): WasmStepRunResult` | 最大 `maxSteps` セル分だけ処理を進める。tick が完了した時点で止まり `completed: true` を返す |
-| `currentTick: number`（読み取り専用） | 完了した tick 数 |
+| `currentTick: bigint`（読み取り専用） | 完了した tick 数 |
 | `isUpdating: boolean`（読み取り専用） | tick の途中かどうか。`true` の間、`getState()` / `getCell()` は前 tick の値を含む |
 | `getState(): WasmCellState[]` | 全セルの状態を返す |
 | `getCell(x: number, y: number): boolean \| undefined` | 指定セルの値を返す。セルがなければ `undefined` |
@@ -154,14 +147,13 @@ sim.free();
 
 | 型 | フィールド |
 |---|---|
-| `WasmTickResult` | `tick: number`、`cells: WasmCellState[]` |
+| `WasmTickResult` | `tick: bigint`、`cells: WasmCellState[]` |
 | `WasmStepRunResult` | `steps_executed: number`、`ticks_completed: number`（0 または 1）、`completed: boolean` |
 | `WasmCellState` | `x: number`、`y: number`、`value: boolean` |
 
 #### 既知の制約
 
 - `new WasmSimulator(input)` と `fromJson` では受け付ける回路の形が異なります。`new` は Input を `generators`、サブ回路を `sub_circuits` で受け取り、Output（Tester）は指定できません。`fromJson` は回路 JSON 仕様に従います。
-- `currentTick` は内部の tick 数を 32 ビットに切り詰めて返します。2^32 tick を超えると正しい値になりません。
 
 ## テスト
 
@@ -184,5 +176,7 @@ node tools/wasm-test/test.mjs
 テスト内容:
 
 - 基本的なシミュレーション実行（tick 数の検証）
+- `simulate_n` が export されていないこと
+- `WasmSimulator` の `run` の戻り値の `tick` と `currentTick` が `bigint` であること、`run` に `number` を渡すと `TypeError` になること
 - 不正 JSON 入力でエラーが返ること
 - 不正ワイヤ種別でエラーが返ること

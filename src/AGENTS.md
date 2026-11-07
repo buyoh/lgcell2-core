@@ -37,7 +37,7 @@ src/
 ├── platform/               # cli feature のみ
 │   └── console.rs          # 端末操作の抽象 Console trait と CrosstermConsole
 ├── wasm_api/               # wasm feature のみ
-│   ├── legacy.rs           # simulate / simulate_n（ステートレス API）
+│   ├── legacy.rs           # simulate（ステートレス API）
 │   ├── simulator.rs        # WasmSimulator（ステートフル API）
 │   └── types.rs            # JS とやり取りする型（tsify）
 └── bin/lgcell2/            # CLI（cli feature）
@@ -101,7 +101,7 @@ platform    ──→ (内部依存なし)
 
 ### `wasm_api/` — wasm エクスポート（wasm feature）
 
-- **`simulate` / `simulate_n`**: 回路 JSON と tick 数から結果 JSON を返すステートレス API。
+- **`simulate`**: 回路 JSON と tick 数（`u64` / `bigint`）から結果 JSON を返すステートレス API。
 - **`WasmSimulator`**: JS 側から tick・ステップ単位で操作できるステートフル API。
 - 公開 API の一覧は `docs/wasm-build.md` を参照。
 
