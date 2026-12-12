@@ -67,6 +67,7 @@ WASM とネイティブ CLI で release 向けのプロファイルを分けて�
 
 `--profile` を付けずに `wasm-pack build` を実行すると、CLI 向けの `release` プロファイルが使われ、成果物が大きくなります。
 wasm-opt の引数は `[package.metadata.wasm-pack.profile.custom]` に書きます。wasm-pack は、`--profile` で指定したプロファイルに対して `profile.release` ではなく `profile.custom` を参照するためです。
+この挙動は wasm-pack 0.14.0 で確認しています。wasm-pack を更新したときは、`pkg/` の `.wasm` のサイズが変わっていないこと（`-Oz` が効いていること）を確認してください。
 
 wasm-pack は内部で `cargo build --lib --target wasm32-unknown-unknown` を実行するため、事前の `cargo build` は不要です。
 
