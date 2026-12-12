@@ -26,7 +26,7 @@ fn circuit_builds_incoming_index() {
 }
 
 #[test]
-fn circuit_keeps_sorted_cells() {
+fn circuit_keeps_cells_in_processing_order() {
     let cells = BTreeSet::from([Pos::new(1, 1), Pos::new(0, 3), Pos::new(1, -1)]);
 
     let circuit = Circuit::from_parts(cells, Vec::new(), Vec::new(), Vec::new(), Vec::new())
@@ -127,7 +127,7 @@ fn circuit_allows_reverse_direction_wires() {
 }
 
 #[test]
-fn circuit_with_generators_adds_targets_to_cells() {
+fn circuit_adds_generator_targets_to_cells() {
     let cells = sample_cells();
     let wires = vec![Wire::new(
         Pos::new(0, 0),
@@ -207,7 +207,7 @@ fn circuit_rejects_duplicate_output_target() {
     ));
 }
 
-// --- with_modules tests ---
+// --- モジュールを含む from_parts のテスト ---
 
 /// 定義 inverter（in=(0,0)、out=(1,0)）。
 fn inverter_def() -> Arc<SubCircuitDef> {
@@ -237,7 +237,7 @@ fn module(input: Pos, output: Pos) -> ModuleInstance {
 }
 
 #[test]
-fn circuit_with_modules_empty_modules() {
+fn circuit_from_parts_modules_empty_modules() {
     let cells = sample_cells();
     let wires = vec![Wire::new(
         Pos::new(0, 0),
@@ -251,7 +251,7 @@ fn circuit_with_modules_empty_modules() {
 }
 
 #[test]
-fn circuit_with_modules_valid() {
+fn circuit_from_parts_modules_valid() {
     let cells = BTreeSet::from([Pos::new(0, 0), Pos::new(1, 0)]);
     let wires = vec![Wire::new(
         Pos::new(0, 0),
@@ -272,7 +272,7 @@ fn circuit_with_modules_valid() {
 }
 
 #[test]
-fn circuit_with_modules_rejects_output_with_incoming_wire() {
+fn circuit_from_parts_modules_rejects_output_with_incoming_wire() {
     let cells = BTreeSet::from([Pos::new(0, 0), Pos::new(1, 0), Pos::new(2, 0)]);
     let wires = vec![
         Wire::new(Pos::new(0, 0), Pos::new(1, 0), WireKind::Negative),
@@ -294,7 +294,7 @@ fn circuit_with_modules_rejects_output_with_incoming_wire() {
 }
 
 #[test]
-fn circuit_with_modules_rejects_duplicate_output() {
+fn circuit_from_parts_modules_rejects_duplicate_output() {
     let cells = BTreeSet::from([Pos::new(0, 0), Pos::new(1, 0)]);
     let wires = vec![Wire::new(
         Pos::new(0, 0),
@@ -313,7 +313,7 @@ fn circuit_with_modules_rejects_duplicate_output() {
 }
 
 #[test]
-fn circuit_with_modules_rejects_output_on_generator_target() {
+fn circuit_from_parts_modules_rejects_output_on_generator_target() {
     let cells = BTreeSet::from([Pos::new(0, 0), Pos::new(1, 0)]);
     let inputs = vec![Input::Generator(
         Generator::new(Pos::new(2, 0), vec![true], false).unwrap(),
