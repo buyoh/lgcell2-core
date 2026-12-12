@@ -1,10 +1,10 @@
 use std::fs;
-use std::io::{self, Read};
+use std::io::{self, BufWriter, Read};
 use std::path::PathBuf;
 
 use clap::Parser;
 use lgcell2_core::parser::json::parse_circuit_json;
-use lgcell2_core::simulation::report::{output_json_to_string, simulate_to_output_json};
+use lgcell2_core::simulation::report::write_simulation_output;
 
 mod error;
 mod output;
@@ -69,9 +69,9 @@ fn run(cli: Cli) -> Result<(), CliError> {
         view::run_view_mode(circuit).map_err(CliError::View)?;
     } else {
         let ticks = cli.ticks.unwrap_or(100);
-        let output = simulate_to_output_json(circuit, ticks);
-        let output_str = output_json_to_string(&output).map_err(CliError::Output)?;
-        output::write_output(&mut io::stdout().lock(), &output_str)?;
+        // tick ごとに書き出す（全 tick をメモリに溜めない）。上限は設けない
+        let mut out = BufWriter::new(io::stdout().lock());
+        output::write_output(&mut out, |w| write_simulation_output(w, circuit, ticks))?;
     }
 
     Ok(())

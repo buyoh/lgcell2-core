@@ -123,6 +123,14 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             SimulationError::SetCellWhileUpdating(p()),
             "set-cell-while-updating",
         ),
+        (
+            SimulationError::OutputLimitExceeded {
+                ticks: 1,
+                cells: 1,
+                limit: 0,
+            },
+            "output-limit-exceeded",
+        ),
     ];
     let other = [(ErrorInfo::output("x").code, "output")];
 

@@ -97,6 +97,7 @@ tick 番号・tick 数を表す値（`simulate` の `ticks`、`run` の `ticks`�
 - `circuit_json` — 回路定義 JSON 文字列（[回路 JSON 仕様](spec/circuit-json.md) 参照）
 - `ticks` — シミュレーションする tick 数（`BigInt`）
 - 戻り値 — シミュレーション結果 JSON 文字列
+- 結果全体を文字列で返すため、出力の大きさ（`ticks` × ルートのセル数。セル数 0 なら `ticks`）が 10,000,000 を超える場合は、実行せずに例外（`output-limit-exceeded`）をスローします。出力 JSON は 1 セルあたり 20 バイト程度です。大きな tick 数を実行する場合は `WasmSimulator` を使います
 - エラー時は例外をスローします
 
 ```javascript
@@ -204,7 +205,7 @@ try {
 }
 ```
 
-コードの一覧は [spec/circuit-json.md の「制約とエラー」](spec/circuit-json.md#制約とエラー) を参照してください。ほかに、シミュレーション出力 JSON の生成失敗（`output`）、`setCell()` で存在しないセルを指定した場合（`unknown-cell`）、tick の途中に `setCell()` を呼んだ場合（`set-cell-while-updating`）があります。
+コードの一覧は [spec/circuit-json.md の「制約とエラー」](spec/circuit-json.md#制約とエラー) を参照してください。ほかに、シミュレーション出力 JSON の生成失敗（`output`）、`setCell()` で存在しないセルを指定した場合（`unknown-cell`）、tick の途中に `setCell()` を呼んだ場合（`set-cell-while-updating`）、`simulate` の出力が大きすぎる場合（`output-limit-exceeded`）があります。
 
 型付きコンストラクタ（`new WasmSimulator(input)`）で、`input` が型定義に合わない（必須フィールドの欠落など）場合も、コード `json` のエラーになります（`line` / `column` は `null`）。
 

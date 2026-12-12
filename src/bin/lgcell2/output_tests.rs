@@ -2,6 +2,11 @@ use std::io::{self, ErrorKind, Write};
 
 use super::write_output;
 
+/// 空のオブジェクトを書き出す本体。
+fn write_empty_object(out: &mut StubWriter) -> Result<(), serde_json::Error> {
+    serde_json::to_writer(out, &serde_json::json!({}))
+}
+
 /// 書き込み・flush の結果を差し替えられるスタブ。
 struct StubWriter {
     written: Vec<u8>,
@@ -42,16 +47,16 @@ impl Write for StubWriter {
 #[test]
 fn broken_pipe_is_treated_as_success() {
     let mut on_write = StubWriter::new(Some(ErrorKind::BrokenPipe), None);
-    assert!(write_output(&mut on_write, "{}").is_ok());
+    assert!(write_output(&mut on_write, write_empty_object).is_ok());
 
     let mut on_flush = StubWriter::new(None, Some(ErrorKind::BrokenPipe));
-    assert!(write_output(&mut on_flush, "{}").is_ok());
+    assert!(write_output(&mut on_flush, write_empty_object).is_ok());
 }
 
 #[test]
 fn other_write_errors_are_reported_as_io() {
     let mut out = StubWriter::new(Some(ErrorKind::StorageFull), None);
-    let err = write_output(&mut out, "{}").unwrap_err();
+    let err = write_output(&mut out, write_empty_object).unwrap_err();
     assert_eq!(err.info().code, "io");
     assert!(err.info().message.starts_with("failed to write output: "));
 }

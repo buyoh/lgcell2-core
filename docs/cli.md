@@ -24,6 +24,7 @@ lgcell2 [FILE] [-t <N> | --ticks <N>] [-v | --view] [--error-format <human|json>
 - `ticks` の要素数は `--ticks` の値と同じです。`tick` は 0 から N-1（[tick 番号](index.md#tick-の数え方)）です。`--ticks 0` なら `ticks` は空配列です
 - 各要素の `cells` には回路の全セルが含まれます。キーは文字列 `"x,y"` の辞書順に並びます（`"10,0"` が `"2,0"` より前）
 - tester の検証結果は出力されません
+- 結果は tick ごとに書き出します（全 tick をメモリに溜めません）。メモリ使用量は tick 数によらず回路の大きさで決まり、tick 数に上限はありません。大きな tick 数でも `| head` などで途中から読み捨てられます
 
 ## エラー
 

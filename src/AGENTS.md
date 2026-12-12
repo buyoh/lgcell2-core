@@ -34,7 +34,7 @@ src/
 ├── simulation/         # シミュレーションエンジン（base, circuit に依存）
 │   ├── engine.rs       #   Simulator trait, StepResult, TickOutput, TesterResult, OutputFormat
 │   ├── engine_simple.rs#   SimulatorSimple（標準実装）
-│   └── report.rs       #   シミュレーション出力 JSON（simulate_to_output_json / output_json_to_string）
+│   └── report.rs       #   シミュレーション出力 JSON を tick ごとに書き出す（write_simulation_output）
 ├── parser/             # 回路 JSON の読み込み（base, circuit に依存）
 │   ├── schema.rs       #   回路 JSON（スキーマ v2）の DTO。WASM の型付き入力も兼ねる（wasm feature で Tsify）
 │   ├── json.rs         #   入口: 文字列 → CircuitJson → Circuit（parse_circuit_json / circuit_from_json / TryFrom）
@@ -106,7 +106,7 @@ platform    ──→ (内部依存なし)
 - **`schema::CircuitJson`** などの DTO ↔ `Circuit` を `TryFrom`（上限は `ExpansionLimits::DEFAULT`）または `circuit_from_json`（引き下げた上限）で変換し、スキーマと内部モデルを隔離する。未知のフィールドは無視するが、旧スキーマ（v1）のフィールドは serde の段階でエラーにする
 - 定義は、参照の事前検証（`validate_module_refs`）→ トポロジカルソート → 依存順に `SubCircuitDef::new` で構築、の順で解決する。検証は各型のコンストラクタが行い、parser は変換と名前の解決だけを行う
 - モジュールの依存は `json` → `defs` → `convert` → `schema`（上位は下位を直接使ってよい。逆向きの依存はない）
-- シミュレーション出力 JSON（`simulate_to_output_json()` / `output_json_to_string()`）は parser ではなく `simulation::report` にある。parser は simulation に依存しない
+- シミュレーション出力 JSON（`write_simulation_output()`。tick ごとに書き出し、全 tick をメモリに溜めない）は parser ではなく `simulation::report` にある。parser は simulation に依存しない
 
 ### `view/`、`platform/`、`bin/lgcell2/`
 

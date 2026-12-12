@@ -191,6 +191,11 @@ pub enum SimulationError {
     /// tick の途中（`is_updating()`）に `set_cell` を呼んだ。
     #[error("cannot set cell {0} while a tick is in progress")]
     SetCellWhileUpdating(crate::base::Pos),
+
+    /// 結果全体を返す実行（WASM の `simulate`）で、出力の大きさが上限を超える。
+    /// 大きさは tick 数 × ルートのセル数（セル数 0 なら tick 数）。
+    #[error("simulation output of {ticks} ticks x {cells} cells exceeds limit {limit}")]
+    OutputLimitExceeded { ticks: u64, cells: usize, limit: u64 },
 }
 
 // ---- エラーコード ----
@@ -296,6 +301,7 @@ impl SimulationError {
         match self {
             SimulationError::UnknownCell(_) => "unknown-cell",
             SimulationError::SetCellWhileUpdating(_) => "set-cell-while-updating",
+            SimulationError::OutputLimitExceeded { .. } => "output-limit-exceeded",
         }
     }
 }
