@@ -160,15 +160,28 @@ fn status_bar_shows_completed_tick_count() {
 
     assert!(result.is_ok());
     let borrowed = data.borrow();
-    assert!(borrowed.frames[0].contains("tick:0 "), "initial frame: {}", borrowed.frames[0]);
-    assert!(borrowed.frames[1].contains("tick:1 "), "frame after one tick: {}", borrowed.frames[1]);
+    assert!(
+        borrowed.frames[0].contains("tick:0 "),
+        "initial frame: {}",
+        borrowed.frames[0]
+    );
+    assert!(
+        borrowed.frames[1].contains("tick:1 "),
+        "frame after one tick: {}",
+        borrowed.frames[1]
+    );
 }
 
 #[test]
 fn tick_count_does_not_advance_while_paused() {
     let console = StubConsole::new(
         (60, 4),
-        vec![Some(KeyInput::Char(' ')), None, None, Some(KeyInput::Char('q'))],
+        vec![
+            Some(KeyInput::Char(' ')),
+            None,
+            None,
+            Some(KeyInput::Char('q')),
+        ],
     );
     let data = Rc::clone(&console.data);
 
@@ -177,7 +190,12 @@ fn tick_count_does_not_advance_while_paused() {
 
     assert!(result.is_ok());
     let borrowed = data.borrow();
-    assert!(borrowed.frames.iter().all(|frame| frame.contains("tick:0 ")));
+    assert!(
+        borrowed
+            .frames
+            .iter()
+            .all(|frame| frame.contains("tick:0 "))
+    );
 }
 
 #[test]

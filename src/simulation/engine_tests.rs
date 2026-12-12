@@ -2,8 +2,8 @@ use std::cell::Cell;
 use std::collections::{BTreeSet, HashMap};
 
 use crate::circuit::{
-    Circuit, CircuitBody, Generator, Input, ModuleInstance, Output, Pos, SubCircuitDef, Tester, Wire,
-    WireKind,
+    Circuit, CircuitBody, Generator, Input, ModuleInstance, Output, Pos, SubCircuitDef, Tester,
+    Wire, WireKind,
 };
 use crate::simulation::{OutputFormat, Rect, Simulator, SimulatorSimple, StepResult};
 
@@ -325,16 +325,12 @@ fn verify_testers_detects_mismatch_after_tick() {
             Pos::new(1, 0),
             WireKind::Positive,
         )],
-        vec![Input::Generator(Generator::new(
-            Pos::new(0, 0),
-            vec![false],
-            false,
-        ).unwrap())],
-        vec![Output::Tester(Tester::new(
-            Pos::new(1, 0),
-            vec![Some(true)],
-            false,
-        ).unwrap())],
+        vec![Input::Generator(
+            Generator::new(Pos::new(0, 0), vec![false], false).unwrap(),
+        )],
+        vec![Output::Tester(
+            Tester::new(Pos::new(1, 0), vec![Some(true)], false).unwrap(),
+        )],
     );
 
     let mut sim = SimulatorSimple::new(circuit);
@@ -356,16 +352,12 @@ fn run_with_verification_collects_all_tick_mismatches() {
             Pos::new(1, 0),
             WireKind::Positive,
         )],
-        vec![Input::Generator(Generator::new(
-            Pos::new(0, 0),
-            vec![true, false],
-            true,
-        ).unwrap())],
-        vec![Output::Tester(Tester::new(
-            Pos::new(1, 0),
-            vec![Some(false), Some(false)],
-            true,
-        ).unwrap())],
+        vec![Input::Generator(
+            Generator::new(Pos::new(0, 0), vec![true, false], true).unwrap(),
+        )],
+        vec![Output::Tester(
+            Tester::new(Pos::new(1, 0), vec![Some(false), Some(false)], true).unwrap(),
+        )],
     );
 
     let mut sim = SimulatorSimple::new(circuit);
@@ -379,7 +371,11 @@ fn run_with_verification_collects_all_tick_mismatches() {
 fn is_updating_false_after_construction() {
     let circuit = make_circuit(
         &[Pos::new(0, 0), Pos::new(1, 0)],
-        vec![Wire::new(Pos::new(0, 0), Pos::new(1, 0), WireKind::Positive)],
+        vec![Wire::new(
+            Pos::new(0, 0),
+            Pos::new(1, 0),
+            WireKind::Positive,
+        )],
     );
     let sim = SimulatorSimple::new(circuit);
     assert!(!sim.is_updating());
@@ -389,7 +385,11 @@ fn is_updating_false_after_construction() {
 fn is_updating_true_during_tick() {
     let circuit = make_circuit(
         &[Pos::new(0, 0), Pos::new(1, 0)],
-        vec![Wire::new(Pos::new(0, 0), Pos::new(1, 0), WireKind::Positive)],
+        vec![Wire::new(
+            Pos::new(0, 0),
+            Pos::new(1, 0),
+            WireKind::Positive,
+        )],
     );
     let mut sim = SimulatorSimple::new(circuit);
     let result = sim.step();
@@ -401,7 +401,11 @@ fn is_updating_true_during_tick() {
 fn is_updating_false_after_tick_complete() {
     let circuit = make_circuit(
         &[Pos::new(0, 0), Pos::new(1, 0)],
-        vec![Wire::new(Pos::new(0, 0), Pos::new(1, 0), WireKind::Positive)],
+        vec![Wire::new(
+            Pos::new(0, 0),
+            Pos::new(1, 0),
+            WireKind::Positive,
+        )],
     );
     let mut sim = SimulatorSimple::new(circuit);
     sim.tick();
@@ -564,11 +568,20 @@ fn run_with_snapshots_does_not_preallocate_by_tick_count() {
 
 fn make_inverter_def() -> std::sync::Arc<SubCircuitDef> {
     let cells = BTreeSet::from([Pos::new(0, 0), Pos::new(1, 0)]);
-    let wires = vec![Wire::new(Pos::new(0, 0), Pos::new(1, 0), WireKind::Negative)];
+    let wires = vec![Wire::new(
+        Pos::new(0, 0),
+        Pos::new(1, 0),
+        WireKind::Negative,
+    )];
     let body = CircuitBody::new(cells, wires, Vec::new()).expect("valid body");
     std::sync::Arc::new(
-        SubCircuitDef::new("inverter".into(), body, vec![Pos::new(0, 0)], vec![Pos::new(1, 0)])
-            .expect("valid definition"),
+        SubCircuitDef::new(
+            "inverter".into(),
+            body,
+            vec![Pos::new(0, 0)],
+            vec![Pos::new(1, 0)],
+        )
+        .expect("valid definition"),
     )
 }
 
@@ -612,7 +625,8 @@ fn module_inverter_true_to_false() {
     .expect("valid circuit");
 
     let mut sim = SimulatorSimple::new(circuit);
-    sim.set_cell(Pos::new(0, 0), true).expect("set_cell must succeed");
+    sim.set_cell(Pos::new(0, 0), true)
+        .expect("set_cell must succeed");
     sim.tick();
 
     assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(false));
@@ -625,7 +639,11 @@ fn module_output_feeds_subsequent_cells() {
     let module = make_inverter_module(Pos::new(0, 0), Pos::new(1, 0));
     let circuit = Circuit::with_modules(
         BTreeSet::from([Pos::new(0, 0), Pos::new(2, 0)]),
-        vec![Wire::new(Pos::new(1, 0), Pos::new(2, 0), WireKind::Negative)],
+        vec![Wire::new(
+            Pos::new(1, 0),
+            Pos::new(2, 0),
+            WireKind::Negative,
+        )],
         Vec::new(),
         Vec::new(),
         vec![module],
@@ -648,11 +666,9 @@ fn module_with_generator_input() {
     let circuit = Circuit::with_modules(
         BTreeSet::new(),
         vec![],
-        vec![Input::Generator(Generator::new(
-            Pos::new(0, 0),
-            vec![true, false],
-            true,
-        ).unwrap())],
+        vec![Input::Generator(
+            Generator::new(Pos::new(0, 0), vec![true, false], true).unwrap(),
+        )],
         Vec::new(),
         vec![module],
     )
@@ -676,8 +692,8 @@ fn two_modules_sharing_same_input() {
     let def = make_inverter_def();
     let module_a = ModuleInstance::new(def.clone(), vec![Pos::new(0, 0)], vec![Pos::new(1, 0)])
         .expect("valid module");
-    let module_b = ModuleInstance::new(def, vec![Pos::new(0, 0)], vec![Pos::new(1, 1)])
-        .expect("valid module");
+    let module_b =
+        ModuleInstance::new(def, vec![Pos::new(0, 0)], vec![Pos::new(1, 1)]).expect("valid module");
     let circuit = Circuit::with_modules(
         BTreeSet::from([Pos::new(0, 0)]),
         vec![],
@@ -700,7 +716,11 @@ fn module_empty_modules_backward_compat() {
     // No modules — should behave exactly the same
     let circuit = make_circuit(
         &[Pos::new(0, 0), Pos::new(1, 0)],
-        vec![Wire::new(Pos::new(0, 0), Pos::new(1, 0), WireKind::Negative)],
+        vec![Wire::new(
+            Pos::new(0, 0),
+            Pos::new(1, 0),
+            WireKind::Negative,
+        )],
     );
 
     let mut sim = SimulatorSimple::new(circuit);

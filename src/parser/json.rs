@@ -3,7 +3,9 @@
 //! 要素の変換は `convert`、定義の解決は `defs` が行う。
 
 use crate::base::ParseError;
-use crate::circuit::{Circuit, CircuitBuilder, ExpansionLimits, Generator, Input, Output, Tester, Wire};
+use crate::circuit::{
+    Circuit, CircuitBuilder, ExpansionLimits, Generator, Input, Output, Tester, Wire,
+};
 use crate::parser::convert::{parse_expected_pattern, parse_pattern, to_pos};
 use crate::parser::defs::{build_defs, build_module, validate_module_refs};
 use crate::parser::schema::{CircuitJson, ComponentJson};
@@ -21,7 +23,10 @@ impl TryFrom<CircuitJson> for Circuit {
 ///
 /// `limits` は `ExpansionLimits::lowered` で作った、DEFAULT 以下の上限を想定する。
 /// 定義はそれぞれ構築直後に、ルートは構築後に判定する。
-pub fn circuit_from_json(value: CircuitJson, limits: &ExpansionLimits) -> Result<Circuit, ParseError> {
+pub fn circuit_from_json(
+    value: CircuitJson,
+    limits: &ExpansionLimits,
+) -> Result<Circuit, ParseError> {
     // 全モジュールの参照先を、トポロジカルソートより前に検証する
     validate_module_refs(&value.modules, &value.defs)?;
 

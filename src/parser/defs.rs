@@ -30,7 +30,10 @@ pub(super) fn validate_module_refs(
 }
 
 /// 単一モジュールの参照先の定義が存在することを検証する。
-fn check_module_ref(module: &ModuleJson, defs: &HashMap<String, DefJson>) -> Result<(), ParseError> {
+fn check_module_ref(
+    module: &ModuleJson,
+    defs: &HashMap<String, DefJson>,
+) -> Result<(), ParseError> {
     if !defs.contains_key(&module.def) {
         return Err(ParseError::SubCircuitNotFound(module.def.clone()));
     }
@@ -129,7 +132,10 @@ fn topological_sort(subs: &HashMap<String, DefJson>) -> Result<Vec<String>, Pars
 /// 残ったノードへの依存を 1 つ以上持つ。名前が最小のノードから、依存先のうち
 /// 名前が最小のノードをたどり、再訪したところで循環を切り出す。
 /// 戻り値は `[a, b, a]` のように始点を末尾に繰り返した経路。
-fn find_cycle<'a>(remaining: &BTreeSet<&'a str>, deps: &HashMap<&'a str, Vec<&'a str>>) -> Vec<&'a str> {
+fn find_cycle<'a>(
+    remaining: &BTreeSet<&'a str>,
+    deps: &HashMap<&'a str, Vec<&'a str>>,
+) -> Vec<&'a str> {
     let Some(&start) = remaining.iter().next() else {
         return Vec::new();
     };

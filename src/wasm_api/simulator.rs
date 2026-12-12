@@ -4,7 +4,7 @@ use crate::base::{JsonError, ParseError, SimulationError};
 use crate::circuit::{ExpansionLimits, Pos};
 use crate::parser::json::{circuit_from_json, parse_circuit_json_with_limits};
 use crate::parser::schema::CircuitJson;
-use crate::simulation::{SimulatorSimple, Simulator, StepResult};
+use crate::simulation::{Simulator, SimulatorSimple, StepResult};
 
 use super::error::to_js_error;
 use super::types::{WasmCellState, WasmExpansionLimits, WasmStepRunResult, WasmTickResult};
@@ -291,7 +291,12 @@ mod tests {
         let mut b = WasmSimulator::from_json(&value.to_string(), None).unwrap();
         for _ in 0..4 {
             let (ra, rb) = (a.run(1), b.run(1));
-            let cells = |r: &WasmTickResult| r.cells.iter().map(|c| (c.x, c.y, c.value)).collect::<Vec<_>>();
+            let cells = |r: &WasmTickResult| {
+                r.cells
+                    .iter()
+                    .map(|c| (c.x, c.y, c.value))
+                    .collect::<Vec<_>>()
+            };
             assert_eq!(cells(&ra), cells(&rb));
         }
         assert!(a.simulator.verify_testers().is_empty());
@@ -447,7 +452,9 @@ mod tests {
         let result = typed(value);
         assert!(matches!(
             result,
-            Err(ParseError::Circuit(crate::base::CircuitError::SubInputCountMismatch { .. }))
+            Err(ParseError::Circuit(
+                crate::base::CircuitError::SubInputCountMismatch { .. }
+            ))
         ));
     }
 
@@ -495,10 +502,14 @@ mod tests {
             ..Default::default()
         });
         let json: CircuitJson = serde_json::from_value(value.clone()).unwrap();
-        let err = WasmSimulator::from_circuit_json(json, &limits).err().expect("must reject");
+        let err = WasmSimulator::from_circuit_json(json, &limits)
+            .err()
+            .expect("must reject");
         assert_eq!(err.info().code, "expansion-limit-exceeded");
 
-        let err = WasmSimulator::from_json_str(&value.to_string(), &limits).err().expect("must reject");
+        let err = WasmSimulator::from_json_str(&value.to_string(), &limits)
+            .err()
+            .expect("must reject");
         assert_eq!(err.info().code, "expansion-limit-exceeded");
 
         // 定義の深さ 1 は、深さの上限 0 で拒否される（sub_circuit_path は定義名）
@@ -506,7 +517,9 @@ mod tests {
             depth: Some(0),
             ..Default::default()
         });
-        let err = WasmSimulator::from_json_str(&value.to_string(), &limits).err().expect("must reject");
+        let err = WasmSimulator::from_json_str(&value.to_string(), &limits)
+            .err()
+            .expect("must reject");
         let info = err.info();
         assert_eq!(info.code, "nesting-depth-limit-exceeded");
         assert_eq!(info.sub_circuit_path, vec!["inverter".to_string()]);
@@ -522,6 +535,9 @@ mod tests {
             depth: Some(u32::MAX),
         });
         assert_eq!(limits, ExpansionLimits::DEFAULT);
-        assert_eq!(ExpansionLimits::from(WasmExpansionLimits::default()), ExpansionLimits::DEFAULT);
+        assert_eq!(
+            ExpansionLimits::from(WasmExpansionLimits::default()),
+            ExpansionLimits::DEFAULT
+        );
     }
 }

@@ -12,11 +12,7 @@ fn expected_at_non_loop_returns_none_after_pattern_end() {
 
 #[test]
 fn expected_at_loop_repeats_pattern() {
-    let tester = Tester::new(
-        Pos::new(1, 0),
-        vec![Some(true), None, Some(false)],
-        true,
-    ).unwrap();
+    let tester = Tester::new(Pos::new(1, 0), vec![Some(true), None, Some(false)], true).unwrap();
 
     assert_eq!(tester.expected_at(0), Some(true));
     assert_eq!(tester.expected_at(1), None);

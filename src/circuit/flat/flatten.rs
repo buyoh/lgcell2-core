@@ -2,7 +2,9 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use crate::circuit::flat::{CellAddr, FlatCellKind, FlatCircuit, FlatWire, InstanceId, InstanceInfo};
+use crate::circuit::flat::{
+    CellAddr, FlatCellKind, FlatCircuit, FlatWire, InstanceId, InstanceInfo,
+};
 use crate::circuit::{Circuit, CircuitBody, InputComponent, PortColumn, Pos, WireKind};
 
 /// 回路を展開し、`FlatCircuit` を構築する。
@@ -46,9 +48,14 @@ pub fn flatten(circuit: &Circuit) -> FlatCircuit {
         triggers: &mut triggers,
         next_instance: 1,
     }
-    .walk(InstanceId::ROOT, circuit.body(), &PortAlias::root(), &mut |dst, _| {
-        counts[dst as usize] += 1;
-    });
+    .walk(
+        InstanceId::ROOT,
+        circuit.body(),
+        &PortAlias::root(),
+        &mut |dst, _| {
+            counts[dst as usize] += 1;
+        },
+    );
 
     let mut incoming_start = Vec::with_capacity(cell_count + 1);
     let mut total = 0u32;
@@ -70,11 +77,16 @@ pub fn flatten(circuit: &Circuit) -> FlatCircuit {
         triggers: &mut triggers,
         next_instance: 1,
     }
-    .walk(InstanceId::ROOT, circuit.body(), &PortAlias::root(), &mut |dst, wire| {
-        let slot = &mut cursor[dst as usize];
-        incoming[*slot as usize] = wire;
-        *slot += 1;
-    });
+    .walk(
+        InstanceId::ROOT,
+        circuit.body(),
+        &PortAlias::root(),
+        &mut |dst, wire| {
+            let slot = &mut cursor[dst as usize];
+            incoming[*slot as usize] = wire;
+            *slot += 1;
+        },
+    );
 
     // パス 3: 種類とルートの対応
     let mut kinds: Vec<FlatCellKind> = counts
@@ -205,9 +217,7 @@ impl<'a, T: Copy> PortAlias<'a, T> {
 
     fn lookup(&self, p: Pos) -> Option<T> {
         let find = |ports: Option<&PortColumn>, values: &[T]| {
-            ports
-                .and_then(|c| c.index_of(p))
-                .map(|i| values[i])
+            ports.and_then(|c| c.index_of(p)).map(|i| values[i])
         };
         find(self.input, &self.input_values).or_else(|| find(self.output, &self.output_values))
     }

@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use crate::circuit::{
-    Circuit, CircuitBody, Generator, Input, ModuleInstance, Output, Pos, SubCircuitDef, Tester, Wire,
-    WireKind,
+    Circuit, CircuitBody, Generator, Input, ModuleInstance, Output, Pos, SubCircuitDef, Tester,
+    Wire, WireKind,
 };
 
 fn sample_cells() -> BTreeSet<Pos> {
@@ -127,11 +127,9 @@ fn circuit_with_generators_adds_targets_to_cells() {
         Pos::new(1, 0),
         WireKind::Positive,
     )];
-    let inputs = vec![Input::Generator(Generator::new(
-        Pos::new(9, 9),
-        vec![true],
-        false,
-    ).unwrap())];
+    let inputs = vec![Input::Generator(
+        Generator::new(Pos::new(9, 9), vec![true], false).unwrap(),
+    )];
 
     let circuit =
         Circuit::with_components(cells, wires, inputs, Vec::new()).expect("circuit must be valid");
@@ -148,11 +146,9 @@ fn circuit_rejects_generator_target_with_incoming_wire() {
         Pos::new(2, 0),
         WireKind::Positive,
     )];
-    let inputs = vec![Input::Generator(Generator::new(
-        Pos::new(2, 0),
-        vec![true],
-        false,
-    ).unwrap())];
+    let inputs = vec![Input::Generator(
+        Generator::new(Pos::new(2, 0), vec![true], false).unwrap(),
+    )];
 
     let err = Circuit::with_components(cells, wires, inputs, Vec::new())
         .expect_err("must reject input on incoming target");
@@ -210,13 +206,22 @@ fn circuit_rejects_duplicate_output_target() {
 fn inverter_def() -> Arc<SubCircuitDef> {
     let body = CircuitBody::new(
         BTreeSet::from([Pos::new(0, 0), Pos::new(1, 0)]),
-        vec![Wire::new(Pos::new(0, 0), Pos::new(1, 0), WireKind::Negative)],
+        vec![Wire::new(
+            Pos::new(0, 0),
+            Pos::new(1, 0),
+            WireKind::Negative,
+        )],
         Vec::new(),
     )
     .expect("body must be valid");
     Arc::new(
-        SubCircuitDef::new("inverter".into(), body, vec![Pos::new(0, 0)], vec![Pos::new(1, 0)])
-            .expect("definition must be valid"),
+        SubCircuitDef::new(
+            "inverter".into(),
+            body,
+            vec![Pos::new(0, 0)],
+            vec![Pos::new(1, 0)],
+        )
+        .expect("definition must be valid"),
     )
 }
 

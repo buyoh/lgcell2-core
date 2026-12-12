@@ -50,6 +50,7 @@ fn value_at_non_loop_saturates_at_last_beyond_u32_max() {
 /// 修正前は空パターンを受理し、loop なら `% 0`、非 loop なら `len - 1` のアンダーフローで panic していた。
 #[test]
 fn new_rejects_empty_pattern() {
-    let err = Generator::new(Pos::new(3, 4), Vec::new(), true).expect_err("must reject empty pattern");
+    let err =
+        Generator::new(Pos::new(3, 4), Vec::new(), true).expect_err("must reject empty pattern");
     assert!(matches!(err, CircuitError::EmptyGeneratorPattern(pos) if pos == Pos::new(3, 4)));
 }

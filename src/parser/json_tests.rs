@@ -127,8 +127,9 @@ fn legacy_component_and_wasm_fields_are_rejected() {
         let err = parse_circuit_json(&input).expect_err("legacy field must be rejected");
         assert_eq!(err.code(), "json");
         assert!(
-            err.to_string()
-                .contains(&format!("legacy schema field '{field}' is not supported; use '{replacement}'")),
+            err.to_string().contains(&format!(
+                "legacy schema field '{field}' is not supported; use '{replacement}'"
+            )),
             "{err}"
         );
     }
@@ -179,7 +180,10 @@ fn parse_sub_circuit_backward_compatible_without_subs() {
     assert!(circuit.modules().is_empty());
     let mut sim = SimulatorSimple::new(circuit);
     sim.tick();
-    assert_eq!(output_cell(&sim, crate::circuit::Pos::new(1, 0)), Some(true));
+    assert_eq!(
+        output_cell(&sim, crate::circuit::Pos::new(1, 0)),
+        Some(true)
+    );
 }
 
 // ---- 未知フィールドは無視される（spec-doc-alignment/01） ----
@@ -237,7 +241,10 @@ fn unknown_fields_are_ignored_in_every_object() {
     // 打ち間違えた `lop` は無視され、loop は既定値 false のまま
     assert!(matches!(&a.inputs()[0], crate::circuit::Input::Generator(g) if !g.is_loop()));
     // defs.<name> の components（定義はコンポーネントを持たない）は無視され、定義の本体は同じになる
-    assert_eq!(a.modules()[0].def().body().cells(), b.modules()[0].def().body().cells());
+    assert_eq!(
+        a.modules()[0].def().body().cells(),
+        b.modules()[0].def().body().cells()
+    );
 
     let mut sim_a = SimulatorSimple::new(a);
     let mut sim_b = SimulatorSimple::new(b);
@@ -270,22 +277,19 @@ fn nested_missing_sub_reports_not_found_not_cycle() {
         err.innermost(),
         crate::base::ParseError::SubCircuitNotFound(name) if name == "b"
     ));
-    assert_eq!(err.to_string(), "in sub-circuit 'a': definition not found: b");
+    assert_eq!(
+        err.to_string(),
+        "in sub-circuit 'a': definition not found: b"
+    );
 }
 
 fn sub_with_deps(deps: &[&str]) -> String {
     let modules = deps
         .iter()
-        .map(|d| {
-            format!(
-                r#"{{ "def": "{d}", "in": [ [0, 0] ], "out": [ [1, 0] ] }}"#
-            )
-        })
+        .map(|d| format!(r#"{{ "def": "{d}", "in": [ [0, 0] ], "out": [ [1, 0] ] }}"#))
         .collect::<Vec<_>>()
         .join(",");
-    format!(
-        r#"{{ "wires": [], "in": [ [0, 0] ], "out": [ [1, 0] ], "modules": [ {modules} ] }}"#
-    )
+    format!(r#"{{ "wires": [], "in": [ [0, 0] ], "out": [ [1, 0] ], "modules": [ {modules} ] }}"#)
 }
 
 #[test]
@@ -324,7 +328,10 @@ fn circular_dependency_starting_outside_cycle_is_trimmed() {
 
 #[test]
 fn self_referencing_sub_reports_self_cycle() {
-    let input = format!(r#"{{ "wires": [], "defs": {{ "a": {} }} }}"#, sub_with_deps(&["a"]));
+    let input = format!(
+        r#"{{ "wires": [], "defs": {{ "a": {} }} }}"#,
+        sub_with_deps(&["a"])
+    );
 
     let err = parse_circuit_json(&input).expect_err("must reject self reference");
     assert!(
@@ -349,7 +356,11 @@ fn error_in_unused_sub_is_wrapped_with_its_name() {
     "#;
 
     let err = parse_circuit_json(input).expect_err("unused definitions must be validated too");
-    assert!(err.to_string().starts_with("in sub-circuit 'bad': self-loop"), "{err}");
+    assert!(
+        err.to_string()
+            .starts_with("in sub-circuit 'bad': self-loop"),
+        "{err}"
+    );
     assert!(matches!(
         err.innermost(),
         crate::base::ParseError::Circuit(crate::base::CircuitError::SelfLoop { .. })
@@ -415,7 +426,10 @@ fn ref_errors_in_multiple_subs_report_smallest_name_first() {
     );
 
     let err = parse_circuit_json(&input).expect_err("must reject missing references");
-    assert_eq!(err.to_string(), "in sub-circuit 'a': definition not found: missing_a");
+    assert_eq!(
+        err.to_string(),
+        "in sub-circuit 'a': definition not found: missing_a"
+    );
 }
 
 #[test]
@@ -424,7 +438,10 @@ fn build_errors_in_multiple_subs_report_smallest_name_first() {
     let input = format!(r#"{{ "wires": [], "defs": {{ "b": {bad}, "a": {bad} }} }}"#);
 
     let err = parse_circuit_json(&input).expect_err("must reject self-loop");
-    assert!(err.to_string().starts_with("in sub-circuit 'a': self-loop"), "{err}");
+    assert!(
+        err.to_string().starts_with("in sub-circuit 'a': self-loop"),
+        "{err}"
+    );
 }
 
 // ---- 展開サイズの上限（sub-circuit-flatten/08） ----

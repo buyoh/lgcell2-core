@@ -62,7 +62,13 @@ impl CircuitBuilder {
 
     /// 回路を構築する。
     pub fn build(self) -> Result<Circuit, CircuitError> {
-        Circuit::with_modules(self.cells, self.wires, self.inputs, self.outputs, self.modules)
+        Circuit::with_modules(
+            self.cells,
+            self.wires,
+            self.inputs,
+            self.outputs,
+            self.modules,
+        )
     }
 
     /// 定義の本体を構築する。コンポーネントは使わない（定義はコンポーネントを持たない）。

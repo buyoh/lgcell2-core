@@ -145,9 +145,7 @@ fn restore_terminal() -> Result<(), String> {
             execute!(stdout(), cursor::Show, LeaveAlternateScreen)
                 .map_err(|err| format!("failed to leave alternate screen: {err}"))
         },
-        || {
-            terminal::disable_raw_mode().map_err(|err| format!("failed to disable raw mode: {err}"))
-        },
+        || terminal::disable_raw_mode().map_err(|err| format!("failed to disable raw mode: {err}")),
     )
 }
 

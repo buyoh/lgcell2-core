@@ -182,13 +182,22 @@ pub fn test_validation_case(test_dir: &str) {
         expected.error_contains
     );
     let info = err.info();
-    assert_eq!(info.code, expected.code, "error code mismatch in {}", test_dir);
+    assert_eq!(
+        info.code, expected.code,
+        "error code mismatch in {}",
+        test_dir
+    );
     assert_eq!(
         info.sub_circuit_path, expected.sub_circuit_path,
         "sub_circuit_path mismatch in {}",
         test_dir
     );
     if let Some([x, y]) = expected.pos {
-        assert_eq!(info.pos, Some(Pos::new(x, y)), "pos mismatch in {}", test_dir);
+        assert_eq!(
+            info.pos,
+            Some(Pos::new(x, y)),
+            "pos mismatch in {}",
+            test_dir
+        );
     }
 }

@@ -10,7 +10,7 @@ mod error;
 mod output;
 mod view;
 
-use error::{format_error, CliError, ErrorFormat};
+use error::{CliError, ErrorFormat, format_error};
 
 /// LGCELL2 回路シミュレータ
 #[derive(Debug, Parser)]

@@ -40,19 +40,35 @@ fn double_inverter_is_flattened_as_documented() {
     assert!(flat.incoming(0).is_empty());
     assert_eq!(
         flat.incoming(1),
-        &[FlatWire { src: 0, negative: true, delayed: false }]
+        &[FlatWire {
+            src: 0,
+            negative: true,
+            delayed: false
+        }]
     );
     assert_eq!(
         flat.incoming(2),
-        &[FlatWire { src: 1, negative: true, delayed: false }]
+        &[FlatWire {
+            src: 1,
+            negative: true,
+            delayed: false
+        }]
     );
     assert_eq!(
         (0..3).map(|i| flat.kind(i)).collect::<Vec<_>>(),
-        vec![FlatCellKind::Held, FlatCellKind::Computed, FlatCellKind::Computed]
+        vec![
+            FlatCellKind::Held,
+            FlatCellKind::Computed,
+            FlatCellKind::Computed
+        ]
     );
 
     // インスタンス表は行きがけ順
-    let parents: Vec<_> = flat.instances().iter().map(|i| (i.parent, i.module_index)).collect();
+    let parents: Vec<_> = flat
+        .instances()
+        .iter()
+        .map(|i| (i.parent, i.module_index))
+        .collect();
     assert_eq!(
         parents,
         vec![
@@ -101,13 +117,23 @@ fn backward_wire_in_def_is_delayed() {
     assert_eq!(flat.len(), circuit.sorted_cells().len() + 2);
     assert_eq!(
         flat.addrs(),
-        &[addr(0, 0, 5), addr(0, 5, 5), addr(1, 1, 0), addr(1, 2, 0), addr(0, 9, 5)]
+        &[
+            addr(0, 0, 5),
+            addr(0, 5, 5),
+            addr(1, 1, 0),
+            addr(1, 2, 0),
+            addr(0, 9, 5)
+        ]
     );
     assert_eq!(flat.kind(0), FlatCellKind::External);
     // (3,0) → (2,0): ローカルで dst < src なので遅延
     assert_eq!(
         flat.incoming(3),
-        &[FlatWire { src: 4, negative: false, delayed: true }]
+        &[FlatWire {
+            src: 4,
+            negative: false,
+            delayed: true
+        }]
     );
     // (1,0)・(2,0) → (3,0) は即時
     assert!(flat.incoming(4).iter().all(|w| !w.delayed));

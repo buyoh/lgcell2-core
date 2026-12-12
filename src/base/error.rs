@@ -45,9 +45,7 @@ pub enum CircuitError {
     #[error("module output {0} must not be an input component target")]
     ModuleOutputIsInputTarget(crate::base::Pos),
 
-    #[error(
-        "module output column x ({out_x}) must be greater than module input column x ({in_x})"
-    )]
+    #[error("module output column x ({out_x}) must be greater than module input column x ({in_x})")]
     ModuleOutputBeforeInput { in_x: i32, out_x: i32 },
 
     #[error(
@@ -226,7 +224,6 @@ impl CircuitError {
             CircuitError::NestingDepthLimitExceeded { .. } => "nesting-depth-limit-exceeded",
         }
     }
-
 }
 
 // ---- エラーに関係するセル ----

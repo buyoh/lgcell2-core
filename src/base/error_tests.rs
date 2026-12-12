@@ -16,39 +16,106 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
         (CircuitError::SelfLoop { src: p(), dst: p() }, "self-loop"),
         (CircuitError::WireSrcNotFound(p()), "wire-src-not-found"),
         (CircuitError::WireDstNotFound(p()), "wire-dst-not-found"),
-        (CircuitError::DuplicateWire { src: p(), dst: p() }, "duplicate-wire"),
-        (CircuitError::InputTargetHasIncomingWires(p()), "input-target-has-incoming-wires"),
-        (CircuitError::DuplicateInputTarget(p()), "duplicate-input-target"),
-        (CircuitError::EmptyGeneratorPattern(p()), "empty-generator-pattern"),
-        (CircuitError::DuplicateOutputTarget(p()), "duplicate-output-target"),
-        (CircuitError::EmptyTesterPattern(p()), "empty-tester-pattern"),
-        (CircuitError::ModuleOutputHasIncomingWires(p()), "module-output-has-incoming-wires"),
-        (CircuitError::DuplicateModuleOutput(p()), "duplicate-module-output"),
-        (CircuitError::ModuleOutputIsInputTarget(p()), "module-output-is-input-target"),
-        (CircuitError::ModuleOutputBeforeInput { in_x: 0, out_x: 0 }, "module-output-before-input"),
+        (
+            CircuitError::DuplicateWire { src: p(), dst: p() },
+            "duplicate-wire",
+        ),
+        (
+            CircuitError::InputTargetHasIncomingWires(p()),
+            "input-target-has-incoming-wires",
+        ),
+        (
+            CircuitError::DuplicateInputTarget(p()),
+            "duplicate-input-target",
+        ),
+        (
+            CircuitError::EmptyGeneratorPattern(p()),
+            "empty-generator-pattern",
+        ),
+        (
+            CircuitError::DuplicateOutputTarget(p()),
+            "duplicate-output-target",
+        ),
+        (
+            CircuitError::EmptyTesterPattern(p()),
+            "empty-tester-pattern",
+        ),
+        (
+            CircuitError::ModuleOutputHasIncomingWires(p()),
+            "module-output-has-incoming-wires",
+        ),
+        (
+            CircuitError::DuplicateModuleOutput(p()),
+            "duplicate-module-output",
+        ),
+        (
+            CircuitError::ModuleOutputIsInputTarget(p()),
+            "module-output-is-input-target",
+        ),
+        (
+            CircuitError::ModuleOutputBeforeInput { in_x: 0, out_x: 0 },
+            "module-output-before-input",
+        ),
         (CircuitError::InvalidPortColumn(p()), "port-column-invalid"),
-        (CircuitError::SubInputCountMismatch { expected: 1, actual: 2 }, "sub-input-count-mismatch"),
-        (CircuitError::SubOutputCountMismatch { expected: 1, actual: 2 }, "sub-output-count-mismatch"),
-        (CircuitError::SubOutputBeforeSubInput { in_x: 0, out_x: 0 }, "sub-output-before-sub-input"),
-        (CircuitError::SubInputHasIncomingWires(p()), "sub-input-has-incoming-wires"),
-        (CircuitError::SubCellOutsideBand(p()), "sub-cell-outside-band"),
+        (
+            CircuitError::SubInputCountMismatch {
+                expected: 1,
+                actual: 2,
+            },
+            "sub-input-count-mismatch",
+        ),
+        (
+            CircuitError::SubOutputCountMismatch {
+                expected: 1,
+                actual: 2,
+            },
+            "sub-output-count-mismatch",
+        ),
+        (
+            CircuitError::SubOutputBeforeSubInput { in_x: 0, out_x: 0 },
+            "sub-output-before-sub-input",
+        ),
+        (
+            CircuitError::SubInputHasIncomingWires(p()),
+            "sub-input-has-incoming-wires",
+        ),
+        (
+            CircuitError::SubCellOutsideBand(p()),
+            "sub-cell-outside-band",
+        ),
         (CircuitError::ModulePortEmpty, "module-port-empty"),
         (CircuitError::PortCellNotFound(p()), "port-cell-not-found"),
         (
-            CircuitError::ExpansionLimitExceeded { kind: ExpansionKind::Cells, limit: 1, actual: 2 },
+            CircuitError::ExpansionLimitExceeded {
+                kind: ExpansionKind::Cells,
+                limit: 1,
+                actual: 2,
+            },
             "expansion-limit-exceeded",
         ),
-        (CircuitError::NestingDepthLimitExceeded { limit: 1 }, "nesting-depth-limit-exceeded"),
+        (
+            CircuitError::NestingDepthLimitExceeded { limit: 1 },
+            "nesting-depth-limit-exceeded",
+        ),
     ];
     let format = [
         (FormatError::InvalidPatternChar('x'), "invalid-pattern-char"),
-        (FormatError::InvalidExpectedPatternChar('y'), "invalid-expected-pattern-char"),
+        (
+            FormatError::InvalidExpectedPatternChar('y'),
+            "invalid-expected-pattern-char",
+        ),
     ];
     let json_err = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
     let parse = [
         (ParseError::from(json_err), "json"),
-        (ParseError::SubCircuitNotFound("a".into()), "sub-circuit-not-found"),
-        (ParseError::CircularDependency("a -> a".into()), "circular-dependency"),
+        (
+            ParseError::SubCircuitNotFound("a".into()),
+            "sub-circuit-not-found",
+        ),
+        (
+            ParseError::CircularDependency("a -> a".into()),
+            "circular-dependency",
+        ),
     ];
     let simulation = [(SimulationError::UnknownCell(p()), "unknown-cell")];
     let other = [(ErrorInfo::output("x").code, "output")];
@@ -84,7 +151,10 @@ fn info_unwraps_nested_sub_circuits() {
     let info = err.info();
     assert_eq!(info.code, "sub-input-has-incoming-wires");
     assert_eq!(info.message, err.to_string());
-    assert_eq!(info.sub_circuit_path, vec!["outer".to_string(), "inner".to_string()]);
+    assert_eq!(
+        info.sub_circuit_path,
+        vec!["outer".to_string(), "inner".to_string()]
+    );
     assert_eq!(info.pos, Some(Pos::new(0, 1)));
     assert_eq!(info.line, None);
 }

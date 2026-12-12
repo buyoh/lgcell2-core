@@ -40,7 +40,11 @@ pub struct CircuitJson {
     #[serde(default, rename = "testers", deserialize_with = "reject_testers")]
     #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
     pub legacy_testers: Option<LegacyField>,
-    #[serde(default, rename = "sub_circuits", deserialize_with = "reject_sub_circuits")]
+    #[serde(
+        default,
+        rename = "sub_circuits",
+        deserialize_with = "reject_sub_circuits"
+    )]
     #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
     pub legacy_sub_circuits: Option<LegacyField>,
 }
@@ -62,7 +66,11 @@ pub struct ModuleJson {
     #[serde(default, rename = "type", deserialize_with = "reject_module_type")]
     #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
     pub legacy_type: Option<LegacyField>,
-    #[serde(default, rename = "sub_circuit", deserialize_with = "reject_module_sub_circuit")]
+    #[serde(
+        default,
+        rename = "sub_circuit",
+        deserialize_with = "reject_module_sub_circuit"
+    )]
     #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
     pub legacy_sub_circuit: Option<LegacyField>,
     #[serde(default, rename = "input", deserialize_with = "reject_module_input")]
@@ -208,7 +216,9 @@ where
             // serde_json が付ける位置が値の末尾になり、重複したキーから離れる。
             while let Some(name) = map.next_key::<String>()? {
                 if defs.contains_key(&name) {
-                    return Err(serde::de::Error::custom(format!("duplicate def name: {name}")));
+                    return Err(serde::de::Error::custom(format!(
+                        "duplicate def name: {name}"
+                    )));
                 }
                 let def = map.next_value::<DefJson>()?;
                 defs.insert(name, def);
