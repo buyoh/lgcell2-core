@@ -19,7 +19,7 @@ pub struct FlatCircuit {
     pub(super) incoming: Vec<FlatWire>,
     /// インスタンス表（InstanceId の値が添字）。
     pub(super) instances: Vec<InstanceInfo>,
-    /// ルートのセル（Circuit::sorted_cells() の順）→ 展開セル。
+    /// ルートのセル（Circuit::cells() の順）→ 展開セル。
     pub(super) root_cells: Vec<u32>,
     /// ルートのセルの座標 → 展開セル（set_cell・tester・generator 用）。
     pub(super) root_index: HashMap<Pos, u32>,
@@ -96,7 +96,7 @@ impl FlatCircuit {
         &self.instances
     }
 
-    /// ルートのセル（`Circuit::sorted_cells()` の順）に対応する展開セル。
+    /// ルートのセル（`Circuit::cells()` の順）に対応する展開セル。
     pub fn root_cells(&self) -> &[u32] {
         &self.root_cells
     }

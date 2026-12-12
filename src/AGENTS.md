@@ -86,8 +86,8 @@ platform    ──→ (内部依存なし)
 
 ### `circuit/`
 
-- **`CircuitBody`**: セル（`BTreeSet<Pos>`）、ワイヤ、モジュールを持つ不変の構造。`incoming`（dst → ワイヤインデックス）・`sorted_cells`・展開サイズ（`ExpandedSize`）を事前計算する。構築時に self-loop・重複ワイヤ・モジュール出力の制約を検証する
-- **`Circuit`**: 実行できるルート回路。`CircuitBody` と入出力コンポーネントを持ち、コンポーネントの制約と展開サイズの上限を検証する
+- **`CircuitBody`**: セル（処理順にソート済みの `Vec<Pos>`）、ワイヤ、モジュールを持つ不変の構造。`incoming`（dst → ワイヤインデックス）・展開サイズ（`ExpandedSize`）を事前計算する。構築時に self-loop・重複ワイヤ・モジュール出力の制約を検証する
+- **`Circuit`**: 実行できるルート回路。`CircuitBody` と入出力コンポーネントを持ち、コンポーネントの制約と展開サイズの上限を検証する。構築の入口は `Circuit::from_parts()` と `CircuitBuilder` の 2 つ
 - **`SubCircuitDef`** / **`ModuleInstance`** / **`PortColumn`**: 定義（`Arc` で共有）、定義の配置、ポート列。ドメインの不変条件は各コンストラクタで検証する（[data-model.md](../docs-ai/architecture/data-model.md#構築時検証の配置)）
 - **`Input` / `Output`**: 入力コンポーネント（`Generator`）と出力コンポーネント（`Tester`）。パターンは空でない
 - **`flat::FlatCircuit`** / **`flat::flatten`**: サブ回路を名前空間付きでインライン展開した回路。展開セル（`CellAddr`）を処理順に並べ、入力ワイヤを CSR で持つ

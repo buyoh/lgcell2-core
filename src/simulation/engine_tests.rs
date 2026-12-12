@@ -12,7 +12,14 @@ fn output_cell(sim: &SimulatorSimple, pos: Pos) -> Option<bool> {
 }
 
 fn make_circuit(cells: &[Pos], wires: Vec<Wire>) -> Circuit {
-    Circuit::new(BTreeSet::from_iter(cells.iter().copied()), wires).expect("valid circuit")
+    Circuit::from_parts(
+        BTreeSet::from_iter(cells.iter().copied()),
+        wires,
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+    )
+    .expect("valid circuit")
 }
 
 fn make_circuit_with_generators(
@@ -24,10 +31,11 @@ fn make_circuit_with_generators(
         .into_iter()
         .map(Input::Generator)
         .collect::<Vec<_>>();
-    Circuit::with_components(
+    Circuit::from_parts(
         BTreeSet::from_iter(cells.iter().copied()),
         wires,
         inputs,
+        Vec::new(),
         Vec::new(),
     )
     .expect("valid circuit")
@@ -39,11 +47,12 @@ fn make_circuit_with_components(
     inputs: Vec<Input>,
     outputs: Vec<Output>,
 ) -> Circuit {
-    Circuit::with_components(
+    Circuit::from_parts(
         BTreeSet::from_iter(cells.iter().copied()),
         wires,
         inputs,
         outputs,
+        Vec::new(),
     )
     .expect("valid circuit")
 }
@@ -312,7 +321,7 @@ fn circuit_accessor_returns_original_circuit() {
     let circuit = make_circuit(&cells, wires);
     let sim = SimulatorSimple::new(circuit.clone());
 
-    assert_eq!(sim.circuit().sorted_cells(), circuit.sorted_cells());
+    assert_eq!(sim.circuit().cells(), circuit.cells());
     assert_eq!(sim.circuit().wires(), circuit.wires());
 }
 
@@ -595,7 +604,7 @@ fn module_inverter_false_to_true() {
     // (0,0) → module[inv] → (1,0)
     // 入力 false → NOT → 出力 true
     let module = make_inverter_module(Pos::new(0, 0), Pos::new(1, 0));
-    let circuit = Circuit::with_modules(
+    let circuit = Circuit::from_parts(
         BTreeSet::from([Pos::new(0, 0)]),
         vec![],
         Vec::new(),
@@ -615,7 +624,7 @@ fn module_inverter_false_to_true() {
 fn module_inverter_true_to_false() {
     // set_cell で入力を true にして tick
     let module = make_inverter_module(Pos::new(0, 0), Pos::new(1, 0));
-    let circuit = Circuit::with_modules(
+    let circuit = Circuit::from_parts(
         BTreeSet::from([Pos::new(0, 0)]),
         vec![],
         Vec::new(),
@@ -637,7 +646,7 @@ fn module_output_feeds_subsequent_cells() {
     // (0,0) → module[inv] → (1,0) → [negative wire] → (2,0)
     // false → NOT → true → NOT → false
     let module = make_inverter_module(Pos::new(0, 0), Pos::new(1, 0));
-    let circuit = Circuit::with_modules(
+    let circuit = Circuit::from_parts(
         BTreeSet::from([Pos::new(0, 0), Pos::new(2, 0)]),
         vec![Wire::new(
             Pos::new(1, 0),
@@ -663,7 +672,7 @@ fn module_with_generator_input() {
     // Generator: (0,0) = [true, false] loop
     // Module: (0,0) → inv → (1,0)
     let module = make_inverter_module(Pos::new(0, 0), Pos::new(1, 0));
-    let circuit = Circuit::with_modules(
+    let circuit = Circuit::from_parts(
         BTreeSet::new(),
         vec![],
         vec![Input::Generator(
@@ -694,7 +703,7 @@ fn two_modules_sharing_same_input() {
         .expect("valid module");
     let module_b =
         ModuleInstance::new(def, vec![Pos::new(0, 0)], vec![Pos::new(1, 1)]).expect("valid module");
-    let circuit = Circuit::with_modules(
+    let circuit = Circuit::from_parts(
         BTreeSet::from([Pos::new(0, 0)]),
         vec![],
         Vec::new(),

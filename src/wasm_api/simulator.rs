@@ -117,7 +117,7 @@ impl WasmSimulator {
     pub fn get_cell_positions(&self) -> Vec<i32> {
         self.simulator
             .circuit()
-            .sorted_cells()
+            .cells()
             .iter()
             .flat_map(|pos| [pos.x, pos.y])
             .collect()
@@ -130,7 +130,7 @@ impl WasmSimulator {
         let cells = &self.simulator.last_output().cells;
         self.simulator
             .circuit()
-            .sorted_cells()
+            .cells()
             .iter()
             .map(|pos| u8::from(cells.get(pos).copied().unwrap_or(false)))
             .collect()
@@ -158,7 +158,7 @@ impl WasmSimulator {
         let output = self.simulator.last_output();
         self.simulator
             .circuit()
-            .sorted_cells()
+            .cells()
             .iter()
             .filter_map(|pos| {
                 output.cells.get(pos).map(|&value| WasmCellState {
@@ -467,7 +467,7 @@ mod tests {
     }
 
     #[test]
-    fn cell_positions_and_values_follow_sorted_cells() {
+    fn cell_positions_and_values_follow_cells_order() {
         let mut sim = typed(json!({
             "wires": [
                 { "src": [1, -1], "dst": [0, 2], "kind": "negative" },
@@ -475,7 +475,7 @@ mod tests {
             ]
         }))
         .unwrap();
-        // sorted_cells の順（辞書順）: (0,2), (1,-1), (3,0)
+        // cells() の順（辞書順）: (0,2), (1,-1), (3,0)
         assert_eq!(sim.get_cell_positions(), vec![0, 2, 1, -1, 3, 0]);
         assert_eq!(sim.get_values(), vec![0, 0, 0]);
 

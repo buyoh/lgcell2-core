@@ -2,14 +2,15 @@ use std::collections::{BTreeSet, HashSet};
 
 use crate::base::CircuitError;
 use crate::circuit::{
-    CircuitBody, ExpansionLimits, Generator, Input, InputComponent, ModuleInstance, Output,
-    OutputComponent, Pos, Wire,
+    CircuitBody, ExpansionLimits, Input, InputComponent, ModuleInstance, Output, OutputComponent,
+    Pos, Wire,
 };
 
 /// 実行できるルート回路。`CircuitBody`（セル・ワイヤ・モジュール）に入出力コンポーネントを加えたもの。
 /// 構築後は不変。全セルの初期値は 0 (false) 固定。
 ///
 /// 構築時に、コンポーネントの制約と、展開サイズの上限（`ExpansionLimits::DEFAULT`）を検証する。
+/// 構築の入口は `from_parts` と `CircuitBuilder`（ワイヤからセルを推論する）の 2 つ。
 #[derive(Debug, Clone)]
 pub struct Circuit {
     body: CircuitBody,
@@ -20,14 +21,9 @@ pub struct Circuit {
 }
 
 impl Circuit {
-    /// Input/Output なしで回路を構築する（既存互換）。
-    pub fn new(cells: BTreeSet<Pos>, wires: Vec<Wire>) -> Result<Self, CircuitError> {
-        Self::with_components(cells, wires, Vec::new(), Vec::new())
-    }
-
     /// セル定義、ワイヤ定義、Input/Output コンポーネント定義、モジュールから回路を構築する。
-    /// コンポーネントの target は `cells` に加える。
-    pub fn with_modules(
+    /// コンポーネントの target と、モジュールのポートは `cells` に加える。
+    pub fn from_parts(
         mut cells: BTreeSet<Pos>,
         wires: Vec<Wire>,
         inputs: Vec<Input>,
@@ -74,38 +70,19 @@ impl Circuit {
         })
     }
 
-    /// セル定義とワイヤ定義、Input/Output コンポーネント定義から回路を構築する。
-    pub fn with_components(
-        cells: BTreeSet<Pos>,
-        wires: Vec<Wire>,
-        inputs: Vec<Input>,
-        outputs: Vec<Output>,
-    ) -> Result<Self, CircuitError> {
-        Self::with_modules(cells, wires, inputs, outputs, Vec::new())
-    }
-
-    /// セル定義とワイヤ定義、ジェネレーター定義から回路を構築する。
-    /// 既存互換 API として残している。
-    pub fn with_generators(
-        cells: BTreeSet<Pos>,
-        wires: Vec<Wire>,
-        generators: Vec<Generator>,
-    ) -> Result<Self, CircuitError> {
-        let inputs = generators
-            .into_iter()
-            .map(Input::Generator)
-            .collect::<Vec<_>>();
-        Self::with_components(cells, wires, inputs, Vec::new())
-    }
-
     /// 回路の構造（セル・ワイヤ・モジュール）を返す。
     pub fn body(&self) -> &CircuitBody {
         &self.body
     }
 
-    /// 全セルの座標一覧を返す。
-    pub fn cells(&self) -> &BTreeSet<Pos> {
+    /// 全セルの座標を、処理順（座標の辞書順）で返す。
+    pub fn cells(&self) -> &[Pos] {
         self.body.cells()
+    }
+
+    /// 指定座標のセルがあるかを返す。
+    pub fn contains_cell(&self, pos: Pos) -> bool {
+        self.body.contains_cell(pos)
     }
 
     /// 全ワイヤを返す。
@@ -126,11 +103,6 @@ impl Circuit {
     /// 全 Output コンポーネントを返す。
     pub fn outputs(&self) -> &[Output] {
         &self.outputs
-    }
-
-    /// 伝搬順にソート済みのセル一覧を返す。
-    pub fn sorted_cells(&self) -> &[Pos] {
-        self.body.sorted_cells()
     }
 
     /// 指定セルに入るワイヤインデックス一覧を返す。

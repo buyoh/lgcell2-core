@@ -5,7 +5,7 @@ use crate::circuit::{Circuit, CircuitBody, Input, ModuleInstance, Output, Pos, W
 
 /// ワイヤの追加時にセルを自動推論するビルダー。
 ///
-/// `Circuit::with_components()` を直接呼ぶ際に手動管理が必要な
+/// `Circuit::from_parts()` を直接呼ぶ際に手動管理が必要な
 /// `BTreeSet<Pos>` の構築を担い、ワイヤ端点からのセル自動登録を提供する。
 /// ルート回路（`build`）と、定義の本体（`build_body`）の両方を組み立てる。
 pub struct CircuitBuilder {
@@ -62,7 +62,7 @@ impl CircuitBuilder {
 
     /// 回路を構築する。
     pub fn build(self) -> Result<Circuit, CircuitError> {
-        Circuit::with_modules(
+        Circuit::from_parts(
             self.cells,
             self.wires,
             self.inputs,

@@ -33,7 +33,7 @@ impl SubCircuitDef {
         }
 
         for &pos in input.as_slice().iter().chain(output.as_slice()) {
-            if !body.cells().contains(&pos) {
+            if !body.contains_cell(pos) {
                 return Err(CircuitError::PortCellNotFound(pos));
             }
         }
@@ -75,7 +75,7 @@ impl SubCircuitDef {
         // ポート列は y 昇順の列なので、最後の入力ポートが最大、最初の出力ポートが最小
         let lower = self.input.last();
         let upper = self.output.first();
-        for &cell in self.body.sorted_cells() {
+        for &cell in self.body.cells() {
             if self.input.contains(cell) || self.output.contains(cell) {
                 continue;
             }

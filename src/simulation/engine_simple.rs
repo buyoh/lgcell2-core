@@ -114,7 +114,7 @@ impl SimulatorSimple {
     fn build_output(&self, tick: Option<u64>) -> TickOutput {
         let root_values = self
             .circuit
-            .sorted_cells()
+            .cells()
             .iter()
             .zip(self.flat.root_cells())
             .map(|(&pos, &index)| (pos, self.cell_values[index as usize]));

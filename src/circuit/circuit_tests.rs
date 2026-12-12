@@ -18,7 +18,8 @@ fn circuit_builds_incoming_index() {
         Wire::new(Pos::new(1, 0), Pos::new(2, 0), WireKind::Negative),
     ];
 
-    let circuit = Circuit::new(cells, wires).expect("circuit must be valid");
+    let circuit = Circuit::from_parts(cells, wires, Vec::new(), Vec::new(), Vec::new())
+        .expect("circuit must be valid");
 
     assert_eq!(circuit.incoming_indices(Pos::new(2, 0)), &[0, 1]);
     assert!(circuit.incoming_indices(Pos::new(0, 0)).is_empty());
@@ -28,10 +29,11 @@ fn circuit_builds_incoming_index() {
 fn circuit_keeps_sorted_cells() {
     let cells = BTreeSet::from([Pos::new(1, 1), Pos::new(0, 3), Pos::new(1, -1)]);
 
-    let circuit = Circuit::new(cells, Vec::new()).expect("circuit must be valid");
+    let circuit = Circuit::from_parts(cells, Vec::new(), Vec::new(), Vec::new(), Vec::new())
+        .expect("circuit must be valid");
 
     assert_eq!(
-        circuit.sorted_cells(),
+        circuit.cells(),
         &[Pos::new(0, 3), Pos::new(1, -1), Pos::new(1, 1)]
     );
 }
@@ -45,7 +47,8 @@ fn circuit_rejects_unknown_wire_endpoint() {
         WireKind::Positive,
     )];
 
-    let err = Circuit::new(cells, wires).expect_err("must reject unknown src");
+    let err = Circuit::from_parts(cells, wires, Vec::new(), Vec::new(), Vec::new())
+        .expect_err("must reject unknown src");
     assert!(matches!(
         err,
         crate::base::CircuitError::WireSrcNotFound(Pos { x: 9, y: 9 })
@@ -61,7 +64,8 @@ fn circuit_rejects_self_loop() {
         WireKind::Positive,
     )];
 
-    let err = Circuit::new(cells, wires).expect_err("must reject self-loop");
+    let err = Circuit::from_parts(cells, wires, Vec::new(), Vec::new(), Vec::new())
+        .expect_err("must reject self-loop");
     assert!(matches!(
         err,
         crate::base::CircuitError::SelfLoop {
@@ -79,7 +83,8 @@ fn circuit_rejects_duplicate_wire_same_kind() {
         Wire::new(Pos::new(0, 0), Pos::new(2, 0), WireKind::Positive),
     ];
 
-    let err = Circuit::new(cells, wires).expect_err("must reject duplicate wire");
+    let err = Circuit::from_parts(cells, wires, Vec::new(), Vec::new(), Vec::new())
+        .expect_err("must reject duplicate wire");
     assert!(matches!(
         err,
         crate::base::CircuitError::DuplicateWire {
@@ -97,7 +102,8 @@ fn circuit_rejects_duplicate_wire_different_kind() {
         Wire::new(Pos::new(0, 0), Pos::new(2, 0), WireKind::Negative),
     ];
 
-    let err = Circuit::new(cells, wires).expect_err("must reject duplicate wire");
+    let err = Circuit::from_parts(cells, wires, Vec::new(), Vec::new(), Vec::new())
+        .expect_err("must reject duplicate wire");
     assert!(matches!(
         err,
         crate::base::CircuitError::DuplicateWire {
@@ -115,7 +121,8 @@ fn circuit_allows_reverse_direction_wires() {
         Wire::new(Pos::new(2, 0), Pos::new(0, 0), WireKind::Positive),
     ];
 
-    let circuit = Circuit::new(cells, wires).expect("circuit must be valid");
+    let circuit = Circuit::from_parts(cells, wires, Vec::new(), Vec::new(), Vec::new())
+        .expect("circuit must be valid");
     assert_eq!(circuit.wires().len(), 2);
 }
 
@@ -131,8 +138,8 @@ fn circuit_with_generators_adds_targets_to_cells() {
         Generator::new(Pos::new(9, 9), vec![true], false).unwrap(),
     )];
 
-    let circuit =
-        Circuit::with_components(cells, wires, inputs, Vec::new()).expect("circuit must be valid");
+    let circuit = Circuit::from_parts(cells, wires, inputs, Vec::new(), Vec::new())
+        .expect("circuit must be valid");
 
     assert!(circuit.cells().contains(&Pos::new(9, 9)));
     assert_eq!(circuit.inputs().len(), 1);
@@ -150,7 +157,7 @@ fn circuit_rejects_generator_target_with_incoming_wire() {
         Generator::new(Pos::new(2, 0), vec![true], false).unwrap(),
     )];
 
-    let err = Circuit::with_components(cells, wires, inputs, Vec::new())
+    let err = Circuit::from_parts(cells, wires, inputs, Vec::new(), Vec::new())
         .expect_err("must reject input on incoming target");
     assert!(matches!(
         err,
@@ -171,7 +178,7 @@ fn circuit_rejects_duplicate_generator_target() {
         Input::Generator(Generator::new(Pos::new(2, 0), vec![false], true).unwrap()),
     ];
 
-    let err = Circuit::with_components(cells, wires, inputs, Vec::new())
+    let err = Circuit::from_parts(cells, wires, inputs, Vec::new(), Vec::new())
         .expect_err("must reject duplicate input target");
     assert!(matches!(
         err,
@@ -192,7 +199,7 @@ fn circuit_rejects_duplicate_output_target() {
         Output::Tester(Tester::new(Pos::new(1, 0), vec![Some(false)], false).unwrap()),
     ];
 
-    let err = Circuit::with_components(cells, wires, Vec::new(), outputs)
+    let err = Circuit::from_parts(cells, wires, Vec::new(), outputs, Vec::new())
         .expect_err("must reject duplicate output target");
     assert!(matches!(
         err,
@@ -238,7 +245,7 @@ fn circuit_with_modules_empty_modules() {
         WireKind::Positive,
     )];
 
-    let circuit = Circuit::with_modules(cells, wires, Vec::new(), Vec::new(), Vec::new())
+    let circuit = Circuit::from_parts(cells, wires, Vec::new(), Vec::new(), Vec::new())
         .expect("circuit must be valid");
     assert!(circuit.modules().is_empty());
 }
@@ -252,7 +259,7 @@ fn circuit_with_modules_valid() {
         WireKind::Negative,
     )];
 
-    let circuit = Circuit::with_modules(
+    let circuit = Circuit::from_parts(
         cells,
         wires,
         Vec::new(),
@@ -272,7 +279,7 @@ fn circuit_with_modules_rejects_output_with_incoming_wire() {
         Wire::new(Pos::new(1, 0), Pos::new(2, 0), WireKind::Positive),
     ];
 
-    let err = Circuit::with_modules(
+    let err = Circuit::from_parts(
         cells,
         wires,
         Vec::new(),
@@ -297,7 +304,7 @@ fn circuit_with_modules_rejects_duplicate_output() {
     let module1 = module(Pos::new(3, 0), Pos::new(4, 0));
     let module2 = module(Pos::new(3, 0), Pos::new(4, 0));
 
-    let err = Circuit::with_modules(cells, wires, Vec::new(), Vec::new(), vec![module1, module2])
+    let err = Circuit::from_parts(cells, wires, Vec::new(), Vec::new(), vec![module1, module2])
         .expect_err("must reject duplicate module output");
     assert!(matches!(
         err,
@@ -312,7 +319,7 @@ fn circuit_with_modules_rejects_output_on_generator_target() {
         Generator::new(Pos::new(2, 0), vec![true], false).unwrap(),
     )];
 
-    let err = Circuit::with_modules(
+    let err = Circuit::from_parts(
         cells,
         vec![],
         inputs,

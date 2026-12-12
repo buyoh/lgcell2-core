@@ -68,7 +68,8 @@ impl Console for StubConsole {
 fn single_cell_circuit() -> Circuit {
     let mut cells = BTreeSet::new();
     cells.insert(Pos::new(0, 0));
-    Circuit::new(cells, vec![]).expect("circuit must be valid")
+    Circuit::from_parts(cells, vec![], Vec::new(), Vec::new(), Vec::new())
+        .expect("circuit must be valid")
 }
 
 #[test]

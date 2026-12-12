@@ -79,7 +79,7 @@ fn double_inverter_is_flattened_as_documented() {
         ]
     );
 
-    // ルートのセルは sorted_cells の順に展開セルへ対応する
+    // ルートのセルは cells() の順に展開セルへ対応する
     assert_eq!(flat.root_cells(), &[0, 2]);
     assert_eq!(flat.root_index(Pos::new(1, 0)), Some(2));
     assert_eq!(flat.root_index(Pos::new(9, 9)), None);
@@ -114,7 +114,7 @@ fn backward_wire_in_def_is_delayed() {
     let flat = flatten(&circuit);
 
     // ルート 3 セル + latch の内部 2 セル
-    assert_eq!(flat.len(), circuit.sorted_cells().len() + 2);
+    assert_eq!(flat.len(), circuit.cells().len() + 2);
     assert_eq!(
         flat.addrs(),
         &[

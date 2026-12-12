@@ -10,10 +10,8 @@ use crate::circuit::{ExpandedSize, ModuleInstance, Pos, Wire};
 /// 展開サイズの上限の判定はしない（`SubCircuitDef` とルートの `Circuit` が行う）。
 #[derive(Debug, Clone)]
 pub struct CircuitBody {
-    /// 全セルの座標。BTreeSet により (x, y) 順でソート済み。モジュールのポートセルを含む。
-    cells: BTreeSet<Pos>,
-    /// ソート済みセル座標リスト（事前計算）。
-    sorted_cells: Vec<Pos>,
+    /// 全セルの座標。(x, y) の辞書順（処理順）でソート済みで、重複はない。モジュールのポートセルを含む。
+    cells: Vec<Pos>,
     /// 全ワイヤ。
     wires: Vec<Wire>,
     /// 全モジュール。
@@ -77,11 +75,11 @@ impl CircuitBody {
         }
 
         let expanded = expanded_size(cells.len(), wires.len(), &modules);
-        let sorted_cells = cells.iter().copied().collect();
+        // BTreeSet は構築時の一時変数にし、ソート済みの列だけを持つ（以前は両方を保持していた）
+        let cells = cells.into_iter().collect();
 
         Ok(Self {
             cells,
-            sorted_cells,
             wires,
             modules,
             incoming,
@@ -89,14 +87,14 @@ impl CircuitBody {
         })
     }
 
-    /// 全セルの座標一覧を返す。
-    pub fn cells(&self) -> &BTreeSet<Pos> {
+    /// 全セルの座標を、処理順（座標の辞書順）で返す。
+    pub fn cells(&self) -> &[Pos] {
         &self.cells
     }
 
-    /// 伝搬順にソート済みのセル一覧を返す。
-    pub fn sorted_cells(&self) -> &[Pos] {
-        &self.sorted_cells
+    /// 指定座標のセルがあるかを返す（二分探索）。
+    pub fn contains_cell(&self, pos: Pos) -> bool {
+        self.cells.binary_search(&pos).is_ok()
     }
 
     /// 全ワイヤを返す。

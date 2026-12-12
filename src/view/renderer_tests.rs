@@ -10,7 +10,8 @@ fn make_state(cells: &[(i32, i32)], on_cells: &[(i32, i32)]) -> HashMap<Pos, boo
         set.insert(Pos::new(*x, *y));
     }
 
-    let circuit = Circuit::new(set, vec![]).expect("circuit must be valid");
+    let circuit = Circuit::from_parts(set, vec![], Vec::new(), Vec::new(), Vec::new())
+        .expect("circuit must be valid");
     let mut sim = SimulatorSimple::new(circuit);
 
     for (x, y) in on_cells {

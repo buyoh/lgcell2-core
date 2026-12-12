@@ -105,12 +105,12 @@ pub fn flatten(circuit: &Circuit) -> FlatCircuit {
     }
 
     let root_cells: Vec<u32> = circuit
-        .sorted_cells()
+        .cells()
         .iter()
         .map(|&p| index[&CellAddr::new(InstanceId::ROOT, p)])
         .collect();
     let root_index: HashMap<Pos, u32> = circuit
-        .sorted_cells()
+        .cells()
         .iter()
         .copied()
         .zip(root_cells.iter().copied())
@@ -166,7 +166,7 @@ fn to_u32(value: usize) -> u32 {
 }
 
 /// 本体ごとの「最初の出力ポート → モジュールの添字」を、最初の出力ポートの辞書順に並べたもの。
-/// 本体の `sorted_cells()` と同時に先頭からたどり、モジュールを差し込む位置を決める。
+/// 本体の `cells()` と同時に先頭からたどり、モジュールを差し込む位置を決める。
 type Triggers = Rc<[(Pos, usize)]>;
 
 /// 本体のアドレスをキーに `Triggers` をメモ化する。本体は定義ごとに 1 つなので、表も定義ごとに 1 つになる。
@@ -234,7 +234,7 @@ impl OrderBuilder<'_> {
     fn visit(&mut self, inst: InstanceId, body: &CircuitBody, alias: &PortAlias<CellAddr>) {
         let triggers = self.triggers.get(body);
         let mut next = 0;
-        for &p in body.sorted_cells() {
+        for &p in body.cells() {
             // p がモジュールの最初の出力ポートなら、そのモジュールの内部セルを直前に差し込む
             while next < triggers.len() && triggers[next].0 == p {
                 let module_index = triggers[next].1;
