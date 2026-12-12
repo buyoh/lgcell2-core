@@ -3,7 +3,8 @@ use wasm_bindgen::prelude::*;
 use super::error::to_js_error;
 
 use crate::base::ErrorInfo;
-use crate::parser::json::{output_json_to_string, parse_circuit_json, simulate_to_output_json};
+use crate::parser::json::parse_circuit_json;
+use crate::simulation::report::{output_json_to_string, simulate_to_output_json};
 
 /// 回路 JSON をシミュレーションし、出力履歴 JSON を返す。
 ///

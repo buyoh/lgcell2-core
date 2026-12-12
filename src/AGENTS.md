@@ -33,10 +33,13 @@ src/
 │   └── flat/           #   FlatCircuit（サブ回路をインライン展開した回路）と flatten
 ├── simulation/         # シミュレーションエンジン（base, circuit に依存）
 │   ├── engine.rs       #   Simulator trait, StepResult, TickOutput, TesterResult, OutputFormat
-│   └── engine_simple.rs#   SimulatorSimple（標準実装）
-├── parser/             # 回路 JSON の入出力（base, circuit, simulation に依存）
+│   ├── engine_simple.rs#   SimulatorSimple（標準実装）
+│   └── report.rs       #   シミュレーション出力 JSON（simulate_to_output_json / output_json_to_string）
+├── parser/             # 回路 JSON の読み込み（base, circuit に依存）
 │   ├── schema.rs       #   回路 JSON（スキーマ v2）の DTO。WASM の型付き入力も兼ねる（wasm feature で Tsify）
-│   └── json.rs         #   CircuitJson → Circuit、定義の解決、シミュレーション出力 JSON
+│   ├── json.rs         #   入口: 文字列 → CircuitJson → Circuit（parse_circuit_json / circuit_from_json / TryFrom）
+│   ├── defs.rs         #   定義（defs）の解決: 参照の検証、トポロジカルソート、循環の検出、構築
+│   └── convert.rs      #   要素の変換: ワイヤ・座標・パターン（DTO → ドメインの型）
 ├── view/               # TUI 描画（circuit に依存。端末にもシミュレータにも依存しない）
 │   └── renderer.rs     #   ViewRenderer
 ├── platform/           # 端末入出力（cli feature のみ）
@@ -58,7 +61,7 @@ src/
 ```text
 bin/lgcell2 ──→ parser, simulation, view, platform, circuit
 wasm_api    ──→ parser, simulation, circuit, base
-parser      ──→ simulation, circuit, base
+parser      ──→ circuit, base
 view        ──→ circuit
 simulation  ──→ circuit, base
 circuit     ──→ base
@@ -102,7 +105,8 @@ platform    ──→ (内部依存なし)
 
 - **`schema::CircuitJson`** などの DTO ↔ `Circuit` を `TryFrom`（上限は `ExpansionLimits::DEFAULT`）または `circuit_from_json`（引き下げた上限）で変換し、スキーマと内部モデルを隔離する。未知のフィールドは無視するが、旧スキーマ（v1）のフィールドは serde の段階でエラーにする
 - 定義は、参照の事前検証（`validate_module_refs`）→ トポロジカルソート → 依存順に `SubCircuitDef::new` で構築、の順で解決する。検証は各型のコンストラクタが行い、parser は変換と名前の解決だけを行う
-- **`simulate_to_output_json()`** / **`output_json_to_string()`**: シミュレーション出力 JSON
+- モジュールの依存は `json` → `defs` → `convert` → `schema`（上位は下位を直接使ってよい。逆向きの依存はない）
+- シミュレーション出力 JSON（`simulate_to_output_json()` / `output_json_to_string()`）は parser ではなく `simulation::report` にある。parser は simulation に依存しない
 
 ### `view/`、`platform/`、`bin/lgcell2/`
 

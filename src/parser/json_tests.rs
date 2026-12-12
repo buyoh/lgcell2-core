@@ -1,6 +1,5 @@
-use crate::parser::json::{
-    CircuitJson, output_json_to_string, parse_circuit_json, simulate_to_output_json,
-};
+use crate::parser::json::parse_circuit_json;
+use crate::parser::schema::CircuitJson;
 use crate::simulation::{Simulator, SimulatorSimple};
 
 fn output_cell(sim: &SimulatorSimple, pos: crate::circuit::Pos) -> Option<bool> {
@@ -26,26 +25,6 @@ fn parse_valid_json_to_circuit() {
         output_cell(&sim, crate::circuit::Pos::new(1, 0)),
         Some(true)
     );
-}
-
-#[test]
-fn output_json_has_expected_shape() {
-    let input = r#"
-    {
-      "wires": [
-        { "src": [0, 0], "dst": [1, 0], "kind": "negative" }
-      ]
-    }
-    "#;
-
-    let circuit = parse_circuit_json(input).expect("json must parse");
-    let output = simulate_to_output_json(circuit, 2);
-    let text = output_json_to_string(&output).expect("serialization must succeed");
-
-    assert!(text.contains("\"ticks\""));
-    assert!(text.contains("\"tick\": 0"));
-    assert!(text.contains("\"0,0\": 0"));
-    assert!(text.contains("\"1,0\": 1"));
 }
 
 #[test]
@@ -153,37 +132,6 @@ fn legacy_component_and_wasm_fields_are_rejected() {
             "{err}"
         );
     }
-}
-
-#[test]
-fn parse_expected_pattern_returns_invalid_expected_pattern_char_error() {
-    use crate::parser::json::parse_expected_pattern;
-
-    let err = parse_expected_pattern("10a").expect_err("must reject invalid expected pattern");
-    assert!(matches!(
-        err,
-        crate::base::FormatError::InvalidExpectedPatternChar('a')
-    ));
-}
-
-#[test]
-fn parse_pattern_returns_invalid_pattern_char_error() {
-    use crate::parser::json::parse_pattern;
-    let err = parse_pattern("01a").expect_err("must reject invalid pattern char");
-    assert!(matches!(
-        err,
-        crate::base::FormatError::InvalidPatternChar('a')
-    ));
-}
-
-#[test]
-fn parse_pattern_returns_error_for_first_invalid_char() {
-    use crate::parser::json::parse_pattern;
-    let err = parse_pattern("z10").expect_err("must reject invalid pattern char");
-    assert!(matches!(
-        err,
-        crate::base::FormatError::InvalidPatternChar('z')
-    ));
 }
 
 // --- Sub-circuit JSON parsing tests ---
