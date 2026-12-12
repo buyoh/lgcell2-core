@@ -1,0 +1,82 @@
+use serde::{Serialize, Serializer};
+
+use crate::base::{ParseError, Pos, SimulationError};
+
+/// エラーを CLI / WASM の利用者へ返すための構造化された情報。
+///
+/// `code` は安定したエラーコード（互換性の対象）、`message` は `Display` と同じ文字列
+/// （文言は互換性の対象外）。JSON にシリアライズすると `pos` は `[x, y]` になる。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ErrorInfo {
+    pub code: &'static str,
+    pub message: String,
+    /// `InSubCircuit` をたどったサブ回路定義名（外側から）。トップレベルのエラーなら空。
+    pub sub_circuit_path: Vec<String>,
+    /// エラーに関係するセル（あれば）。`sub_circuit_path` が空でなければ、
+    /// 最も内側のサブ回路定義の座標系での値。
+    #[serde(serialize_with = "serialize_pos")]
+    pub pos: Option<Pos>,
+    /// `json` エラーの位置（1 始まりの行）。
+    pub line: Option<usize>,
+    /// `json` エラーの位置（serde_json の値。行頭からのバイト数で、EOF では 0 もありうる）。
+    pub column: Option<usize>,
+}
+
+impl ErrorInfo {
+    /// コードとメッセージだけを持つ情報を作る（回路以外のエラー用）。
+    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+            sub_circuit_path: Vec::new(),
+            pos: None,
+            line: None,
+            column: None,
+        }
+    }
+
+    /// シミュレーション出力 JSON の生成に失敗したエラー（CLI・WASM 共通）。
+    pub fn output(message: impl Into<String>) -> Self {
+        Self::new(OUTPUT_CODE, message)
+    }
+}
+
+/// シミュレーション出力 JSON の生成失敗のコード。
+pub const OUTPUT_CODE: &str = "output";
+
+fn serialize_pos<S: Serializer>(pos: &Option<Pos>, serializer: S) -> Result<S::Ok, S::Error> {
+    pos.map(|p| [p.x, p.y]).serialize(serializer)
+}
+
+impl ParseError {
+    /// 構造化されたエラー情報に変換する。
+    pub fn info(&self) -> ErrorInfo {
+        let mut info = ErrorInfo::new(self.code(), self.to_string());
+        let mut current = self;
+        while let ParseError::InSubCircuit { name, source } = current {
+            info.sub_circuit_path.push(name.clone());
+            current = source;
+        }
+        match current {
+            ParseError::Circuit(e) => info.pos = e.pos(),
+            // serde_json は位置と結び付かないエラー（I/O 等）で line = 0 を返す
+            ParseError::Json(e) if e.line() > 0 => {
+                info.line = Some(e.line());
+                info.column = Some(e.column());
+            }
+            _ => {}
+        }
+        info
+    }
+}
+
+impl SimulationError {
+    /// 構造化されたエラー情報に変換する。
+    pub fn info(&self) -> ErrorInfo {
+        let mut info = ErrorInfo::new(self.code(), self.to_string());
+        match self {
+            SimulationError::UnknownCell(pos) => info.pos = Some(*pos),
+        }
+        info
+    }
+}

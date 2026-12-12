@@ -16,7 +16,8 @@ src/
 ├── base/               # 共通の基本型（最下層・依存なし）
 │   ├── pos.rs          #   グリッド座標 Pos
 │   ├── rect.rs         #   矩形領域 Rect（ビューポート指定用）
-│   └── error.rs        #   エラー型 CircuitError / FormatError / ParseError / SimulationError
+│   ├── error.rs        #   エラー型 CircuitError / FormatError / ParseError / SimulationError と code()
+│   └── error_info.rs   #   ErrorInfo（code・message・sub_circuit_path・pos 等の構造化エラー情報）
 ├── circuit/            # 回路データモデル（base に依存）
 │   ├── wire.rs         #   Wire, WireKind
 │   ├── circuit.rs      #   Circuit（構築時に制約を検証、構築後は不変）
@@ -37,9 +38,11 @@ src/
 ├── wasm_api/           # WASM エクスポート（wasm feature のみ。base, circuit, parser, simulation に依存）
 │   ├── simulator.rs    #   WasmSimulator（ステートフル API）
 │   ├── legacy.rs       #   simulate / simulate_n（JSON 文字列を返す旧 API）
+│   ├── error.rs        #   ErrorInfo → throw する Error オブジェクト
 │   └── types.rs        #   TS 型を生成する入出力型（tsify）
 └── bin/lgcell2/        # CLI（cli feature のみ）
     ├── main.rs         #   引数解析と通常モード（JSON 出力）
+    ├── error.rs        #   CliError と標準エラー出力の形式（--error-format）
     └── view.rs         #   ビューモード（--view）
 ```
 
@@ -69,6 +72,7 @@ platform    ──→ (内部依存なし)
 
 - **`Pos`**: `(x: i32, y: i32)`。`Ord` は `(x, y)` の辞書順で、シミュレーションの処理順とワイヤ遅延を決める。`Display` は `(x, y)`
 - **エラー型**: 回路 JSON の制約とエラーの一覧は [docs/spec/circuit-json.md](../docs/spec/circuit-json.md#制約とエラー) が正本。サブ回路定義内のエラーは `ParseError::InSubCircuit` に包まれ、`ParseError::innermost()` で取り出せる
+- **エラーコード**: 各エラー型の `code()` は variant ごとの kebab-case 固定文字列で、互換性の対象（全コードは `base/error_tests.rs` で固定）。`ParseError::info()` / `SimulationError::info()` が `ErrorInfo` を作り、CLI と WASM はこれを外へ出す
 
 ### `circuit/`
 
@@ -112,7 +116,7 @@ platform    ──→ (内部依存なし)
 - 各モジュールに `*_tests.rs` を配置する（Unit-Fake テスト）
 - 統合テスト: `tests/circuit_tests.rs` が、`build.rs` で `resources/tests/test-manifest.yaml` から生成したテスト関数を include する
   - `type: simulation`: `resources/tests/simulation/**`（`circuit.json` と `check.json`）を実行し、期待値と比較する
-  - `type: parse_error`: `resources/tests/parse_error/**`（`circuit.json` と `expected.json` の `error_contains`）でエラーメッセージを部分一致で検証する
+  - `type: parse_error`: `resources/tests/parse_error/**`（`circuit.json` と `expected.json`）で、エラーコード（`code`）・サブ回路パス（`sub_circuit_path`）と、メッセージの部分一致（`error_contains`）を検証する
   - 実行ロジックは `tests/test_helpers.rs`
 - 外部リソースへのアクセスやファイル作成を伴うテストは必ずモックを使用する
 - Mock ライブラリによるメソッド差し替えは禁止。スタブ・依存性注入を使う

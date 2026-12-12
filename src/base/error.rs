@@ -1,4 +1,6 @@
 /// Errors that occur during circuit structure validation.
+///
+/// variant を追加したら、`code()` に加えて `error_tests.rs` の `all_codes()` にも追加する。
 #[derive(Debug, thiserror::Error)]
 pub enum CircuitError {
     #[error("self-loop wire is not allowed: src={}, dst={}", .src, .dst)]
@@ -136,3 +138,107 @@ pub enum SimulationError {
     #[error("unknown cell at {0}")]
     UnknownCell(crate::base::Pos),
 }
+
+// ---- エラーコード ----
+//
+// コードは variant ごとに 1 つの kebab-case 固定文字列で、互換性の対象である。
+// variant 名やメッセージを変えてもコードは変えない。
+// 一覧は docs/spec/circuit-json.md の「制約とエラー」が正本。
+
+impl CircuitError {
+    /// 安定したエラーコードを返す。
+    pub fn code(&self) -> &'static str {
+        match self {
+            CircuitError::SelfLoop { .. } => "self-loop",
+            CircuitError::WireSrcNotFound(_) => "wire-src-not-found",
+            CircuitError::WireDstNotFound(_) => "wire-dst-not-found",
+            CircuitError::DuplicateWire { .. } => "duplicate-wire",
+            CircuitError::InputTargetHasIncomingWires(_) => "input-target-has-incoming-wires",
+            CircuitError::DuplicateInputTarget(_) => "duplicate-input-target",
+            CircuitError::EmptyGeneratorPattern(_) => "empty-generator-pattern",
+            CircuitError::DuplicateOutputTarget(_) => "duplicate-output-target",
+            CircuitError::EmptyTesterPattern(_) => "empty-tester-pattern",
+            CircuitError::ModuleOutputHasIncomingWires(_) => "module-output-has-incoming-wires",
+            CircuitError::DuplicateModuleOutput(_) => "duplicate-module-output",
+            CircuitError::ModuleOutputIsInputTarget(_) => "module-output-is-input-target",
+            CircuitError::ModuleOutputBeforeInput { .. } => "module-output-before-input",
+            CircuitError::InvalidPortColumn(_) => "port-column-invalid",
+            CircuitError::SubInputCountMismatch { .. } => "sub-input-count-mismatch",
+            CircuitError::SubOutputCountMismatch { .. } => "sub-output-count-mismatch",
+            CircuitError::SubOutputBeforeSubInput { .. } => "sub-output-before-sub-input",
+            CircuitError::SubInputHasIncomingWires(_) => "sub-input-has-incoming-wires",
+        }
+    }
+
+}
+
+// ---- エラーに関係するセル ----
+
+impl CircuitError {
+    /// エラーに関係するセルの座標を返す（あれば）。
+    /// ワイヤのエラー（`SelfLoop` / `DuplicateWire`）は `src` を返す。
+    pub fn pos(&self) -> Option<crate::base::Pos> {
+        match self {
+            CircuitError::SelfLoop { src, .. } | CircuitError::DuplicateWire { src, .. } => {
+                Some(*src)
+            }
+            CircuitError::WireSrcNotFound(pos)
+            | CircuitError::WireDstNotFound(pos)
+            | CircuitError::InputTargetHasIncomingWires(pos)
+            | CircuitError::DuplicateInputTarget(pos)
+            | CircuitError::EmptyGeneratorPattern(pos)
+            | CircuitError::DuplicateOutputTarget(pos)
+            | CircuitError::EmptyTesterPattern(pos)
+            | CircuitError::ModuleOutputHasIncomingWires(pos)
+            | CircuitError::DuplicateModuleOutput(pos)
+            | CircuitError::ModuleOutputIsInputTarget(pos)
+            | CircuitError::InvalidPortColumn(pos)
+            | CircuitError::SubInputHasIncomingWires(pos) => Some(*pos),
+            CircuitError::ModuleOutputBeforeInput { .. }
+            | CircuitError::SubInputCountMismatch { .. }
+            | CircuitError::SubOutputCountMismatch { .. }
+            | CircuitError::SubOutputBeforeSubInput { .. } => None,
+        }
+    }
+}
+
+impl FormatError {
+    /// 安定したエラーコードを返す。
+    pub fn code(&self) -> &'static str {
+        match self {
+            FormatError::InvalidWireKind(_) => "invalid-wire-kind",
+            FormatError::InvalidPatternChar(_) => "invalid-pattern-char",
+            FormatError::InvalidExpectedPatternChar(_) => "invalid-expected-pattern-char",
+        }
+    }
+}
+
+impl ParseError {
+    /// 安定したエラーコードを返す。
+    /// `InSubCircuit` は最も内側のエラーのコードを返す（定義名は `ErrorInfo::sub_circuit_path`）。
+    pub fn code(&self) -> &'static str {
+        match self {
+            ParseError::Format(e) => e.code(),
+            ParseError::Json(_) => "json",
+            ParseError::Circuit(e) => e.code(),
+            ParseError::SubCircuitNotFound(_) => "sub-circuit-not-found",
+            ParseError::CircularDependency(_) => "circular-dependency",
+            ParseError::UnknownModuleType(_) => "unknown-module-type",
+            ParseError::MissingSubCircuitField => "missing-sub-circuit-field",
+            ParseError::InSubCircuit { source, .. } => source.code(),
+        }
+    }
+}
+
+impl SimulationError {
+    /// 安定したエラーコードを返す。
+    pub fn code(&self) -> &'static str {
+        match self {
+            SimulationError::UnknownCell(_) => "unknown-cell",
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "error_tests.rs"]
+mod error_tests;

@@ -1,3 +1,4 @@
 {
-  "error_contains": "sub_input count mismatch"
+  "error_contains": "sub_input count mismatch",
+  "code": "sub-input-count-mismatch"
 }

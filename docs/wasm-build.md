@@ -93,6 +93,36 @@ const result = simulate_n(circuitJson, 3);
 const parsed = JSON.parse(result);
 ```
 
+## エラー
+
+`simulate` / `simulate_n`、`WasmSimulator` の `constructor` / `fromJson()` / `setCell()` は、失敗すると `Error` インスタンスを throw します。`message` に加えて、[構造化されたエラー情報](spec/circuit-json.md#構造化されたエラー情報) と同じプロパティを持ちます。TypeScript では、生成される `.d.ts` がエクスポートする `WasmErrorInfo` を使い、`Error & WasmErrorInfo` として扱えます。
+
+```typescript
+// 生成される WasmErrorInfo
+interface WasmErrorInfo {
+  code: string;                    // 安定したエラーコード（例: "self-loop"）
+  message: string;                 // 文言は互換性の対象外
+  sub_circuit_path: string[];      // サブ回路定義名（外側から）
+  pos: [number, number] | null;    // 関係するセル（サブ回路内なら定義内の座標）
+  line: number | null;             // JSON エラーの行（1 始まり）
+  column: number | null;           // 行頭からのバイト数（EOF では 0 もありうる）
+}
+```
+
+```javascript
+try {
+  simulate(circuitJson, 3n);
+} catch (e) {
+  if (e.code === "self-loop") {
+    // e.pos のセルを強調する、など
+  }
+}
+```
+
+コードの一覧は [spec/circuit-json.md の「制約とエラー」](spec/circuit-json.md#制約とエラー) を参照してください。ほかに、シミュレーション出力 JSON の生成失敗（`output`）と `setCell()` で存在しないセルを指定した場合（`unknown-cell`）があります。
+
+型付きコンストラクタ（`new WasmSimulator(input)`）で、`input` が型定義に合わない（必須フィールドの欠落など）場合は、引数の変換時に tsify が throw するため、この形式になりません。
+
 ## テスト
 
 ### Rust ユニットテスト
@@ -118,3 +148,4 @@ node tools/wasm-test/test.mjs
 - 基本的なシミュレーション実行（tick 数の検証）
 - 不正 JSON 入力でエラーが返ること
 - 不正ワイヤ種別でエラーが返ること
+- throw されたエラーの `code` / `line` / `sub_circuit_path` / `pos`（`simulate`、`WasmSimulator.fromJson()`、`setCell()`）

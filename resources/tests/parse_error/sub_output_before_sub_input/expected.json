@@ -1,3 +1,7 @@
 {
-  "error_contains": "in sub-circuit 'bad': sub_output column x (0) must be greater than sub_input column x (1)"
+  "error_contains": "in sub-circuit 'bad': sub_output column x (0) must be greater than sub_input column x (1)",
+  "code": "sub-output-before-sub-input",
+  "sub_circuit_path": [
+    "bad"
+  ]
 }

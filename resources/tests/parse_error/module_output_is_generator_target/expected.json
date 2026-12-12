@@ -1,3 +1,4 @@
 {
-  "error_contains": "module output (1, 0) must not be an input component target"
+  "error_contains": "module output (1, 0) must not be an input component target",
+  "code": "module-output-is-input-target"
 }

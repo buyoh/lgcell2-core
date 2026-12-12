@@ -268,8 +268,16 @@ pub fn test_validation_case(test_dir: &str) {
         .unwrap_or_else(|_| panic!("Failed to read {}", expected_path));
 
     #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
     struct ExpectedError {
         error_contains: String,
+        /// 安定したエラーコード（`ParseError::code()`）。
+        code: String,
+        /// `InSubCircuit` をたどった定義名（外側から）。省略時はトップレベルのエラー（空）。
+        #[serde(default)]
+        sub_circuit_path: Vec<String>,
+        /// 関係するセル `[x, y]`（`ErrorInfo::pos`）。省略時は検証しない。
+        pos: Option<[i32; 2]>,
     }
 
     let expected: ExpectedError = serde_json::from_str(&expected_content)
@@ -287,4 +295,14 @@ pub fn test_validation_case(test_dir: &str) {
         err_msg,
         expected.error_contains
     );
+    let info = err.info();
+    assert_eq!(info.code, expected.code, "error code mismatch in {}", test_dir);
+    assert_eq!(
+        info.sub_circuit_path, expected.sub_circuit_path,
+        "sub_circuit_path mismatch in {}",
+        test_dir
+    );
+    if let Some([x, y]) = expected.pos {
+        assert_eq!(info.pos, Some(Pos::new(x, y)), "pos mismatch in {}", test_dir);
+    }
 }

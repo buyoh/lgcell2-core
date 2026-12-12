@@ -52,6 +52,11 @@ tests:
     path: parse_error/self_loop
     comment: "Self-loop wire is rejected"
 
+  - name: validation_json_syntax
+    type: parse_error
+    path: parse_error/json_syntax
+    comment: "JSON の構文エラーはコード json"
+
   - name: validation_duplicate_wire_same_kind
     type: parse_error
     path: parse_error/duplicate_wire_same_kind

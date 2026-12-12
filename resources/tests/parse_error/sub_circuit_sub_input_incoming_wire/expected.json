@@ -1,3 +1,7 @@
 {
-  "error_contains": "sub_input"
+  "error_contains": "sub_input",
+  "code": "sub-input-has-incoming-wires",
+  "sub_circuit_path": [
+    "bad_sub"
+  ]
 }

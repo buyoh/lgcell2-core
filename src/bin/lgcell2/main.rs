@@ -5,7 +5,10 @@ use std::path::PathBuf;
 use clap::Parser;
 use lgcell2_core::parser::json::{output_json_to_string, parse_circuit_json, simulate_to_output_json};
 
+mod error;
 mod view;
+
+use error::{format_error, CliError, ErrorFormat};
 
 /// LGCELL2 回路シミュレータ
 #[derive(Debug, Parser)]
@@ -21,6 +24,10 @@ struct Cli {
     /// TUI ビューモードで実行
     #[arg(short = 'v', long)]
     view: bool,
+
+    /// エラーの出力形式（human: `error[<code>]: <message>`、json: 1 行の JSON）
+    #[arg(long, value_enum, default_value_t = ErrorFormat::Human)]
+    error_format: ErrorFormat,
 }
 
 fn read_input(file: Option<PathBuf>) -> Result<String, std::io::Error> {
@@ -33,21 +40,22 @@ fn read_input(file: Option<PathBuf>) -> Result<String, std::io::Error> {
     }
 }
 
-fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let cli = Cli::parse();
+fn run(cli: Cli) -> Result<(), CliError> {
     if cli.view && cli.ticks.is_some() {
-        return Err("--ticks and --view cannot be used together".into());
+        return Err(CliError::InvalidArguments(
+            "--ticks and --view cannot be used together".to_string(),
+        ));
     }
 
     let input = read_input(cli.file)?;
     let circuit = parse_circuit_json(&input)?;
 
     if cli.view {
-        view::run_view_mode(circuit).map_err(io::Error::other)?;
+        view::run_view_mode(circuit).map_err(CliError::View)?;
     } else {
         let ticks = cli.ticks.unwrap_or(100);
         let output = simulate_to_output_json(circuit, ticks);
-        let output_str = output_json_to_string(&output)?;
+        let output_str = output_json_to_string(&output).map_err(CliError::Output)?;
         println!("{}", output_str);
     }
 
@@ -55,8 +63,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn main() {
-    if let Err(err) = run() {
-        eprintln!("{}", err);
+    let cli = Cli::parse();
+    let error_format = cli.error_format;
+    if let Err(err) = run(cli) {
+        eprintln!("{}", format_error(&err.info(), error_format));
         std::process::exit(1);
     }
 }

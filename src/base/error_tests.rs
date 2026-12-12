@@ -1,0 +1,113 @@
+use std::collections::HashSet;
+
+use crate::base::{CircuitError, ErrorInfo, FormatError, ParseError, Pos, SimulationError};
+
+fn p() -> Pos {
+    Pos::new(1, 2)
+}
+
+/// 全 variant のエラーコードを固定する。コードは互換性の対象なので、
+/// このテストを変更する場合は利用者への影響を確認すること。
+fn all_codes() -> Vec<(&'static str, &'static str)> {
+    let circuit = [
+        (CircuitError::SelfLoop { src: p(), dst: p() }, "self-loop"),
+        (CircuitError::WireSrcNotFound(p()), "wire-src-not-found"),
+        (CircuitError::WireDstNotFound(p()), "wire-dst-not-found"),
+        (CircuitError::DuplicateWire { src: p(), dst: p() }, "duplicate-wire"),
+        (CircuitError::InputTargetHasIncomingWires(p()), "input-target-has-incoming-wires"),
+        (CircuitError::DuplicateInputTarget(p()), "duplicate-input-target"),
+        (CircuitError::EmptyGeneratorPattern(p()), "empty-generator-pattern"),
+        (CircuitError::DuplicateOutputTarget(p()), "duplicate-output-target"),
+        (CircuitError::EmptyTesterPattern(p()), "empty-tester-pattern"),
+        (CircuitError::ModuleOutputHasIncomingWires(p()), "module-output-has-incoming-wires"),
+        (CircuitError::DuplicateModuleOutput(p()), "duplicate-module-output"),
+        (CircuitError::ModuleOutputIsInputTarget(p()), "module-output-is-input-target"),
+        (CircuitError::ModuleOutputBeforeInput { in_x: 0, out_x: 0 }, "module-output-before-input"),
+        (CircuitError::InvalidPortColumn(p()), "port-column-invalid"),
+        (CircuitError::SubInputCountMismatch { expected: 1, actual: 2 }, "sub-input-count-mismatch"),
+        (CircuitError::SubOutputCountMismatch { expected: 1, actual: 2 }, "sub-output-count-mismatch"),
+        (CircuitError::SubOutputBeforeSubInput { in_x: 0, out_x: 0 }, "sub-output-before-sub-input"),
+        (CircuitError::SubInputHasIncomingWires(p()), "sub-input-has-incoming-wires"),
+    ];
+    let format = [
+        (FormatError::InvalidWireKind("x".into()), "invalid-wire-kind"),
+        (FormatError::InvalidPatternChar('x'), "invalid-pattern-char"),
+        (FormatError::InvalidExpectedPatternChar('y'), "invalid-expected-pattern-char"),
+    ];
+    let json_err = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
+    let parse = [
+        (ParseError::Json(json_err), "json"),
+        (ParseError::SubCircuitNotFound("a".into()), "sub-circuit-not-found"),
+        (ParseError::CircularDependency("a -> a".into()), "circular-dependency"),
+        (ParseError::UnknownModuleType("x".into()), "unknown-module-type"),
+        (ParseError::MissingSubCircuitField, "missing-sub-circuit-field"),
+    ];
+    let simulation = [(SimulationError::UnknownCell(p()), "unknown-cell")];
+    let other = [(ErrorInfo::output("x").code, "output")];
+
+    let mut result = Vec::new();
+    result.extend(circuit.iter().map(|(e, c)| (e.code(), *c)));
+    result.extend(format.iter().map(|(e, c)| (e.code(), *c)));
+    result.extend(parse.iter().map(|(e, c)| (e.code(), *c)));
+    result.extend(simulation.iter().map(|(e, c)| (e.code(), *c)));
+    result.extend(other);
+    result
+}
+
+#[test]
+fn every_variant_has_fixed_code() {
+    for (actual, expected) in all_codes() {
+        assert_eq!(actual, expected);
+    }
+}
+
+#[test]
+fn codes_are_unique() {
+    let codes = all_codes();
+    let unique: HashSet<_> = codes.iter().map(|(c, _)| *c).collect();
+    assert_eq!(unique.len(), codes.len());
+}
+
+#[test]
+fn info_unwraps_nested_sub_circuits() {
+    let inner = ParseError::Circuit(CircuitError::SubInputHasIncomingWires(Pos::new(0, 1)));
+    let err = ParseError::in_sub_circuit("outer", ParseError::in_sub_circuit("inner", inner));
+
+    let info = err.info();
+    assert_eq!(info.code, "sub-input-has-incoming-wires");
+    assert_eq!(info.message, err.to_string());
+    assert_eq!(info.sub_circuit_path, vec!["outer".to_string(), "inner".to_string()]);
+    assert_eq!(info.pos, Some(Pos::new(0, 1)));
+    assert_eq!(info.line, None);
+}
+
+#[test]
+fn info_of_json_error_has_line_and_column() {
+    let json_err = serde_json::from_str::<serde_json::Value>("{\n  \"a\": }").unwrap_err();
+    let info = ParseError::Json(json_err).info();
+    assert_eq!(info.code, "json");
+    assert_eq!(info.line, Some(2));
+    assert!(info.column.is_some());
+    assert_eq!(info.pos, None);
+}
+
+#[test]
+fn info_serializes_pos_as_array() {
+    let info = ParseError::Circuit(CircuitError::DuplicateWire {
+        src: Pos::new(3, 4),
+        dst: Pos::new(5, 6),
+    })
+    .info();
+    let value = serde_json::to_value(&info).unwrap();
+    assert_eq!(
+        value,
+        serde_json::json!({
+            "code": "duplicate-wire",
+            "message": "duplicate wire is not allowed: src=(3, 4), dst=(5, 6)",
+            "sub_circuit_path": [],
+            "pos": [3, 4],
+            "line": null,
+            "column": null,
+        })
+    );
+}

@@ -1,3 +1,4 @@
 {
-  "error_contains": "must not have incoming wires"
+  "error_contains": "must not have incoming wires",
+  "code": "input-target-has-incoming-wires"
 }

@@ -115,17 +115,32 @@
 
 回路 JSON は以下の制約を満たす必要があります。違反した場合はエラーになります。
 
-- **エラー種別**は Rust の variant 名です（`ParseError::` / `CircuitError::` / `FormatError::` を省略）
+- **コード**は、エラーを判別するための安定した文字列です（kebab-case）。互換性の対象で、variant 名やメッセージが変わっても変えません。Rust では `code()`、CLI では `error[<code>]`（[cli.md](../cli.md#エラー)）、WASM では throw される値の `code` プロパティ（[wasm-build.md](../wasm-build.md#エラー)）で得られます
+- **エラー種別**は Rust の variant 名です（`ParseError::` / `CircuitError::` / `FormatError::` を省略）。コードと違い、互換性の対象ではありません
 - **メッセージ形式**の `<pos>` は `(x, y)` 形式の座標、`<name>` などはその他の可変部分です
-- `subs.<name>` の中で見つかったエラーは、`CircularDependency` と JSON の構文・スキーマエラー（`Json`）を除き、すべて `InSubCircuit { name, source }` に包まれ、メッセージの先頭に `in sub-circuit '<name>': ` が付きます。表のエラー種別は、包まれる前（`source` 側）の種別です。Rust からは `ParseError::innermost()` で取り出せます
+- `subs.<name>` の中で見つかったエラーは、`CircularDependency` と JSON の構文・スキーマエラー（`Json`）を除き、すべて `InSubCircuit { name, source }` に包まれ、メッセージの先頭に `in sub-circuit '<name>': ` が付きます。表のエラー種別は、包まれる前（`source` 側）の種別です。Rust からは `ParseError::innermost()` で取り出せます。コードも内側のエラーのものになり、定義名は構造化されたエラー情報の `sub_circuit_path` に入ります
+
+### 構造化されたエラー情報
+
+Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`ErrorInfo`）を返します。CLI の `--error-format json` の出力と、WASM で throw される値も同じフィールドを持ちます。
+
+| フィールド | 型 | 説明 |
+|---|---|---|
+| `code` | 文字列 | コード（下表） |
+| `message` | 文字列 | メッセージ（`Display` と同じ。文言は互換性の対象外） |
+| `sub_circuit_path` | 文字列の配列 | エラーが見つかったサブ回路定義名を外側から並べたもの。トップレベルなら空配列 |
+| `pos` | `[x, y]` または `null` | 関係するセル。下表のメッセージ形式に `<pos>` を含むエラーで設定され、ワイヤのエラーは `src` です。`sub_circuit_path` が空でなければ、最も内側の定義の座標系の値です |
+| `line` / `column` | 数値または `null` | `json` エラーの位置（serde_json の値）。`line` は 1 始まりの行、`column` は行頭からの**バイト数**で、ファイル末尾のエラーでは 0 になることがあります |
+
+シミュレーション中のエラーとして、存在しないセルを指定した場合の `unknown-cell`（`SimulationError::UnknownCell`。`pos` はそのセル）があります。
 
 ### JSON の構文・スキーマ
 
-| 制約 | エラー種別 | メッセージ形式 |
-|---|---|---|
-| JSON として不正、必須フィールドの欠落、型の不一致 | `Json` | serde_json のメッセージ |
-| `input[].type` / `output[].type` が未知の値、または `type` がない | `Json` | `` unknown variant `<type>`, expected ... `` / `` missing field `type` `` |
-| `kind` が `positive` / `negative` 以外 | `InvalidWireKind` | `wire kind must be positive or negative: <kind>` |
+| 制約 | コード | エラー種別 | メッセージ形式 |
+|---|---|---|---|
+| JSON として不正、必須フィールドの欠落、型の不一致 | `json` | `Json` | serde_json のメッセージ |
+| `input[].type` / `output[].type` が未知の値、または `type` がない | `json` | `Json` | `` unknown variant `<type>`, expected ... `` / `` missing field `type` `` |
+| `kind` が `positive` / `negative` 以外 | `invalid-wire-kind` | `InvalidWireKind` | `wire kind must be positive or negative: <kind>` |
 
 未知のフィールドはエラーになりません（[未知のフィールド](#未知のフィールド)）。
 
@@ -133,54 +148,54 @@
 
 ### ワイヤ
 
-| 制約 | エラー種別 | メッセージ形式 |
-|---|---|---|
-| `src` と `dst` が同じ（self-loop） | `SelfLoop` | `self-loop wire is not allowed: src=<pos>, dst=<pos>` |
-| 同じ `(src, dst)` のワイヤが複数（`kind` を問わない） | `DuplicateWire` | `duplicate wire is not allowed: src=<pos>, dst=<pos>` |
+| 制約 | コード | エラー種別 | メッセージ形式 |
+|---|---|---|---|
+| `src` と `dst` が同じ（self-loop） | `self-loop` | `SelfLoop` | `self-loop wire is not allowed: src=<pos>, dst=<pos>` |
+| 同じ `(src, dst)` のワイヤが複数（`kind` を問わない） | `duplicate-wire` | `DuplicateWire` | `duplicate wire is not allowed: src=<pos>, dst=<pos>` |
 
 ### 入出力コンポーネント（generator / tester）
 
-| 制約 | エラー種別 | メッセージ形式 |
-|---|---|---|
-| generator target に入力ワイヤがある | `InputTargetHasIncomingWires` | `input target <pos> must not have incoming wires` |
-| generator target の重複 | `DuplicateInputTarget` | `duplicate input target is not allowed: <pos>` |
-| generator `pattern` が空 | `EmptyGeneratorPattern` | `generator pattern must not be empty: <pos>` |
-| generator `pattern` に `0` / `1` 以外 | `InvalidPatternChar` | `invalid pattern character: '<c>' (expected '0' or '1')` |
-| tester target の重複 | `DuplicateOutputTarget` | `duplicate output target is not allowed: <pos>` |
-| tester `expected` が空 | `EmptyTesterPattern` | `tester expected pattern must not be empty: <pos>` |
-| tester `expected` に `0` / `1` / `x` 以外 | `InvalidExpectedPatternChar` | `invalid expected pattern character: '<c>' (expected '0', '1', or 'x')` |
+| 制約 | コード | エラー種別 | メッセージ形式 |
+|---|---|---|---|
+| generator target に入力ワイヤがある | `input-target-has-incoming-wires` | `InputTargetHasIncomingWires` | `input target <pos> must not have incoming wires` |
+| generator target の重複 | `duplicate-input-target` | `DuplicateInputTarget` | `duplicate input target is not allowed: <pos>` |
+| generator `pattern` が空 | `empty-generator-pattern` | `EmptyGeneratorPattern` | `generator pattern must not be empty: <pos>` |
+| generator `pattern` に `0` / `1` 以外 | `invalid-pattern-char` | `InvalidPatternChar` | `invalid pattern character: '<c>' (expected '0' or '1')` |
+| tester target の重複 | `duplicate-output-target` | `DuplicateOutputTarget` | `duplicate output target is not allowed: <pos>` |
+| tester `expected` が空 | `empty-tester-pattern` | `EmptyTesterPattern` | `tester expected pattern must not be empty: <pos>` |
+| tester `expected` に `0` / `1` / `x` 以外 | `invalid-expected-pattern-char` | `InvalidExpectedPatternChar` | `invalid expected pattern character: '<c>' (expected '0', '1', or 'x')` |
 
 ### サブ回路の参照
 
-| 制約 | エラー種別 | メッセージ形式 |
-|---|---|---|
-| `modules[].type` が `"sub"` 以外 | `UnknownModuleType` | `unknown module type: <type> (expected "sub")` |
-| `modules[].sub_circuit` がない | `MissingSubCircuitField` | `module of type "sub" requires sub_circuit field` |
-| `sub_circuit` が `subs` にない | `SubCircuitNotFound` | `sub-circuit not found: <name>` |
-| `subs` 間の参照が循環する | `CircularDependency` | `circular dependency detected in sub-circuits: <a> -> <b> -> <a>` |
-| `modules[].input` の要素数 ≠ `sub_input` の要素数 | `SubInputCountMismatch` | `sub_input count mismatch: expected <n>, got <m>` |
-| `modules[].output` の要素数 ≠ `sub_output` の要素数 | `SubOutputCountMismatch` | `sub_output count mismatch: expected <n>, got <m>` |
+| 制約 | コード | エラー種別 | メッセージ形式 |
+|---|---|---|---|
+| `modules[].type` が `"sub"` 以外 | `unknown-module-type` | `UnknownModuleType` | `unknown module type: <type> (expected "sub")` |
+| `modules[].sub_circuit` がない | `missing-sub-circuit-field` | `MissingSubCircuitField` | `module of type "sub" requires sub_circuit field` |
+| `sub_circuit` が `subs` にない | `sub-circuit-not-found` | `SubCircuitNotFound` | `sub-circuit not found: <name>` |
+| `subs` 間の参照が循環する | `circular-dependency` | `CircularDependency` | `circular dependency detected in sub-circuits: <a> -> <b> -> <a>` |
+| `modules[].input` の要素数 ≠ `sub_input` の要素数 | `sub-input-count-mismatch` | `SubInputCountMismatch` | `sub_input count mismatch: expected <n>, got <m>` |
+| `modules[].output` の要素数 ≠ `sub_output` の要素数 | `sub-output-count-mismatch` | `SubOutputCountMismatch` | `sub_output count mismatch: expected <n>, got <m>` |
 
 `modules[].sub_circuit` を打ち間違えた場合（`sub_circut` など）は、未知のフィールドとして無視されるため `MissingSubCircuitField` になります。循環エラーには、循環している経路だけが列挙されます。
 
 ### ポート配置
 
-| 制約 | エラー種別 | メッセージ形式 |
-|---|---|---|
-| `modules[].input` / `output`、`sub_input` / `sub_output` のそれぞれが「全要素が同一 x、かつ配列順に y が 1 ずつ増加する」列でない（降順や重複も違反。空配列は違反しない） | `InvalidPortColumn` | `port column constraint violated at <pos>: ports must share same x and have y ascending by 1 in array order` |
-| input・output がどちらも空でなく、モジュールの output 列の x ≤ input 列の x | `ModuleOutputBeforeInput` | `module output column x (<out_x>) must be greater than module input column x (<in_x>)` |
-| sub_input・sub_output がどちらも空でなく、`sub_output` 列の x ≤ `sub_input` 列の x | `SubOutputBeforeSubInput` | `sub_output column x (<out_x>) must be greater than sub_input column x (<in_x>)` |
+| 制約 | コード | エラー種別 | メッセージ形式 |
+|---|---|---|---|
+| `modules[].input` / `output`、`sub_input` / `sub_output` のそれぞれが「全要素が同一 x、かつ配列順に y が 1 ずつ増加する」列でない（降順や重複も違反。空配列は違反しない） | `port-column-invalid` | `InvalidPortColumn` | `port column constraint violated at <pos>: ports must share same x and have y ascending by 1 in array order` |
+| input・output がどちらも空でなく、モジュールの output 列の x ≤ input 列の x | `module-output-before-input` | `ModuleOutputBeforeInput` | `module output column x (<out_x>) must be greater than module input column x (<in_x>)` |
+| sub_input・sub_output がどちらも空でなく、`sub_output` 列の x ≤ `sub_input` 列の x | `sub-output-before-sub-input` | `SubOutputBeforeSubInput` | `sub_output column x (<out_x>) must be greater than sub_input column x (<in_x>)` |
 
 `InvalidPortColumn` の `<pos>` は、最初に規則を破ったポートです。
 
 ### モジュールのポートセル
 
-| 制約 | エラー種別 | メッセージ形式 |
-|---|---|---|
-| モジュール出力セルに入力ワイヤがある | `ModuleOutputHasIncomingWires` | `module output <pos> must not have incoming wires` |
-| モジュール出力セルが generator target と重なる | `ModuleOutputIsInputTarget` | `module output <pos> must not be an input component target` |
-| モジュール出力セルが複数モジュール間で重複 | `DuplicateModuleOutput` | `duplicate module output: <pos>` |
-| `sub_input` にサブ回路内から入力ワイヤがある | `SubInputHasIncomingWires` | `sub_input <pos> must not have incoming wires within sub-circuit` |
+| 制約 | コード | エラー種別 | メッセージ形式 |
+|---|---|---|---|
+| モジュール出力セルに入力ワイヤがある | `module-output-has-incoming-wires` | `ModuleOutputHasIncomingWires` | `module output <pos> must not have incoming wires` |
+| モジュール出力セルが generator target と重なる | `module-output-is-input-target` | `ModuleOutputIsInputTarget` | `module output <pos> must not be an input component target` |
+| モジュール出力セルが複数モジュール間で重複 | `duplicate-module-output` | `DuplicateModuleOutput` | `duplicate module output: <pos>` |
+| `sub_input` にサブ回路内から入力ワイヤがある | `sub-input-has-incoming-wires` | `SubInputHasIncomingWires` | `sub_input <pos> must not have incoming wires within sub-circuit` |
 
 `WireSrcNotFound` / `WireDstNotFound` は内部 API（`Circuit::new` 等）専用です。回路 JSON ではセルがワイヤ端点から推論されるため発生しません。
 
@@ -188,8 +203,8 @@
 
 - `subs` のすべての定義を、参照されているかどうかに関わらず検証します。未使用の定義に誤りがあっても全体がエラーになります
 - 複数の違反がある場合に、どのエラーが報告されるかは規定しません（最初に見つかった 1 つだけを返します）
-- エラーメッセージの文言は互換性の対象外です。プログラムで判別する場合はエラー種別を使ってください
-- `resources/tests/parse_error/*/expected.json` の `error_contains` には、メッセージの固定部分、または具体値を含む部分文字列を使えます
+- エラーメッセージの文言は互換性の対象外です。プログラムで判別する場合はコードを使ってください
+- `resources/tests/parse_error/*/expected.json` には、`code`（必須）、`sub_circuit_path`（省略時は空配列）、`pos`（`[x, y]`。省略時は検証しない）、`error_contains`（メッセージの固定部分、または具体値を含む部分文字列）を書きます
 
 ## 例
 

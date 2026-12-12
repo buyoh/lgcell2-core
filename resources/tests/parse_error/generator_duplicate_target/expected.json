@@ -1,3 +1,4 @@
 {
-  "error_contains": "duplicate input target"
+  "error_contains": "duplicate input target",
+  "code": "duplicate-input-target"
 }

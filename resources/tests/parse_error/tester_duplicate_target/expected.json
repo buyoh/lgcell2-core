@@ -1,3 +1,4 @@
 {
-  "error_contains": "duplicate output target"
+  "error_contains": "duplicate output target",
+  "code": "duplicate-output-target"
 }

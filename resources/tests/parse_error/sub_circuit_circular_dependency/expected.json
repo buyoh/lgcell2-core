@@ -1,3 +1,4 @@
 {
-  "error_contains": "circular dependency"
+  "error_contains": "circular dependency",
+  "code": "circular-dependency"
 }

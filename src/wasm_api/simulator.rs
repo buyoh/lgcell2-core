@@ -7,6 +7,7 @@ use crate::parser::json::{
 };
 use crate::simulation::{SimulatorSimple, Simulator, StepResult};
 
+use super::error::to_js_error;
 use super::types::{
     WasmCellState, WasmCircuitInput, WasmModuleInput, WasmStepRunResult, WasmSubCircuitInput,
     WasmTickResult, WasmWireKind,
@@ -23,8 +24,8 @@ pub struct WasmSimulator {
 impl WasmSimulator {
     /// 型付き回路データから SimulatorSimple を構築する。
     #[wasm_bindgen(constructor)]
-    pub fn new(input: WasmCircuitInput) -> Result<WasmSimulator, JsError> {
-        let circuit = build_circuit_from_input(input).map_err(|e| JsError::new(&e.to_string()))?;
+    pub fn new(input: WasmCircuitInput) -> Result<WasmSimulator, JsValue> {
+        let circuit = build_circuit_from_input(input).map_err(|e| to_js_error(e.info()))?;
         Ok(WasmSimulator {
             simulator: SimulatorSimple::new(circuit),
         })
@@ -32,8 +33,8 @@ impl WasmSimulator {
 
     /// JSON 文字列から SimulatorSimple を構築する（後方互換）。
     #[wasm_bindgen(js_name = "fromJson")]
-    pub fn from_json(circuit_json: &str) -> Result<WasmSimulator, JsError> {
-        let circuit = parse_circuit_json(circuit_json).map_err(|e| JsError::new(&e.to_string()))?;
+    pub fn from_json(circuit_json: &str) -> Result<WasmSimulator, JsValue> {
+        let circuit = parse_circuit_json(circuit_json).map_err(|e| to_js_error(e.info()))?;
         Ok(WasmSimulator {
             simulator: SimulatorSimple::new(circuit),
         })
@@ -98,11 +99,11 @@ impl WasmSimulator {
 
     /// 指定セルの値を設定する（入力注入用）。
     #[wasm_bindgen(js_name = "setCell")]
-    pub fn set_cell(&mut self, x: i32, y: i32, value: bool) -> Result<(), JsError> {
+    pub fn set_cell(&mut self, x: i32, y: i32, value: bool) -> Result<(), JsValue> {
         let pos = Pos::new(x, y);
         self.simulator
             .set_cell(pos, value)
-            .map_err(|e: SimulationError| JsError::new(&e.to_string()))
+            .map_err(|e: SimulationError| to_js_error(e.info()))
     }
 
     // ---- 内部ヘルパー ----

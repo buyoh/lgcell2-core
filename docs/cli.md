@@ -5,7 +5,7 @@
 ## 起動方法
 
 ```bash
-lgcell2 [FILE] [-t <N> | --ticks <N>] [-v | --view]
+lgcell2 [FILE] [-t <N> | --ticks <N>] [-v | --view] [--error-format <human|json>]
 ```
 
 | 引数 | 説明 |
@@ -13,6 +13,7 @@ lgcell2 [FILE] [-t <N> | --ticks <N>] [-v | --view]
 | `FILE` | 回路 JSON ファイル（[spec/circuit-json.md](spec/circuit-json.md)）。省略すると標準入力から読み込む |
 | `-t`, `--ticks <N>` | 実行する tick 数。既定値 100 |
 | `-v`, `--view` | ビューモードで起動する（[view-mode.md](view-mode.md)）。`--ticks` とは併用できない |
+| `--error-format <human\|json>` | エラーの出力形式（[エラー](#エラー)）。既定値 `human` |
 
 ビルド: `cargo build --release`（`cli` feature はデフォルトで有効）
 
@@ -26,16 +27,31 @@ lgcell2 [FILE] [-t <N> | --ticks <N>] [-v | --view]
 
 ## エラー
 
-次の場合は、標準エラー出力にメッセージを出して終了コード 1 で終了します。
+次の場合は、標準エラー出力にエラーを 1 行出して終了コード 1 で終了します。
 
-| 原因 | メッセージの例 |
-|---|---|
-| ファイル・標準入力の読み込みに失敗 | OS のエラーメッセージ |
-| JSON の解析・回路の検証に失敗 | [spec/circuit-json.md の「制約とエラー」](spec/circuit-json.md#制約とエラー) を参照 |
-| `--ticks` と `--view` を同時に指定 | `--ticks and --view cannot be used together` |
-| `--view` で `modules` を含む回路を指定 | `view mode does not support circuits with sub-circuit modules` |
+| 原因 | コード | メッセージの例 |
+|---|---|---|
+| ファイル・標準入力の読み込みに失敗 | `io` | OS のエラーメッセージ |
+| JSON の解析・回路の検証に失敗 | [spec/circuit-json.md の「制約とエラー」](spec/circuit-json.md#制約とエラー) を参照 | 同左 |
+| `--ticks` と `--view` を同時に指定 | `invalid-arguments` | `--ticks and --view cannot be used together` |
+| `--view` で `modules` を含む回路を指定、ビューモードの端末操作に失敗 | `view` | `view mode does not support circuits with sub-circuit modules` |
+| 出力 JSON の生成に失敗 | `output` | serde_json のメッセージ |
 
-引数の書式誤り（未知のオプション、`--ticks` に数値以外など）は clap が検出し、終了コード 2 で終了します。
+出力形式は `--error-format` で選びます。
+
+- `human`（既定）: `error[<code>]: <message>`
+
+  ```text
+  error[self-loop]: self-loop wire is not allowed: src=(0, 0), dst=(0, 0)
+  ```
+
+- `json`: [構造化されたエラー情報](spec/circuit-json.md#構造化されたエラー情報) を 1 行の JSON で出力します（エディタ連携用）
+
+  ```json
+  {"code":"self-loop","message":"in sub-circuit 'bad': self-loop wire is not allowed: src=(1, 0), dst=(1, 0)","sub_circuit_path":["bad"],"pos":[1,0],"line":null,"column":null}
+  ```
+
+引数の書式誤り（未知のオプション、`--ticks` に数値以外など）は clap が検出し、終了コード 2 で終了します。この場合は `--error-format` に関わらず clap の形式で出力します。
 
 ## 例
 

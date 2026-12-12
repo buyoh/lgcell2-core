@@ -21,7 +21,7 @@ if (wasmInstance.exports.__wbindgen_start) {
   wasmInstance.exports.__wbindgen_start();
 }
 
-const { simulate, simulate_n } = bg;
+const { simulate, simulate_n, WasmSimulator } = bg;
 
 // simulate (BigInt)
 {
@@ -55,8 +55,15 @@ const { simulate, simulate_n } = bg;
   try {
     simulate("invalid json", 1n);
     assert.fail("should throw on invalid json");
-  } catch (_e) {
-    assert.ok(true, "error thrown for invalid json");
+  } catch (e) {
+    if (e instanceof assert.AssertionError) throw e;
+    assert.ok(e instanceof Error, "thrown value is an Error");
+    assert.equal(e.code, "json");
+    assert.equal(typeof e.message, "string");
+    assert.equal(e.line, 1);
+    assert.equal(typeof e.column, "number");
+    assert.deepEqual(e.sub_circuit_path, []);
+    assert.equal(e.pos, null);
   }
 
   console.log("PASS: invalid json error");
@@ -70,11 +77,70 @@ const { simulate, simulate_n } = bg;
   try {
     simulate(circuit, 1n);
     assert.fail("should throw on invalid wire kind");
-  } catch (_e) {
-    assert.ok(true, "error thrown for invalid wire kind");
+  } catch (e) {
+    if (e instanceof assert.AssertionError) throw e;
+    assert.equal(e.code, "invalid-wire-kind");
   }
 
   console.log("PASS: invalid wire kind error");
+}
+
+// サブ回路内のエラー: code は内側、定義名は sub_circuit_path、pos は定義内の座標
+{
+  const circuit = JSON.stringify({
+    wires: [],
+    subs: {
+      bad: {
+        wires: [{ src: [0, 0], dst: [0, 0], kind: "positive" }],
+        sub_input: [],
+        sub_output: [],
+      },
+    },
+  });
+
+  try {
+    simulate(circuit, 1n);
+    assert.fail("should throw on self-loop in sub-circuit");
+  } catch (e) {
+    if (e instanceof assert.AssertionError) throw e;
+    assert.equal(e.code, "self-loop");
+    assert.deepEqual(e.sub_circuit_path, ["bad"]);
+    assert.deepEqual(e.pos, [0, 0]);
+  }
+
+  console.log("PASS: sub-circuit error info");
+}
+
+// WasmSimulator.fromJson: 構造化されたエラー
+{
+  try {
+    WasmSimulator.fromJson(JSON.stringify({ wires: [{ src: [0, 0], dst: [1, 0], kind: "foo" }] }));
+    assert.fail("should throw on invalid wire kind");
+  } catch (e) {
+    if (e instanceof assert.AssertionError) throw e;
+    assert.ok(e instanceof Error, "thrown value is an Error");
+    assert.equal(typeof e.stack, "string");
+    assert.equal(e.code, "invalid-wire-kind");
+  }
+
+  console.log("PASS: fromJson error info");
+}
+
+// WasmSimulator.setCell: 存在しないセル
+{
+  const sim = WasmSimulator.fromJson(
+    JSON.stringify({ wires: [{ src: [0, 0], dst: [1, 0], kind: "positive" }] }),
+  );
+  try {
+    sim.setCell(99, 99, true);
+    assert.fail("should throw on unknown cell");
+  } catch (e) {
+    if (e instanceof assert.AssertionError) throw e;
+    assert.equal(e.code, "unknown-cell");
+    assert.deepEqual(e.pos, [99, 99]);
+  }
+
+  console.log("PASS: setCell error info");
 }
 
 console.log("All WASM tests passed.");

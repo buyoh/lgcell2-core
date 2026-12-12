@@ -1,3 +1,4 @@
 {
-  "error_contains": "port column constraint violated at (0, 0)"
+  "error_contains": "port column constraint violated at (0, 0)",
+  "code": "port-column-invalid"
 }

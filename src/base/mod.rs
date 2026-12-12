@@ -1,7 +1,9 @@
 pub mod error;
+pub mod error_info;
 pub mod pos;
 pub mod rect;
 
 pub use error::{CircuitError, FormatError, ParseError, SimulationError};
+pub use error_info::ErrorInfo;
 pub use pos::Pos;
 pub use rect::Rect;

@@ -1,3 +1,4 @@
 {
-  "error_contains": "invalid pattern character"
+  "error_contains": "invalid pattern character",
+  "code": "invalid-pattern-char"
 }

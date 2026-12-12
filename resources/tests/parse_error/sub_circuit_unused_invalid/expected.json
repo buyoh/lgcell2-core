@@ -1,3 +1,11 @@
 {
-  "error_contains": "in sub-circuit 'bad': self-loop wire is not allowed"
+  "error_contains": "in sub-circuit 'bad': self-loop wire is not allowed",
+  "code": "self-loop",
+  "sub_circuit_path": [
+    "bad"
+  ],
+  "pos": [
+    0,
+    0
+  ]
 }
