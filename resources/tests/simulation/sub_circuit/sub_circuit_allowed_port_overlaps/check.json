@@ -1,0 +1,9 @@
+{
+  "ticks": 4,
+  "cases": [
+    {
+      "name": "allowed_overlaps_simulate_as_inline_expansion",
+      "expected": { "4,0": false, "5,0": true, "6,0": false }
+    }
+  ]
+}

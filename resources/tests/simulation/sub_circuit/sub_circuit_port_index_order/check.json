@@ -1,0 +1,15 @@
+{
+  "ticks": 1,
+  "cases": [
+    {
+      "name": "first_input_maps_to_first_def_input",
+      "initial": { "0,0": true },
+      "expected": { "1,0": false, "3,0": true, "3,1": false }
+    },
+    {
+      "name": "second_input_is_not_read",
+      "initial": { "0,1": true },
+      "expected": { "1,0": true, "3,0": false, "3,1": true }
+    }
+  ]
+}

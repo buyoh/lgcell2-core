@@ -1,0 +1,23 @@
+{
+  "wires": [{ "src": [6, 0], "dst": [5, 0], "kind": "positive" }],
+  "components": [
+    { "type": "generator", "target": [0, 0], "pattern": "1100", "loop": true },
+    { "type": "tester", "target": [2, 0], "expected": "0011", "loop": true },
+    { "type": "tester", "target": [3, 0], "expected": "0011", "loop": true },
+    { "type": "tester", "target": [4, 0], "expected": "1100", "loop": true },
+    { "type": "tester", "target": [6, 0], "expected": "10", "loop": true }
+  ],
+  "modules": [
+    { "def": "inverter", "in": [[0, 0]], "out": [[2, 0]] },
+    { "def": "inverter", "in": [[0, 0]], "out": [[3, 0]] },
+    { "def": "inverter", "in": [[2, 0]], "out": [[4, 0]] },
+    { "def": "inverter", "in": [[5, 0]], "out": [[6, 0]] }
+  ],
+  "defs": {
+    "inverter": {
+      "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+      "in": [[0, 0]],
+      "out": [[1, 0]]
+    }
+  }
+}

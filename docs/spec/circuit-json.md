@@ -233,7 +233,7 @@ tester の重複は、`instance` と `target` の組で判定します。定義�
 | 定義の `in`・`out` がどちらも空でなく、`out` 列の x ≤ `in` 列の x | `sub-output-before-sub-input` | `SubOutputBeforeSubInput` | `definition output column x (<out_x>) must be greater than definition input column x (<in_x>)` |
 | 定義の中のセル（定義自身のポート以外。ワイヤの端点と、定義の中に置いたモジュールのポートセルを含む）が、辞書順で「すべての `in` より後ろ、すべての `out` より前」にない（帯制約。ポート配列が空の側の境界は課さない） | `sub-cell-outside-band` | `SubCellOutsideBand` | `cell <pos> in definition must lie after all input ports and before all output ports (lexicographic order)` |
 
-`InvalidPortColumn` の `<pos>` は、最初に規則を破ったポートです。`SubCellOutsideBand` の `<pos>` は、違反したセルのうち辞書順で最小のもの（定義のローカル座標）です。帯制約の理由は [sub-circuit.md の「帯制約」](sub-circuit.md#帯制約band-constraint) を参照してください。
+`InvalidPortColumn` の `<pos>` は、最初に規則を破ったポートです。`SubCellOutsideBand` の `<pos>` は、違反したセルのうち辞書順で最小のもの（定義のローカル座標）です。ポート列制約の理由（等価性のために必要な部分と、表現のための部分）は [sub-circuit.md の「ポート列制約の理由」](sub-circuit.md#ポート列制約の理由)、帯制約の理由は [sub-circuit.md の「帯制約」](sub-circuit.md#帯制約band-constraint) を参照してください。
 
 ### モジュールのポートセル
 
@@ -244,6 +244,8 @@ tester の重複は、`instance` と `target` の組で判定します。定義�
 | モジュール出力セルが複数モジュール間で重複 | `duplicate-module-output` | `DuplicateModuleOutput` | `duplicate module output: <pos>` |
 | 定義の `in` に定義の中から入力ワイヤがある | `sub-input-has-incoming-wires` | `SubInputHasIncomingWires` | `definition input port <pos> must not have incoming wires within the definition` |
 | モジュールの `in` または `out` が空（ポート配列が空の定義をインスタンス化した）。定義だけなら空でもよい | `module-port-empty` | `ModulePortEmpty` | `module input and output ports must both be non-empty` |
+
+ポートセルの重なりのうち、この表と帯制約（`sub-cell-outside-band`）に当たらないもの（モジュール入力の共有、モジュール出力を別のモジュールの入力にする連鎖など）は許可されます。許可・禁止の一覧は [sub-circuit.md の「ポートセルの重なり」](sub-circuit.md#ポートセルの重なり) を参照してください。
 
 `WireSrcNotFound` / `WireDstNotFound` と `PortCellNotFound`（コード `port-cell-not-found`、定義ポートのセルが定義の本体にない）は内部 API（`Circuit::from_parts`、`SubCircuitDef::new` 等）専用です。回路 JSON ではセルがワイヤ端点とポートから推論されるため発生しません。
 
