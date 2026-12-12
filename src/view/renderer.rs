@@ -20,16 +20,26 @@ impl ViewRenderer {
     }
 
     /// cols x rows のグリッド領域を生成する。
+    ///
+    /// 座標の範囲（i32）の外は空白で描画する（`.` はセルのない座標）。
     pub fn render_grid(&self, state: &HashMap<Pos, bool>, cols: u16, rows: u16) -> String {
         let mut output = String::with_capacity((cols as usize + 1) * rows as usize);
 
         for row in 0..rows {
+            let y = self.viewport_y.checked_add(i32::from(row));
             for col in 0..cols {
-                let pos = Pos::new(self.viewport_x + col as i32, self.viewport_y + row as i32);
-                let ch = match state.get(&pos) {
-                    Some(true) => '#',
-                    Some(false) => '_',
-                    None => '.',
+                // Bug fix: 以前は `viewport_x + col as i32` で座標を計算しており、
+                // i32 の端の近くでは debug で overflow の panic（raw モードのまま端末が壊れる）、
+                // release ではラップして反対側の端のセルを描画していた。
+                // checked_add で計算し、範囲外は空白にする。
+                let x = self.viewport_x.checked_add(i32::from(col));
+                let ch = match x.zip(y) {
+                    None => ' ',
+                    Some((x, y)) => match state.get(&Pos::new(x, y)) {
+                        Some(true) => '#',
+                        Some(false) => '_',
+                        None => '.',
+                    },
                 };
                 output.push(ch);
             }
@@ -58,8 +68,9 @@ impl ViewRenderer {
 
         let x1 = self.viewport_x;
         let y1 = self.viewport_y;
-        let x2 = x1 + i32::from(grid_cols.saturating_sub(1));
-        let y2 = y1 + i32::from(grid_rows.saturating_sub(1));
+        // 右下の座標は i32 の端で止める（以前は加算がオーバーフローしていた）
+        let x2 = x1.saturating_add(i32::from(grid_cols.saturating_sub(1)));
+        let y2 = y1.saturating_add(i32::from(grid_rows.saturating_sub(1)));
 
         let left = format!("tick:{tick} | {state} | ({x1},{y1})-({x2},{y2})");
         fit_status_line(&left, HELP_TEXT, total_width as usize)
@@ -91,9 +102,13 @@ impl ViewRenderer {
         }
     }
 
+    /// ビューポートを移動する。座標の範囲（i32）の端で止まる。
     pub fn scroll(&mut self, dx: i32, dy: i32) {
-        self.viewport_x += dx;
-        self.viewport_y += dy;
+        // Bug fix: 以前は `+=` で加算しており、i32 の端でスクロールすると
+        // debug では overflow の panic、release ではラップして反対側の端に飛んでいた。
+        // saturating_add で端に留める。
+        self.viewport_x = self.viewport_x.saturating_add(dx);
+        self.viewport_y = self.viewport_y.saturating_add(dy);
     }
 
     pub fn viewport(&self) -> (i32, i32) {

@@ -61,3 +61,37 @@ fn scroll_updates_viewport() {
 
     assert_eq!(renderer.viewport(), (-2, 6));
 }
+
+/// 修正前は `viewport + dx` がオーバーフローし、debug では panic、release ではラップしていた。
+#[test]
+fn scroll_saturates_at_i32_bounds() {
+    let mut renderer = ViewRenderer::new(i32::MAX - 1, i32::MIN + 1);
+
+    renderer.scroll(5, -5);
+
+    assert_eq!(renderer.viewport(), (i32::MAX, i32::MIN));
+}
+
+/// 修正前は `viewport_x + col` がオーバーフローしていた。i32 の範囲外は空白で描画する。
+#[test]
+fn render_grid_draws_blank_outside_i32_range() {
+    let state = make_state(&[(i32::MAX, 0)], &[(i32::MAX, 0)]);
+    let renderer = ViewRenderer::new(i32::MAX - 1, 0);
+
+    let grid = renderer.render_grid(&state, 3, 1);
+
+    assert_eq!(grid, ".# ");
+}
+
+/// 修正前は右下の座標の計算がオーバーフローしていた。右下は i32 の端で止まる。
+#[test]
+fn render_status_bar_saturates_bottom_right_at_i32_bounds() {
+    let renderer = ViewRenderer::new(i32::MAX - 1, i32::MAX - 1);
+
+    let status = renderer.render_status_bar(0, false, 10, 4, 120);
+
+    assert!(
+        status.contains("-(2147483647,2147483647)"),
+        "status: {status}"
+    );
+}

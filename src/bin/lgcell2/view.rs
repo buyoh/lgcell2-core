@@ -1,7 +1,10 @@
 use std::time::{Duration, Instant};
 
 use lgcell2_core::circuit::Circuit;
-use lgcell2_core::platform::console::{Console, CrosstermConsole, KeyInput};
+use lgcell2_core::platform::console::{
+    Console, CrosstermConsole, KeyInput, install_restore_panic_hook,
+};
+use lgcell2_core::platform::terminal_guard::TerminalGuard;
 use lgcell2_core::simulation::{Simulator, SimulatorSimple};
 use lgcell2_core::view::ViewRenderer;
 
@@ -12,6 +15,8 @@ pub fn run_view_mode(circuit: Circuit) -> Result<(), String> {
     if !circuit.modules().is_empty() {
         return Err("view mode does not support circuits with sub-circuit modules".to_string());
     }
+    // 実端末を使う唯一の入口。panic 時にも端末を復元し、panic メッセージを通常の画面に出す。
+    install_restore_panic_hook();
     let console = CrosstermConsole::new();
     run_view_loop(console, circuit)
 }
@@ -21,59 +26,17 @@ fn run_view_loop<C: Console>(console: C, circuit: Circuit) -> Result<(), String>
 }
 
 fn run_view_loop_with_config<C: Console>(
-    mut console: C,
+    console: C,
     circuit: Circuit,
     tick_interval: Duration,
     max_iterations: Option<usize>,
 ) -> Result<(), String> {
-    console.enter_alternate_screen()?;
-
-    let run_result = (|| {
-        let (x, y) = initial_viewport(&circuit);
-        let mut simulator = SimulatorSimple::new(circuit);
-        let mut renderer = ViewRenderer::new(x, y);
-        let mut paused = false;
-        let mut tick_started_at = Instant::now();
-        let mut iterations = 0usize;
-
-        render_once(&mut console, &renderer, &simulator, paused)?;
-
-        loop {
-            if max_iterations.is_some_and(|limit| iterations >= limit) {
-                break;
-            }
-            iterations += 1;
-
-            let timeout = if paused {
-                None
-            } else {
-                Some(tick_interval.saturating_sub(tick_started_at.elapsed()))
-            };
-
-            if let Some(key) = console.poll_event(timeout)? {
-                match key {
-                    KeyInput::Char('q') => break,
-                    KeyInput::Char(' ') => paused = !paused,
-                    KeyInput::Up => renderer.scroll(0, -1),
-                    KeyInput::Down => renderer.scroll(0, 1),
-                    KeyInput::Left => renderer.scroll(-1, 0),
-                    KeyInput::Right => renderer.scroll(1, 0),
-                    KeyInput::Char(_) => {}
-                }
-            }
-
-            if !paused && tick_started_at.elapsed() >= tick_interval {
-                simulator.tick();
-                tick_started_at = Instant::now();
-            }
-
-            render_once(&mut console, &renderer, &simulator, paused)?;
-        }
-
-        Ok(())
-    })();
-
-    let leave_result = console.leave_alternate_screen();
+    // Bug fix: 以前はループの Err のときだけ leave_alternate_screen() を呼んでおり、
+    // ループ中に panic すると端末が raw モード・代替画面のまま残った。
+    // TerminalGuard が unwind 中の Drop でも復元する。
+    let mut guard = TerminalGuard::enter(console)?;
+    let run_result = run_loop(guard.console_mut(), circuit, tick_interval, max_iterations);
+    let leave_result = guard.leave();
 
     match (run_result, leave_result) {
         (Ok(()), Ok(())) => Ok(()),
@@ -83,6 +46,57 @@ fn run_view_loop_with_config<C: Console>(
             "view loop failed: {run_err}; and terminal restore failed: {leave_err}"
         )),
     }
+}
+
+/// 描画とキー入力・tick の進行を繰り返す。端末の移行と復元は呼び出し側が行う。
+fn run_loop<C: Console>(
+    console: &mut C,
+    circuit: Circuit,
+    tick_interval: Duration,
+    max_iterations: Option<usize>,
+) -> Result<(), String> {
+    let (x, y) = initial_viewport(&circuit);
+    let mut simulator = SimulatorSimple::new(circuit);
+    let mut renderer = ViewRenderer::new(x, y);
+    let mut paused = false;
+    let mut tick_started_at = Instant::now();
+    let mut iterations = 0usize;
+
+    render_once(console, &renderer, &simulator, paused)?;
+
+    loop {
+        if max_iterations.is_some_and(|limit| iterations >= limit) {
+            break;
+        }
+        iterations += 1;
+
+        let timeout = if paused {
+            None
+        } else {
+            Some(tick_interval.saturating_sub(tick_started_at.elapsed()))
+        };
+
+        if let Some(key) = console.poll_event(timeout)? {
+            match key {
+                KeyInput::Char('q') => break,
+                KeyInput::Char(' ') => paused = !paused,
+                KeyInput::Up => renderer.scroll(0, -1),
+                KeyInput::Down => renderer.scroll(0, 1),
+                KeyInput::Left => renderer.scroll(-1, 0),
+                KeyInput::Right => renderer.scroll(1, 0),
+                KeyInput::Char(_) => {}
+            }
+        }
+
+        if !paused && tick_started_at.elapsed() >= tick_interval {
+            simulator.tick();
+            tick_started_at = Instant::now();
+        }
+
+        render_once(console, &renderer, &simulator, paused)?;
+    }
+
+    Ok(())
 }
 
 fn render_once<C: Console>(

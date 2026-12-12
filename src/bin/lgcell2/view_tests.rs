@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::collections::{BTreeSet, VecDeque};
+use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -12,7 +13,8 @@ use crate::view::run_view_loop_with_config;
 #[derive(Debug, Default)]
 struct StubData {
     entered: bool,
-    left: bool,
+    /// `leave_alternate_screen` の呼び出し回数。
+    leave_count: usize,
     events: VecDeque<Option<KeyInput>>,
     frames: Vec<String>,
 }
@@ -29,7 +31,7 @@ impl StubConsole {
             size,
             data: Rc::new(RefCell::new(StubData {
                 entered: false,
-                left: false,
+                leave_count: 0,
                 events: events.into(),
                 frames: Vec::new(),
             })),
@@ -48,7 +50,7 @@ impl Console for StubConsole {
     }
 
     fn leave_alternate_screen(&mut self) -> Result<(), String> {
-        self.data.borrow_mut().left = true;
+        self.data.borrow_mut().leave_count += 1;
         Ok(())
     }
 
@@ -84,7 +86,7 @@ fn q_key_exits_and_restores_terminal() {
     assert!(result.is_ok());
     let borrowed = data.borrow();
     assert!(borrowed.entered);
-    assert!(borrowed.left);
+    assert_eq!(borrowed.leave_count, 1);
     assert!(!borrowed.frames.is_empty());
 }
 
@@ -196,7 +198,7 @@ fn leave_is_called_even_if_write_fails() {
         }
 
         fn leave_alternate_screen(&mut self) -> Result<(), String> {
-            self.data.borrow_mut().left = true;
+            self.data.borrow_mut().leave_count += 1;
             Ok(())
         }
 
@@ -222,7 +224,62 @@ fn leave_is_called_even_if_write_fails() {
     );
 
     assert!(result.is_err());
-    assert!(data.borrow().left);
+    assert_eq!(data.borrow().leave_count, 1);
+}
+
+/// 修正前はループ中に panic すると leave が呼ばれず、端末が raw モードのまま残った。
+/// panic は呼び出し元に伝わり、unwind の途中で TerminalGuard の Drop が leave を 1 回呼ぶ。
+/// 既定の panic hook が "write_frame panicked" をテストの標準エラーに出すのは意図どおり
+/// （hook を差し替えるとグローバルな状態を変え、並列実行で不安定になるため差し替えない）。
+#[test]
+fn leave_is_called_once_even_if_loop_panics() {
+    /// write_frame で panic するスタブ。
+    #[derive(Debug, Clone)]
+    struct PanickingWriteConsole {
+        data: Rc<RefCell<StubData>>,
+    }
+
+    impl Console for PanickingWriteConsole {
+        fn size(&self) -> Result<(u16, u16), String> {
+            Ok((20, 4))
+        }
+
+        fn enter_alternate_screen(&mut self) -> Result<(), String> {
+            self.data.borrow_mut().entered = true;
+            Ok(())
+        }
+
+        fn leave_alternate_screen(&mut self) -> Result<(), String> {
+            self.data.borrow_mut().leave_count += 1;
+            Ok(())
+        }
+
+        fn write_frame(&mut self, _content: &str) -> Result<(), String> {
+            panic!("write_frame panicked");
+        }
+
+        fn poll_event(&self, _timeout: Option<Duration>) -> Result<Option<KeyInput>, String> {
+            Ok(Some(KeyInput::Char('q')))
+        }
+    }
+
+    let data = Rc::new(RefCell::new(StubData::default()));
+    let console = PanickingWriteConsole {
+        data: Rc::clone(&data),
+    };
+
+    // Rc<RefCell<_>> は UnwindSafe ではないので AssertUnwindSafe で包む
+    let result = std::panic::catch_unwind(AssertUnwindSafe(|| {
+        run_view_loop_with_config(
+            console,
+            single_cell_circuit(),
+            Duration::from_millis(200),
+            Some(10),
+        )
+    }));
+
+    assert!(result.is_err(), "panic must propagate to the caller");
+    assert_eq!(data.borrow().leave_count, 1);
 }
 
 #[test]

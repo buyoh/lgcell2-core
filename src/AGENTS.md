@@ -40,7 +40,8 @@ src/
 ├── view/               # TUI 描画（circuit に依存。端末にもシミュレータにも依存しない）
 │   └── renderer.rs     #   ViewRenderer
 ├── platform/           # 端末入出力（cli feature のみ）
-│   └── console.rs      #   Console trait と crossterm 実装
+│   ├── console.rs      #   Console trait と crossterm 実装、端末を復元する panic hook
+│   └── terminal_guard.rs#  TerminalGuard（alternate screen 区間のガード。Drop で復元）
 ├── wasm_api/           # WASM エクスポート（wasm feature のみ。base, circuit, parser, simulation に依存）
 │   ├── simulator.rs    #   WasmSimulator（ステートフル API）
 │   ├── legacy.rs       #   simulate（JSON 文字列を返す旧 API）
