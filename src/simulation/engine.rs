@@ -30,10 +30,13 @@ pub enum OutputFormat {
     ViewPort(Vec<Rect>),
 }
 
-/// 単一 tick 実行後の状態スナップショット。
+/// 出力キャッシュのスナップショット（初期状態、または直近に完了した tick の状態）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TickOutput {
-    pub tick: u64,
+    /// 直近に完了した tick の番号（0 始まり）。
+    /// tick を 1 つも完了していない初期状態では `None`。
+    /// 完了した tick 数が必要な場合は `Simulator::current_tick()` を使う。
+    pub tick: Option<u64>,
     pub cells: HashMap<Pos, bool>,
 }
 
@@ -54,7 +57,8 @@ pub trait Simulator {
     /// 現在の出力キャッシュを返す。
     fn last_output(&self) -> &TickOutput;
 
-    /// 現在の状態から出力キャッシュを再構築する。
+    /// 現在の状態から出力キャッシュのセルを再構築する。
+    /// `TickOutput::tick`（直近に完了した tick の番号）は変えない。
     fn replay_tick(&mut self);
 
     /// 完了した tick 数を返す。

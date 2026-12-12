@@ -67,7 +67,10 @@ impl Circuit {
                 let input_x = module.input()[0].x;
                 let output_x = module.output()[0].x;
                 if output_x <= input_x {
-                    return Err(CircuitError::ModuleOutputBeforeInput);
+                    return Err(CircuitError::ModuleOutputBeforeInput {
+                        in_x: input_x,
+                        out_x: output_x,
+                    });
                 }
             }
 
@@ -83,10 +86,10 @@ impl Circuit {
                 }
             }
 
-            // 出力セルが Generator ターゲットでないこと
+            // 出力セルが Input コンポーネントのターゲットでないこと
             for &pos in module.output() {
                 if input_targets.contains(&pos) {
-                    return Err(CircuitError::ModuleOutputHasIncomingWires(pos));
+                    return Err(CircuitError::ModuleOutputIsInputTarget(pos));
                 }
             }
 
@@ -243,18 +246,15 @@ impl Circuit {
     }
 
     /// ポート列制約を検証する（内部用）。
-    /// 全ポートが同一 x 座標で、y 座標が連続であることをチェック。
+    /// 全ポートが同一 x 座標で、配列順に y が 1 ずつ増加することをチェック。
+    /// 空配列は違反としない。違反した場合は最初に規則を破ったポートを返す。
     fn validate_port_column(ports: &[Pos]) -> Result<(), CircuitError> {
-        if ports.is_empty() {
+        let Some(first) = ports.first() else {
             return Ok(());
-        }
-        let x = ports[0].x;
-        for (i, port) in ports.iter().enumerate() {
-            if port.x != x {
-                return Err(CircuitError::InvalidPortColumn);
-            }
-            if port.y != ports[0].y + i as i32 {
-                return Err(CircuitError::InvalidPortColumn);
+        };
+        for (i, &port) in ports.iter().enumerate() {
+            if port.x != first.x || port.y != first.y + i as i32 {
+                return Err(CircuitError::InvalidPortColumn(port));
             }
         }
         Ok(())

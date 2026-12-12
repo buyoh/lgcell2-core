@@ -1,0 +1,38 @@
+{
+  "wires": [],
+  "subs": {
+    "a": {
+      "wires": [],
+      "sub_input": [
+        [
+          0,
+          0
+        ]
+      ],
+      "sub_output": [
+        [
+          1,
+          0
+        ]
+      ],
+      "modules": [
+        {
+          "type": "sub",
+          "sub_circuit": "b",
+          "input": [
+            [
+              0,
+              0
+            ]
+          ],
+          "output": [
+            [
+              1,
+              0
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

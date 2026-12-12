@@ -150,6 +150,37 @@ mod tests {
     }
 
     #[test]
+    fn status_bar_shows_completed_tick_count() {
+        // 初期表示は tick:0、1 tick 完了後は tick:1（以前は両方 tick:0 だった）
+        let console = StubConsole::new((60, 4), vec![None, Some(KeyInput::Char('q'))]);
+        let data = Rc::clone(&console.data);
+
+        let result =
+            run_view_loop_with_config(console, single_cell_circuit(), Duration::ZERO, Some(10));
+
+        assert!(result.is_ok());
+        let borrowed = data.borrow();
+        assert!(borrowed.frames[0].contains("tick:0 "), "initial frame: {}", borrowed.frames[0]);
+        assert!(borrowed.frames[1].contains("tick:1 "), "frame after one tick: {}", borrowed.frames[1]);
+    }
+
+    #[test]
+    fn tick_count_does_not_advance_while_paused() {
+        let console = StubConsole::new(
+            (60, 4),
+            vec![Some(KeyInput::Char(' ')), None, None, Some(KeyInput::Char('q'))],
+        );
+        let data = Rc::clone(&console.data);
+
+        let result =
+            run_view_loop_with_config(console, single_cell_circuit(), Duration::ZERO, Some(10));
+
+        assert!(result.is_ok());
+        let borrowed = data.borrow();
+        assert!(borrowed.frames.iter().all(|frame| frame.contains("tick:0 ")));
+    }
+
+    #[test]
     fn leave_is_called_even_if_write_fails() {
         #[derive(Debug, Clone)]
         struct FailingWriteConsole {

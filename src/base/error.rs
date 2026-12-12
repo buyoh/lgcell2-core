@@ -40,11 +40,18 @@ pub enum CircuitError {
     #[error("duplicate module output: {0}")]
     DuplicateModuleOutput(crate::base::Pos),
 
-    #[error("module output must come after all module inputs in lexicographic order")]
-    ModuleOutputBeforeInput,
+    #[error("module output {0} must not be an input component target")]
+    ModuleOutputIsInputTarget(crate::base::Pos),
 
-    #[error("port column constraint violated: ports must share same x and have contiguous y")]
-    InvalidPortColumn,
+    #[error(
+        "module output column x ({out_x}) must be greater than module input column x ({in_x})"
+    )]
+    ModuleOutputBeforeInput { in_x: i32, out_x: i32 },
+
+    #[error(
+        "port column constraint violated at {0}: ports must share same x and have y ascending by 1 in array order"
+    )]
+    InvalidPortColumn(crate::base::Pos),
 
     #[error("sub_input count mismatch: expected {expected}, got {actual}")]
     SubInputCountMismatch { expected: usize, actual: usize },
@@ -52,8 +59,8 @@ pub enum CircuitError {
     #[error("sub_output count mismatch: expected {expected}, got {actual}")]
     SubOutputCountMismatch { expected: usize, actual: usize },
 
-    #[error("sub_output must come after all sub_input in lexicographic order")]
-    SubOutputBeforeSubInput,
+    #[error("sub_output column x ({out_x}) must be greater than sub_input column x ({in_x})")]
+    SubOutputBeforeSubInput { in_x: i32, out_x: i32 },
 
     #[error("sub_input {0} must not have incoming wires within sub-circuit")]
     SubInputHasIncomingWires(crate::base::Pos),
@@ -89,6 +96,38 @@ pub enum ParseError {
 
     #[error("circular dependency detected in sub-circuits: {0}")]
     CircularDependency(String),
+
+    #[error("unknown module type: {0} (expected \"sub\")")]
+    UnknownModuleType(String),
+
+    #[error("module of type \"sub\" requires sub_circuit field")]
+    MissingSubCircuitField,
+
+    /// サブ回路定義 `subs.<name>` の中で見つかったエラー。
+    /// `CircularDependency` と `Json` は包まない。
+    #[error("in sub-circuit '{name}': {source}")]
+    InSubCircuit {
+        name: String,
+        source: Box<ParseError>,
+    },
+}
+
+impl ParseError {
+    /// `InSubCircuit` を再帰的に剥がし、最も内側のエラーを返す。
+    pub fn innermost(&self) -> &ParseError {
+        match self {
+            ParseError::InSubCircuit { source, .. } => source.innermost(),
+            other => other,
+        }
+    }
+
+    /// `subs.<name>` の中で見つかったエラーを `InSubCircuit` で包む。
+    pub(crate) fn in_sub_circuit(name: &str, source: ParseError) -> ParseError {
+        ParseError::InSubCircuit {
+            name: name.to_string(),
+            source: Box::new(source),
+        }
+    }
 }
 
 /// Errors that occur during simulation execution.

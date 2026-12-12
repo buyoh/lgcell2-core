@@ -1,0 +1,22 @@
+{
+  "wires": [],
+  "subs": {
+    "bad": {
+      "wires": [
+        {
+          "src": [
+            0,
+            0
+          ],
+          "dst": [
+            0,
+            0
+          ],
+          "kind": "positive"
+        }
+      ],
+      "sub_input": [],
+      "sub_output": []
+    }
+  }
+}

@@ -358,7 +358,7 @@ fn circuit_with_modules_rejects_output_before_input() {
         .expect_err("must reject output before input");
     assert!(matches!(
         err,
-        crate::base::CircuitError::ModuleOutputBeforeInput
+        crate::base::CircuitError::ModuleOutputBeforeInput { in_x: 2, out_x: 1 }
     ));
 }
 
@@ -379,7 +379,7 @@ fn circuit_with_modules_rejects_invalid_port_column_different_x() {
         .expect_err("must reject invalid port column");
     assert!(matches!(
         err,
-        crate::base::CircuitError::InvalidPortColumn
+        crate::base::CircuitError::InvalidPortColumn(Pos { x: 2, y: 1 })
     ));
 }
 
@@ -400,7 +400,7 @@ fn circuit_with_modules_rejects_invalid_port_column_non_contiguous_y() {
         .expect_err("must reject non-contiguous y");
     assert!(matches!(
         err,
-        crate::base::CircuitError::InvalidPortColumn
+        crate::base::CircuitError::InvalidPortColumn(Pos { x: 1, y: 2 })
     ));
 }
 
@@ -426,7 +426,28 @@ fn circuit_with_modules_rejects_output_on_generator_target() {
         .expect_err("must reject output on generator target");
     assert!(matches!(
         err,
-        crate::base::CircuitError::ModuleOutputHasIncomingWires(Pos { x: 2, y: 0 })
+        crate::base::CircuitError::ModuleOutputIsInputTarget(Pos { x: 2, y: 0 })
+    ));
+}
+
+#[test]
+fn circuit_with_modules_rejects_descending_port_column() {
+    let cells = BTreeSet::from([Pos::new(0, 0)]);
+    let wires = vec![];
+    // input ports same x but y descending (1, 0) → error at the second port
+    let module = ResolvedModule::new(
+        sample_sub_circuit(),
+        vec![Pos::new(1, 1), Pos::new(1, 0)],
+        vec![Pos::new(3, 0)],
+        vec![Pos::new(0, 0)],
+        vec![Pos::new(1, 0)],
+    );
+
+    let err = Circuit::with_modules(cells, wires, Vec::new(), Vec::new(), vec![module])
+        .expect_err("must reject descending y");
+    assert!(matches!(
+        err,
+        crate::base::CircuitError::InvalidPortColumn(Pos { x: 1, y: 0 })
     ));
 }
 

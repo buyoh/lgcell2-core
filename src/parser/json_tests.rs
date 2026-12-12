@@ -590,6 +590,10 @@ fn parse_sub_circuit_rejects_sub_input_with_incoming_wire() {
     let err = parse_circuit_json(input).expect_err("must reject sub_input with incoming wire");
     assert!(matches!(
         err,
+        crate::base::ParseError::InSubCircuit { ref name, .. } if name == "bad"
+    ));
+    assert!(matches!(
+        err.innermost(),
         crate::base::ParseError::Circuit(crate::base::CircuitError::SubInputHasIncomingWires(_))
     ));
 }
@@ -610,3 +614,275 @@ fn parse_sub_circuit_backward_compatible_without_subs() {
     sim.tick();
     assert_eq!(output_cell(&sim, crate::circuit::Pos::new(1, 0)), Some(true));
 }
+
+// ---- 未知フィールドは無視される（spec-doc-alignment/01） ----
+
+#[test]
+fn unknown_fields_are_ignored_in_every_object() {
+    let with_unknown = r#"
+    {
+      "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "positive", "note": "w" } ],
+      "input": [ { "type": "generator", "target": [0, 0], "pattern": "10", "lop": true, "note": 1 } ],
+      "output": [ { "type": "tester", "target": [3, 0], "expected": "01", "note": [] } ],
+      "modules": [
+        { "type": "sub", "sub_circuit": "inv", "input": [ [1, 0] ], "output": [ [3, 0] ], "note": {} }
+      ],
+      "subs": {
+        "inv": {
+          "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "negative", "note": "w" } ],
+          "sub_input": [ [0, 0] ],
+          "sub_output": [ [1, 0] ],
+          "input": [ { "type": "generator", "target": [0, 0], "pattern": "1" } ],
+          "note": "s"
+        }
+      },
+      "comment": "root"
+    }
+    "#;
+    let without_unknown = r#"
+    {
+      "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "positive" } ],
+      "input": [ { "type": "generator", "target": [0, 0], "pattern": "10" } ],
+      "output": [ { "type": "tester", "target": [3, 0], "expected": "01" } ],
+      "modules": [
+        { "type": "sub", "sub_circuit": "inv", "input": [ [1, 0] ], "output": [ [3, 0] ] }
+      ],
+      "subs": {
+        "inv": {
+          "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "negative" } ],
+          "sub_input": [ [0, 0] ],
+          "sub_output": [ [1, 0] ]
+        }
+      }
+    }
+    "#;
+
+    let a = parse_circuit_json(with_unknown).expect("unknown fields must be ignored");
+    let b = parse_circuit_json(without_unknown).expect("json must parse");
+
+    assert_eq!(a.cells(), b.cells());
+    assert_eq!(a.inputs(), b.inputs());
+    assert_eq!(a.outputs(), b.outputs());
+    // 打ち間違えた `lop` は無視され、loop は既定値 false のまま
+    assert!(matches!(&a.inputs()[0], crate::circuit::Input::Generator(g) if !g.is_loop()));
+    // subs.<name> の input は無視され、サブ回路はコンポーネントを持たない
+    assert!(a.modules()[0].circuit().inputs().is_empty());
+
+    let mut sim_a = SimulatorSimple::new(a);
+    let mut sim_b = SimulatorSimple::new(b);
+    assert_eq!(sim_a.run_with_snapshots(4), sim_b.run_with_snapshots(4));
+}
+
+// ---- サブ回路参照の検証（spec-doc-alignment/02） ----
+
+#[test]
+fn nested_missing_sub_reports_not_found_not_cycle() {
+    let input = r#"
+    {
+      "wires": [],
+      "subs": {
+        "a": {
+          "wires": [],
+          "sub_input": [ [0, 0] ],
+          "sub_output": [ [1, 0] ],
+          "modules": [
+            { "type": "sub", "sub_circuit": "b", "input": [ [0, 0] ], "output": [ [1, 0] ] }
+          ]
+        }
+      }
+    }
+    "#;
+
+    let err = parse_circuit_json(input).expect_err("must reject missing nested sub-circuit");
+    assert!(matches!(err, crate::base::ParseError::InSubCircuit { ref name, .. } if name == "a"));
+    assert!(matches!(
+        err.innermost(),
+        crate::base::ParseError::SubCircuitNotFound(name) if name == "b"
+    ));
+    assert_eq!(err.to_string(), "in sub-circuit 'a': sub-circuit not found: b");
+}
+
+fn sub_with_deps(deps: &[&str]) -> String {
+    let modules = deps
+        .iter()
+        .map(|d| {
+            format!(
+                r#"{{ "type": "sub", "sub_circuit": "{d}", "input": [ [0, 0] ], "output": [ [1, 0] ] }}"#
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(
+        r#"{{ "wires": [], "sub_input": [ [0, 0] ], "sub_output": [ [1, 0] ], "modules": [ {modules} ] }}"#
+    )
+}
+
+#[test]
+fn circular_dependency_lists_only_cycle_path() {
+    // a <-> b の循環と、a に依存する c（c は循環の当事者ではない）
+    let input = format!(
+        r#"{{ "wires": [], "subs": {{ "a": {}, "b": {}, "c": {} }} }}"#,
+        sub_with_deps(&["b"]),
+        sub_with_deps(&["a"]),
+        sub_with_deps(&["a"]),
+    );
+
+    let err = parse_circuit_json(&input).expect_err("must reject circular dependency");
+    assert!(
+        matches!(err, crate::base::ParseError::CircularDependency(ref path) if path == "a -> b -> a"),
+        "unexpected error: {err}"
+    );
+}
+
+#[test]
+fn circular_dependency_starting_outside_cycle_is_trimmed() {
+    // a は循環 b <-> c に依存するだけ。名前最小の a から辿っても、循環部分だけを報告する
+    let input = format!(
+        r#"{{ "wires": [], "subs": {{ "a": {}, "b": {}, "c": {} }} }}"#,
+        sub_with_deps(&["b"]),
+        sub_with_deps(&["c"]),
+        sub_with_deps(&["b"]),
+    );
+
+    let err = parse_circuit_json(&input).expect_err("must reject circular dependency");
+    assert!(
+        matches!(err, crate::base::ParseError::CircularDependency(ref path) if path == "b -> c -> b"),
+        "unexpected error: {err}"
+    );
+}
+
+#[test]
+fn self_referencing_sub_reports_self_cycle() {
+    let input = format!(r#"{{ "wires": [], "subs": {{ "a": {} }} }}"#, sub_with_deps(&["a"]));
+
+    let err = parse_circuit_json(&input).expect_err("must reject self reference");
+    assert!(
+        matches!(err, crate::base::ParseError::CircularDependency(ref path) if path == "a -> a"),
+        "unexpected error: {err}"
+    );
+}
+
+#[test]
+fn unknown_module_type_is_reported() {
+    let input = r#"
+    {
+      "wires": [],
+      "modules": [ { "type": "foo", "sub_circuit": "inv", "input": [ [0, 0] ], "output": [ [1, 0] ] } ],
+      "subs": {}
+    }
+    "#;
+
+    let err = parse_circuit_json(input).expect_err("must reject unknown module type");
+    assert!(matches!(err, crate::base::ParseError::UnknownModuleType(ref t) if t == "foo"));
+}
+
+#[test]
+fn missing_sub_circuit_field_is_reported() {
+    let input = r#"
+    {
+      "wires": [],
+      "modules": [ { "type": "sub", "sub_circut": "inv", "input": [ [0, 0] ], "output": [ [1, 0] ] } ],
+      "subs": {}
+    }
+    "#;
+
+    let err = parse_circuit_json(input).expect_err("must reject missing sub_circuit");
+    assert!(matches!(err, crate::base::ParseError::MissingSubCircuitField));
+}
+
+#[test]
+fn error_in_unused_sub_is_wrapped_with_its_name() {
+    let input = r#"
+    {
+      "wires": [],
+      "subs": {
+        "bad": {
+          "wires": [ { "src": [0, 0], "dst": [0, 0], "kind": "positive" } ],
+          "sub_input": [],
+          "sub_output": []
+        }
+      }
+    }
+    "#;
+
+    let err = parse_circuit_json(input).expect_err("unused definitions must be validated too");
+    assert!(err.to_string().starts_with("in sub-circuit 'bad': self-loop"), "{err}");
+    assert!(matches!(
+        err.innermost(),
+        crate::base::ParseError::Circuit(crate::base::CircuitError::SelfLoop { .. })
+    ));
+}
+
+#[test]
+fn sub_output_before_sub_input_reports_columns() {
+    let input = r#"
+    {
+      "wires": [],
+      "subs": {
+        "bad": { "wires": [], "sub_input": [ [2, 0] ], "sub_output": [ [1, 0] ] }
+      }
+    }
+    "#;
+
+    let err = parse_circuit_json(input).expect_err("must reject sub_output before sub_input");
+    assert!(matches!(err, crate::base::ParseError::InSubCircuit { ref name, .. } if name == "bad"));
+    assert_eq!(
+        err.to_string(),
+        "in sub-circuit 'bad': sub_output column x (1) must be greater than sub_input column x (2)"
+    );
+    assert!(matches!(
+        err.innermost(),
+        crate::base::ParseError::Circuit(crate::base::CircuitError::SubOutputBeforeSubInput {
+            in_x: 2,
+            out_x: 1
+        })
+    ));
+}
+
+#[test]
+fn documented_generator_tester_example_passes_verification() {
+    // docs/spec/circuit-json.md「generator・tester の例」と同じ JSON（変更時は両方を揃えること）
+    let input = r#"
+    {
+      "wires": [
+        { "src": [0, 0], "dst": [1, 0], "kind": "negative" }
+      ],
+      "input": [
+        { "type": "generator", "target": [0, 0], "pattern": "01" }
+      ],
+      "output": [
+        { "type": "tester", "target": [1, 0], "expected": "10" }
+      ]
+    }
+    "#;
+
+    let circuit = parse_circuit_json(input).expect("json must parse");
+    let mut sim = SimulatorSimple::new(circuit);
+    // expected は 2 文字なので tick 0〜1 を検証する
+    let mismatches = sim.run_with_verification(2);
+    assert!(mismatches.is_empty(), "{mismatches:?}");
+}
+
+// ---- 複数の定義に誤りがある場合、名前が最小の定義のエラーが報告される ----
+
+#[test]
+fn ref_errors_in_multiple_subs_report_smallest_name_first() {
+    let input = format!(
+        r#"{{ "wires": [], "subs": {{ "b": {}, "a": {} }} }}"#,
+        sub_with_deps(&["missing_b"]),
+        sub_with_deps(&["missing_a"]),
+    );
+
+    let err = parse_circuit_json(&input).expect_err("must reject missing references");
+    assert_eq!(err.to_string(), "in sub-circuit 'a': sub-circuit not found: missing_a");
+}
+
+#[test]
+fn build_errors_in_multiple_subs_report_smallest_name_first() {
+    let bad = r#"{ "wires": [ { "src": [0, 0], "dst": [0, 0], "kind": "positive" } ], "sub_input": [], "sub_output": [] }"#;
+    let input = format!(r#"{{ "wires": [], "subs": {{ "b": {bad}, "a": {bad} }} }}"#);
+
+    let err = parse_circuit_json(&input).expect_err("must reject self-loop");
+    assert!(err.to_string().starts_with("in sub-circuit 'a': self-loop"), "{err}");
+}
+

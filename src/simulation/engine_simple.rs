@@ -50,7 +50,7 @@ impl SimulatorSimple {
             .map(|(index, &pos)| (pos, index))
             .collect::<HashMap<_, _>>();
         let last_output = TickOutput {
-            tick: 0,
+            tick: None,
             cells: match &output_format {
                 OutputFormat::AllCell => circuit
                     .sorted_cells()
@@ -123,7 +123,7 @@ impl SimulatorSimple {
         // Bug fix: last_output used to be rebuilt after tick increment, which made snapshot
         // numbering 1-based and disconnected from verify_testers(). Rebuilding here keeps both
         // the cache and the completed tick index aligned.
-        self.last_output = self.build_output();
+        self.last_output = self.build_output(Some(self.tick));
         self.cell_index = 0;
         self.tick += 1;
     }
@@ -163,7 +163,7 @@ impl SimulatorSimple {
         }
     }
 
-    fn build_output(&self) -> TickOutput {
+    fn build_output(&self, tick: Option<u64>) -> TickOutput {
         let cells = match &self.output_format {
             OutputFormat::AllCell => self
                 .circuit
@@ -182,10 +182,7 @@ impl SimulatorSimple {
                 .collect(),
         };
 
-        TickOutput {
-            tick: self.tick,
-            cells,
-        }
+        TickOutput { tick, cells }
     }
 }
 
@@ -310,7 +307,8 @@ impl Simulator for SimulatorSimple {
     /// 更新中に呼び出した場合、不完全な `cell_values` から出力が構築されるため、
     /// 一部のセルが前 tick の値のままになる。
     fn replay_tick(&mut self) {
-        self.last_output = self.build_output();
+        // セルだけを作り直し、直近に完了した tick の番号は保つ
+        self.last_output = self.build_output(self.last_output.tick);
     }
 
     /// 完了した tick 数を返す（次に実行される tick の 0-based 番号でもある）。

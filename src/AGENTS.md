@@ -6,107 +6,113 @@ LGCELL2-Core は、論理回路をグリッドベースの有向グラフとし�
 
 wasm ライブラリとしても native バイナリとしても動作する。
 
+このファイルは「ソースの地図」である。設計の説明は [docs-ai/architecture/](../docs-ai/architecture/index.md)、利用者向けの仕様は [docs/](../docs/index.md) を参照する。
+
 ## ディレクトリ構造と役割
 
-```
+```text
 src/
-├── lib.rs                  # クレートルート（モジュール公開）
-├── bin/
-│   └── lgcell2/
-│       └── main.rs         # CLI エントリポイント
-├── circuit/                # 回路データモデル（最下層・依存なし）
-│   ├── mod.rs
-│   ├── pos.rs              # グリッド座標 Pos
-│   ├── pos_tests.rs
-│   ├── wire.rs             # ワイヤ定義 Wire, WireKind
-│   ├── wire_tests.rs
-│   ├── circuit.rs          # 回路全体 Circuit
-│   └── circuit_tests.rs
-├── simulation/             # シミュレーションエンジン（circuit に依存）
-│   ├── mod.rs
-│   ├── engine.rs           # Simulator trait と型定義
-│   ├── engine_simple.rs    # SimulatorSimple 実装
-│   └── engine_tests.rs
-└── io/                     # JSON 入出力（circuit, simulation に依存）
-    ├── mod.rs
-    ├── json.rs             # JSON パース・出力
-    └── json_tests.rs
+├── lib.rs              # クレートルート（モジュール公開。feature で platform / wasm_api を切り替え）
+├── base/               # 共通の基本型（最下層・依存なし）
+│   ├── pos.rs          #   グリッド座標 Pos
+│   ├── rect.rs         #   矩形領域 Rect（ビューポート指定用）
+│   └── error.rs        #   エラー型 CircuitError / FormatError / ParseError / SimulationError
+├── circuit/            # 回路データモデル（base に依存）
+│   ├── wire.rs         #   Wire, WireKind
+│   ├── circuit.rs      #   Circuit（構築時に制約を検証、構築後は不変）
+│   ├── builder.rs      #   CircuitBuilder（ワイヤ等からセルを推論して Circuit を組み立てる）
+│   ├── component.rs    #   Input / Output コンポーネントの enum と trait
+│   ├── input_com/      #   入力コンポーネント（generator.rs: Generator）
+│   ├── output_com/     #   出力コンポーネント（tester.rs: Tester）
+│   └── module.rs       #   ResolvedModule（サブ回路インスタンス）
+├── simulation/         # シミュレーションエンジン（base, circuit に依存）
+│   ├── engine.rs       #   Simulator trait, StepResult, TickOutput, TesterResult, OutputFormat
+│   └── engine_simple.rs#   SimulatorSimple（標準実装）
+├── parser/             # 回路 JSON の入出力（base, circuit, simulation に依存）
+│   └── json.rs         #   CircuitJson → Circuit、サブ回路の解決、シミュレーション出力 JSON
+├── view/               # TUI 描画（circuit に依存。端末にもシミュレータにも依存しない）
+│   └── renderer.rs     #   ViewRenderer
+├── platform/           # 端末入出力（cli feature のみ）
+│   └── console.rs      #   Console trait と crossterm 実装
+├── wasm_api/           # WASM エクスポート（wasm feature のみ。base, circuit, parser, simulation に依存）
+│   ├── simulator.rs    #   WasmSimulator（ステートフル API）
+│   ├── legacy.rs       #   simulate / simulate_n（JSON 文字列を返す旧 API）
+│   └── types.rs        #   TS 型を生成する入出力型（tsify）
+└── bin/lgcell2/        # CLI（cli feature のみ）
+    ├── main.rs         #   引数解析と通常モード（JSON 出力）
+    └── view.rs         #   ビューモード（--view）
 ```
 
 ## モジュール間の依存関係
 
+```text
+bin/lgcell2 ──→ parser, simulation, view, platform, circuit
+wasm_api    ──→ parser, simulation, circuit, base
+parser      ──→ simulation, circuit, base
+view        ──→ circuit
+simulation  ──→ circuit, base
+circuit     ──→ base
+base        ──→ (内部依存なし)
+platform    ──→ (内部依存なし)
 ```
-bin/lgcell2/main.rs
-    ↓ (全モジュールを統合)
-io::json ──→ circuit, simulation
-view     ──→ circuit (HashMap<Pos,bool> を受け取る)
-wasm_api ──→ circuit, simulation
-simulation ──→ circuit
-circuit ──→ (外部依存なし)
-```
 
-## 各モジュールの詳細
+## feature
 
-### `circuit/` — 回路データモデル
+| feature | 有効になるもの |
+|---|---|
+| `cli`（デフォルト） | `platform/`、`bin/lgcell2`（clap, crossterm） |
+| `wasm` | `wasm_api/`（wasm-bindgen, tsify-next, serde-wasm-bindgen） |
 
-最下層モジュール。他の内部モジュールへの依存はない。
+## 各モジュールの要点
 
-- **`Pos`**: グリッド座標 `(x: i32, y: i32)`。`Ord` は `(x, y)` の辞書順で導出され、この順序がシミュレーションの処理順序を決定する。
-- **`WireKind`**: ワイヤの極性。`Positive`（そのまま伝搬）/ `Negative`（反転伝搬）。
-- **`Wire`**: 有向辺。`src` → `dst` の信号伝搬を定義。`propagate()` で極性に応じた値変換を行う。
-- **`Circuit`**: 回路全体の不変定義。`BTreeSet<Pos>` でセルをソート状態で保持し、`incoming: HashMap<Pos, Vec<usize>>` で dst → ワイヤインデックスの逆引きを事前計算する。構築時に self-loop 禁止・端点存在検証を行う。
+### `base/`
 
-### `simulation/` — シミュレーションエンジン
+- **`Pos`**: `(x: i32, y: i32)`。`Ord` は `(x, y)` の辞書順で、シミュレーションの処理順とワイヤ遅延を決める。`Display` は `(x, y)`
+- **エラー型**: 回路 JSON の制約とエラーの一覧は [docs/spec/circuit-json.md](../docs/spec/circuit-json.md#制約とエラー) が正本。サブ回路定義内のエラーは `ParseError::InSubCircuit` に包まれ、`ParseError::innermost()` で取り出せる
 
-`circuit` モジュールに依存する。
+### `circuit/`
 
-- **`Simulator`**: シミュレーションエンジンの公開インターフェース（trait）。
-- **`SimulatorSimple`**: `Simulator` の標準実装。`prev_cell_values: Vec<bool>`（前 tick の全セル値）と `cell_values: Vec<bool>`（現在の全セル値）を保持し、in-place で更新する。
-  - `step()`: セル 1 個分を処理し `StepResult` を返す
-  - `tick()`: 1 tick 完了まで処理
-  - `run(n)`: n tick 実行
-  - `run_with_snapshots(n)`: 各 tick の `TickOutput` を収集
-  - `run_with_verification(n)`: 各 tick のテスター検証結果を収集
-  - `set_cell()`: セル値を更新し、出力キャッシュも同期する
-  - `last_output()`: 直近の `TickOutput` を返す
-  - `replay_tick()`: 現在状態から出力キャッシュを再構築する
-- **`StepResult`**: `Continue`（tick 内に未処理セルあり）/ `TickComplete`（tick 完了）
-- **`TickOutput`**: 完了済み tick の 0-based 番号とセル値の `HashMap<Pos, bool>`。`OutputFormat` に応じて全セルまたは矩形領域内のセルのみを含む
-- **`OutputFormat`**: `AllCell`（全セル）/ `ViewPort(Vec<Rect>)`（矩形領域内のみ）
+- **`Circuit`**: セル（`BTreeSet<Pos>`）、ワイヤ、入出力コンポーネント、モジュールを持つ不変の回路定義。`incoming`（dst → ワイヤインデックス）と `sorted_cells` を事前計算する。構築時に self-loop・重複ワイヤ・コンポーネント・モジュールポートの制約を検証する
+- **`Input` / `Output`**: 入力コンポーネント（`Generator`）と出力コンポーネント（`Tester`）
+- **`ResolvedModule`**: サブ回路の `Circuit` と、親側・子側のポート座標
 
-**シミュレーション伝搬ルール:**
-- セルは `Pos` の辞書順 `(x, y)` で処理される
-- ワイヤ遅延は座標順序で自動決定:
-  - `dst < src`（辞書順） → 遅延伝搬（`prev_cell_values[src]` から前 tick の値を取得）
-  - `dst >= src`（辞書順） → 即時伝搬（`cell_values[src]` を直接参照）
-- セルの値 = 全入力ワイヤの伝搬値の OR（`max()`）。入力なしの場合は `prev_cell_values` から前 tick の値を取得
+### `simulation/`
 
-### `io/` — JSON 入出力
+- **`Simulator`** trait と **`SimulatorSimple`**: `prev_cell_values`（前 tick の値）と `cell_values`（現在の値）を `Vec<bool>` で持ち、セル 1 個ずつ（`step()`）処理する。`cell_index` で処理位置を保持し、Web 上での中断・再開に対応する
+- 伝搬ルールの詳細は [docs/index.md](../docs/index.md#回路の動作原理) と [docs-ai/architecture/simulation-model.md](../docs-ai/architecture/simulation-model.md) を参照
+- tick の値（用語は [docs/index.md](../docs/index.md#tick-の数え方)）:
+  - tick 番号 = `TickOutput.tick`（`Option<u64>`。tick を 1 つも完了していない初期状態は `None`）、`TesterResult.tick`
+  - 完了 tick 数 = `Simulator::current_tick()`
+- `replay_tick()` は出力キャッシュのセルだけを作り直し、`TickOutput.tick` は保つ
 
-`circuit` と `simulation` に依存する。
+### `parser/`
 
-- **`CircuitJson` / `WireJson`**: JSON スキーマに対応する入力モデル。内部モデル `Circuit` とは `TryFrom` で変換し、スキーマ変更時の影響を隔離する。
-- **`SimulationOutputJson` / `TickStateJson`**: シミュレーション結果の出力 JSON モデル。
-- **`parse_circuit_json()`**: JSON 文字列 → `Circuit`。ワイヤの端点からセルを自動推論する。
-- **`simulate_to_output_json()`**: `Circuit` + tick 数 → 出力モデルへの変換。
-- **`output_json_to_string()`**: 出力モデルの JSON 文字列化。
+- **`CircuitJson`** などの入力モデル ↔ `Circuit` を `TryFrom` で変換し、スキーマと内部モデルを隔離する。未知のフィールドは無視する
+- サブ回路は、参照の事前検証（`validate_module_refs`）→ トポロジカルソート → 依存順に構築、の順で解決する
+- **`simulate_to_output_json()`** / **`output_json_to_string()`**: シミュレーション出力 JSON
 
-### `bin/lgcell2/main.rs` — CLI エントリポイント
+### `view/`、`platform/`、`bin/lgcell2/`
 
-`clap` による CLI パーサ。ファイルまたは stdin から回路定義 JSON を読み込み、シミュレーション結果を stdout に JSON 出力する。
+- `ViewRenderer` はセル状態と tick 数からフレーム文字列を作るだけで、端末を知らない。端末操作は `platform::console::Console` に閉じ込め、`bin/lgcell2/view.rs` が両者をつなぐ
+- CLI の使い方は [docs/cli.md](../docs/cli.md) と [docs/view-mode.md](../docs/view-mode.md)
+
+### `wasm_api/`
+
+- `WasmSimulator.fromJson()` と旧 API は `parser::json::parse_circuit_json` を使う。型付きコンストラクタは `WasmCircuitInput` を `CircuitJson` に変換してから同じ `TryFrom` を通す
 
 ## 主要な設計パターン
 
-1. **イミュータブル Circuit + ミュータブル SimulatorSimple**: `Circuit` は構築後不変でスレッド安全。`SimulatorSimple` が変更可能な状態を管理する。
-2. **座標順序ベースのシミュレーション**: `Pos` の `Ord` が処理順を決定し、ワイヤ遅延も自動決定される。明示的な遅延宣言は不要。
-3. **Cell ベースの状態管理**: `prev_cell_values` と `cell_values` の 2 つの `Vec<bool>` で全セルの前 tick 値と現 tick 値を保持し、`complete_tick()` で一括コピーする。
-4. **ステップ実行エンジン**: `cell_index` で処理位置を保持する明示的なステートマシン。async/await を使わずに Web 上での中断・再開に対応。
-5. **JSON スキーマの分離**: `CircuitJson` ↔ `Circuit` を `TryFrom` で変換し、スキーマと内部実装を隔離。
+1. **イミュータブル Circuit + ミュータブル SimulatorSimple**: `Circuit` は構築後不変。`SimulatorSimple` が変更可能な状態を管理する
+2. **座標順序ベースのシミュレーション**: `Pos` の `Ord` が処理順を決定し、ワイヤ遅延も自動決定される。明示的な遅延宣言は不要
+3. **ステップ実行エンジン**: async/await を使わずに中断・再開できる明示的なステートマシン
+4. **JSON スキーマの分離**: `CircuitJson` ↔ `Circuit` を `TryFrom` で変換し、スキーマと内部実装を隔離する
 
 ## テスト構成
 
-- 各モジュールに `*_tests.rs` を配置（Unit-Fake テスト）
-- `tests/` ディレクトリに統合テスト（Feature-Fake テスト）
-  - `half_adder.rs`: 半加算器の真理値表検証・ステートレス動作確認
-- 外部リソースへのアクセスやファイル作成を伴うテストは必ずモックを使用
+- 各モジュールに `*_tests.rs` を配置する（Unit-Fake テスト）
+- 統合テスト: `tests/circuit_tests.rs` が、`build.rs` で `resources/tests/test-manifest.yaml` から生成したテスト関数を include する
+  - `type: simulation`: `resources/tests/simulation/**`（`circuit.json` と `check.json`）を実行し、期待値と比較する
+  - `type: parse_error`: `resources/tests/parse_error/**`（`circuit.json` と `expected.json` の `error_contains`）でエラーメッセージを部分一致で検証する
+  - 実行ロジックは `tests/test_helpers.rs`
+- 外部リソースへのアクセスやファイル作成を伴うテストは必ずモックを使用する
 - Mock ライブラリによるメソッド差し替えは禁止。スタブ・依存性注入を使う

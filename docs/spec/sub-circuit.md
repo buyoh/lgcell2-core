@@ -24,61 +24,24 @@
 
 ## JSON フォーマット
 
-### ルートオブジェクトの拡張フィールド
-
-| フィールド | 型 | 必須 | 説明 |
-|---|---|---|---|
-| `modules` | `Module[]` | いいえ | モジュールインスタンスの配列 |
-| `subs` | `{ [name: string]: SubCircuit }` | いいえ | サブ回路定義のマップ |
-
-### Module オブジェクト
-
-| フィールド | 型 | 必須 | 説明 |
-|---|---|---|---|
-| `type` | `string` | はい | `"sub"` |
-| `sub_circuit` | `string` | はい | `subs` 内のキー名 |
-| `input` | `[i32, i32][]` | はい | 親回路側の入力ポート座標 |
-| `output` | `[i32, i32][]` | はい | 親回路側の出力ポート座標 |
-
-### SubCircuit オブジェクト
-
-| フィールド | 型 | 必須 | 説明 |
-|---|---|---|---|
-| `wires` | `Wire[]` | はい | 内部ワイヤ |
-| `sub_input` | `[i32, i32][]` | はい | 入力ポート座標 |
-| `sub_output` | `[i32, i32][]` | はい | 出力ポート座標 |
-| `modules` | `Module[]` | いいえ | ネストモジュール |
+スキーマ（ルートの `modules` / `subs`、Module オブジェクト、SubCircuit オブジェクト）は [circuit-json.md の「スキーマ」](circuit-json.md#スキーマ) を参照してください。
 
 ## 制約
 
-### バリデーションエラー
-
-| 制約 | エラー |
-|---|---|
-| `sub_circuit` が `subs` に存在しない | `sub-circuit not found` |
-| `subs` 間の参照が循環する | `circular dependency detected` |
-| `modules[].input` の要素数 ≠ `sub_input` の要素数 | `sub_input count mismatch` |
-| `modules[].output` の要素数 ≠ `sub_output` の要素数 | `sub_output count mismatch` |
-| `sub_input` に入力ワイヤが接続されている | `sub_input must not have incoming wires` |
-| モジュール出力セルに入力ワイヤが接続されている | `module output must not have incoming wires` |
-| モジュール出力セルが複数モジュール間で重複 | `duplicate module output` |
+バリデーションの制約とエラーは [circuit-json.md の「制約とエラー」](circuit-json.md#制約とエラー) に一元化しています。サブ回路に関係するのは「サブ回路の参照」「ポート配置」「モジュールのポートセル」の各節です。
 
 ### ポート列制約（Column Port Constraint）
 
-入出力ポートは以下の配置規則を満たす必要があります。
+入出力ポートは、同一 x 座標の縦 1 列に並べ、出力列を入力列より右（x が大きい側）に置きます。規則の正確な定義は [circuit-json.md の「ポート配置」](circuit-json.md#ポート配置) を参照してください。
 
-- **同一 x 座標**: ポート列内のすべてのポートは同じ x を持つ
-- **連続 y 座標**: ポート列内の y は隙間なく連続する
-- **出力列 > 入力列**: 出力ポートの x は入力ポートの x より大きい
-
-この制約はモジュールインスタンスの `input`/`output` とサブ回路定義の `sub_input`/`sub_output` の両方に適用されます。
-
-```
+```text
 親回路の処理順序:
   ... → [入力ポート列] → [出力ポート列] → ...
           ↓                    ↑
          サブ回路内部で伝搬
 ```
+
+親回路はセルを座標の辞書順で処理するため、入力ポート列がすべて確定した後に出力ポート列へ到達します。モジュールは最初の出力ポートを処理する時点で評価されます。
 
 ## シミュレーション動作
 
@@ -99,7 +62,7 @@
 
 ### View モード
 
-View モード（`--view`）はサブ回路を含む回路に未対応です。サブ回路を含む回路を View モードで開くとエラーになります。通常モード（JSON 出力）では問題なく動作します。
+View モード（`--view`）は `modules` を含む回路に未対応です。詳細は [view-mode.md の「制限事項」](../view-mode.md#制限事項) を参照してください。
 
 ## 使用例
 

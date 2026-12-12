@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
 
@@ -91,6 +91,9 @@ impl TryFrom<CircuitJson> for Circuit {
     type Error = ParseError;
 
     fn try_from(value: CircuitJson) -> Result<Self, Self::Error> {
+        // 全モジュールの参照先を、トポロジカルソートより前に検証する
+        validate_module_refs(&value.modules, &value.subs)?;
+
         // サブ回路をトポロジカルソート順に解決
         let resolved_subs = resolve_sub_circuits(&value.subs)?;
 
@@ -175,6 +178,45 @@ pub fn parse_expected_pattern(pattern: &str) -> Result<Vec<Option<bool>>, Format
         .collect()
 }
 
+/// 全モジュール（root と全 `subs.<name>`）の type / sub_circuit を検証する。
+/// トポロジカルソートの前に呼び、未定義の参照が循環エラーとして報告されるのを防ぐ。
+/// 決定的なエラーにするため、root → subs（名前の昇順）→ 各 modules の配列順に走査する。
+fn validate_module_refs(
+    root_modules: &[ModuleJson],
+    subs: &HashMap<String, SubCircuitJson>,
+) -> Result<(), ParseError> {
+    for module in root_modules {
+        check_module_ref(module, subs)?;
+    }
+
+    let mut names: Vec<&String> = subs.keys().collect();
+    names.sort();
+    for name in names {
+        for module in &subs[name].modules {
+            check_module_ref(module, subs).map_err(|e| ParseError::in_sub_circuit(name, e))?;
+        }
+    }
+    Ok(())
+}
+
+/// 単一モジュールの type / sub_circuit を検証する。
+fn check_module_ref(
+    module: &ModuleJson,
+    subs: &HashMap<String, SubCircuitJson>,
+) -> Result<(), ParseError> {
+    if module.module_type != "sub" {
+        return Err(ParseError::UnknownModuleType(module.module_type.clone()));
+    }
+    let name = module
+        .sub_circuit
+        .as_deref()
+        .ok_or(ParseError::MissingSubCircuitField)?;
+    if !subs.contains_key(name) {
+        return Err(ParseError::SubCircuitNotFound(name.to_string()));
+    }
+    Ok(())
+}
+
 /// 解決済みサブ回路の情報。
 struct ResolvedSubCircuit {
     circuit: Circuit,
@@ -205,7 +247,8 @@ fn resolve_sub_circuits(
             .iter()
             .map(|p| Pos::new(p[0], p[1]))
             .collect();
-        let circuit = build_sub_circuit(sub_def, &sub_input, &sub_output, &resolved)?;
+        let circuit = build_sub_circuit(sub_def, &sub_input, &sub_output, &resolved)
+            .map_err(|e| ParseError::in_sub_circuit(name, e))?;
         resolved.insert(
             name.clone(),
             ResolvedSubCircuit {
@@ -254,7 +297,8 @@ fn topological_sort(subs: &HashMap<String, SubCircuitJson>) -> Result<Vec<String
         .filter(|(_, deg)| **deg == 0)
         .map(|(&name, _)| name)
         .collect();
-    queue.sort();
+    // 名前の降順に並べて pop で最小を取り出す（エラー報告順を validate_module_refs の昇順と揃える）
+    queue.sort_by(|a, b| b.cmp(a));
     let mut result = Vec::new();
 
     while let Some(node) = queue.pop() {
@@ -266,7 +310,7 @@ fn topological_sort(subs: &HashMap<String, SubCircuitJson>) -> Result<Vec<String
                     *deg -= 1;
                     if *deg == 0 {
                         queue.push(name);
-                        queue.sort();
+                        queue.sort_by(|a, b| b.cmp(a));
                     }
                 }
             }
@@ -274,15 +318,45 @@ fn topological_sort(subs: &HashMap<String, SubCircuitJson>) -> Result<Vec<String
     }
 
     if result.len() != subs.len() {
-        let remaining: Vec<String> = subs
+        let remaining: BTreeSet<&str> = subs
             .keys()
-            .filter(|name| !result.contains(name))
-            .cloned()
+            .map(String::as_str)
+            .filter(|name| !result.iter().any(|r| r == name))
             .collect();
-        return Err(ParseError::CircularDependency(remaining.join(", ")));
+        let cycle = find_cycle(&remaining, &deps);
+        return Err(ParseError::CircularDependency(cycle.join(" -> ")));
     }
 
     Ok(result)
+}
+
+/// トポロジカルソートで処理されなかったノード集合から、循環を 1 つ取り出す。
+///
+/// 参照先の存在は `validate_module_refs` で保証済みなので、残ったノードはどれも
+/// 残ったノードへの依存を 1 つ以上持つ。名前が最小のノードから、依存先のうち
+/// 名前が最小のノードをたどり、再訪したところで循環を切り出す。
+/// 戻り値は `[a, b, a]` のように始点を末尾に繰り返した経路。
+fn find_cycle<'a>(remaining: &BTreeSet<&'a str>, deps: &HashMap<&'a str, Vec<&'a str>>) -> Vec<&'a str> {
+    let Some(&start) = remaining.iter().next() else {
+        return Vec::new();
+    };
+    let mut path: Vec<&str> = Vec::new();
+    let mut current = start;
+    while !path.contains(&current) {
+        path.push(current);
+        let next = deps
+            .get(current)
+            .and_then(|list| list.iter().copied().filter(|d| remaining.contains(d)).min());
+        match next {
+            Some(n) => current = n,
+            // 前提が崩れた場合（到達しないはず）は、たどれた経路をそのまま返す
+            None => return path,
+        }
+    }
+    let begin = path.iter().position(|&n| n == current).unwrap_or(0);
+    let mut cycle = path[begin..].to_vec();
+    cycle.push(current);
+    cycle
 }
 
 /// サブ回路定義から Circuit を構築する。
@@ -292,8 +366,6 @@ fn build_sub_circuit(
     sub_output: &[Pos],
     resolved_subs: &HashMap<String, ResolvedSubCircuit>,
 ) -> Result<Circuit, ParseError> {
-    use std::collections::BTreeSet;
-
     let mut cells = BTreeSet::new();
     let mut wires = Vec::new();
 
@@ -337,7 +409,10 @@ fn build_sub_circuit(
     // sub_output の x > sub_input の x
     if !sub_input.is_empty() && !sub_output.is_empty() && sub_output[0].x <= sub_input[0].x {
         return Err(ParseError::Circuit(
-            crate::base::CircuitError::SubOutputBeforeSubInput,
+            crate::base::CircuitError::SubOutputBeforeSubInput {
+                in_x: sub_input[0].x,
+                out_x: sub_output[0].x,
+            },
         ));
     }
 
@@ -361,16 +436,15 @@ fn resolve_module(
     module_json: &ModuleJson,
     resolved_subs: &HashMap<String, ResolvedSubCircuit>,
 ) -> Result<ResolvedModule, ParseError> {
+    // 参照の妥当性は validate_module_refs で検証済み。ここは防御的チェック。
     if module_json.module_type != "sub" {
-        return Err(ParseError::SubCircuitNotFound(
-            module_json.module_type.clone(),
-        ));
+        return Err(ParseError::UnknownModuleType(module_json.module_type.clone()));
     }
 
     let sub_name = module_json
         .sub_circuit
         .as_ref()
-        .ok_or_else(|| ParseError::SubCircuitNotFound("(missing sub_circuit field)".to_string()))?;
+        .ok_or(ParseError::MissingSubCircuitField)?;
 
     let resolved_sub = resolved_subs
         .get(sub_name)
@@ -433,7 +507,10 @@ pub fn simulate_to_output_json(circuit: Circuit, ticks: u64) -> SimulationOutput
         }
 
         results.push(TickStateJson {
-            tick: snapshot.tick,
+            // run_with_snapshots のスナップショットは tick 完了後のものなので必ず Some
+            tick: snapshot
+                .tick
+                .expect("snapshot taken after tick completion must have a tick number"),
             cells,
         });
     }

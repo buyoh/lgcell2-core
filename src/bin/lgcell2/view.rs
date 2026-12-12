@@ -95,7 +95,8 @@ fn render_once<C: Console>(
 ) -> Result<(), String> {
     let output = simulator.last_output();
     let (cols, rows) = console.size()?;
-    let frame = renderer.render_frame(&output.cells, output.tick, paused, cols, rows);
+    // ステータスバーには完了した tick 数を表示する（初期 0、1 tick 後 1）
+    let frame = renderer.render_frame(&output.cells, simulator.current_tick(), paused, cols, rows);
     console.write_frame(&frame)
 }
 

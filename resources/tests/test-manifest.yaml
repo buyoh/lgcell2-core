@@ -174,3 +174,54 @@ tests:
     type: parse_error
     path: parse_error/sub_circuit_sub_input_incoming_wire
     comment: "sub_input に入力ワイヤが接続された場合を拒否"
+
+  # === spec-doc-alignment: バリデーションとエラー ===
+  - name: validation_sub_circuit_nested_not_found
+    type: parse_error
+    path: parse_error/sub_circuit_nested_not_found
+    comment: "サブ回路内の存在しない参照は循環ではなく not found"
+
+  - name: validation_sub_circuit_cycle_path_only
+    type: parse_error
+    path: parse_error/sub_circuit_cycle_path_only
+    comment: "循環エラーには循環経路だけを列挙する"
+
+  - name: validation_module_unknown_type
+    type: parse_error
+    path: parse_error/module_unknown_type
+    comment: "モジュールの type が sub 以外"
+
+  - name: validation_module_missing_sub_circuit
+    type: parse_error
+    path: parse_error/module_missing_sub_circuit
+    comment: "モジュールに sub_circuit がない"
+
+  - name: validation_module_output_is_generator_target
+    type: parse_error
+    path: parse_error/module_output_is_generator_target
+    comment: "generator target とモジュール出力の重なり"
+
+  - name: validation_module_output_before_input
+    type: parse_error
+    path: parse_error/module_output_before_input
+    comment: "モジュールの output 列の x が input 列の x 以下"
+
+  - name: validation_sub_output_before_sub_input
+    type: parse_error
+    path: parse_error/sub_output_before_sub_input
+    comment: "sub_output 列の x が sub_input 列の x 以下"
+
+  - name: validation_port_column_invalid
+    type: parse_error
+    path: parse_error/port_column_invalid
+    comment: "モジュール入力ポートの y が不連続"
+
+  - name: validation_port_column_descending
+    type: parse_error
+    path: parse_error/port_column_descending
+    comment: "モジュール入力ポートの y が降順"
+
+  - name: validation_sub_circuit_unused_invalid
+    type: parse_error
+    path: parse_error/sub_circuit_unused_invalid
+    comment: "参照されない定義も検証され、定義名付きで報告される"

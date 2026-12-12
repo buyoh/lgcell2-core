@@ -133,8 +133,8 @@ fn run_with_snapshots_collects_tick_states() {
     let snapshots = sim.run_with_snapshots(2);
 
     assert_eq!(snapshots.len(), 2);
-    assert_eq!(snapshots[0].tick, 0);
-    assert_eq!(snapshots[1].tick, 1);
+    assert_eq!(snapshots[0].tick, Some(0));
+    assert_eq!(snapshots[1].tick, Some(1));
     assert_eq!(snapshots[0].cells.get(&Pos::new(0, 0)), Some(&true));
     assert_eq!(snapshots[0].cells.get(&Pos::new(1, 0)), Some(&true));
 }
@@ -170,6 +170,50 @@ fn set_cell_updates_last_output_immediately() {
         .expect("state update must succeed");
 
     assert_eq!(output_cell(&sim, Pos::new(0, 0)), Some(true));
+}
+
+#[test]
+fn last_output_tick_is_none_before_first_tick() {
+    let circuit = make_circuit(&[Pos::new(0, 0)], vec![]);
+    let sim = SimulatorSimple::new(circuit);
+
+    assert_eq!(sim.last_output().tick, None);
+    assert_eq!(sim.current_tick(), 0);
+}
+
+#[test]
+fn last_output_tick_is_completed_tick_number() {
+    let circuit = make_circuit(&[Pos::new(0, 0)], vec![]);
+    let mut sim = SimulatorSimple::new(circuit);
+
+    sim.tick();
+    assert_eq!(sim.last_output().tick, Some(0));
+    assert_eq!(sim.current_tick(), 1);
+}
+
+#[test]
+fn set_cell_keeps_last_output_tick_number() {
+    let circuit = make_circuit(&[Pos::new(0, 0)], vec![]);
+    let mut sim = SimulatorSimple::new(circuit);
+
+    sim.tick();
+    sim.set_cell(Pos::new(0, 0), true)
+        .expect("state update must succeed");
+
+    // replay_tick はセルだけを作り直し、直近に完了した tick の番号は保つ
+    assert_eq!(sim.last_output().tick, Some(0));
+    assert_eq!(output_cell(&sim, Pos::new(0, 0)), Some(true));
+}
+
+#[test]
+fn set_cell_before_first_tick_keeps_tick_none() {
+    let circuit = make_circuit(&[Pos::new(0, 0)], vec![]);
+    let mut sim = SimulatorSimple::new(circuit);
+
+    sim.set_cell(Pos::new(0, 0), true)
+        .expect("state update must succeed");
+
+    assert_eq!(sim.last_output().tick, None);
 }
 
 #[test]
@@ -377,7 +421,7 @@ impl SnapshotCacheProbeSimulator {
             circuit,
             tick: 0,
             last_output: crate::simulation::TickOutput {
-                tick: 0,
+                tick: None,
                 cells: HashMap::from([(pos, false)]),
             },
             last_output_calls: Cell::new(0),
@@ -390,7 +434,7 @@ impl Simulator for SnapshotCacheProbeSimulator {
         let pos = Pos::new(0, 0);
         let value = self.tick % 2 == 0;
         self.last_output = crate::simulation::TickOutput {
-            tick: self.tick,
+            tick: Some(self.tick),
             cells: HashMap::from([(pos, value)]),
         };
         self.tick += 1;
@@ -438,9 +482,9 @@ fn run_with_snapshots_uses_last_output_cache_per_tick() {
     let snapshots = sim.run_with_snapshots(3);
 
     assert_eq!(snapshots.len(), 3);
-    assert_eq!(snapshots[0].tick, 0);
-    assert_eq!(snapshots[1].tick, 1);
-    assert_eq!(snapshots[2].tick, 2);
+    assert_eq!(snapshots[0].tick, Some(0));
+    assert_eq!(snapshots[1].tick, Some(1));
+    assert_eq!(snapshots[2].tick, Some(2));
     assert_eq!(sim.last_output_calls.get(), 3);
 }
 

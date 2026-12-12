@@ -44,6 +44,8 @@ impl ViewRenderer {
     }
 
     /// ステータスバー文字列を生成する。
+    ///
+    /// `tick` には完了した tick 数（`Simulator::current_tick()`）を渡す。初期状態は 0。
     pub fn render_status_bar(
         &self,
         tick: u64,
@@ -64,6 +66,8 @@ impl ViewRenderer {
     }
 
     /// グリッド + ステータスバーを結合したフレーム文字列を生成する。
+    ///
+    /// `tick` には完了した tick 数（`Simulator::current_tick()`）を渡す。初期状態は 0。
     pub fn render_frame(
         &self,
         state: &HashMap<Pos, bool>,
