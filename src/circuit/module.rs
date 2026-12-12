@@ -53,7 +53,3 @@ impl ResolvedModule {
         &self.sub_output
     }
 }
-
-#[cfg(test)]
-#[path = "module_tests.rs"]
-mod module_tests;

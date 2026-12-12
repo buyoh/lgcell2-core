@@ -1,4 +1,4 @@
 {
-  "error_contains": "wire kind must be positive or negative",
+  "error_contains": "wire kind must be positive or negative: invalid",
   "code": "invalid-wire-kind"
 }

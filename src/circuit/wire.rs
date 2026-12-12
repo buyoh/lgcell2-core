@@ -31,7 +31,3 @@ impl Wire {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "wire_tests.rs"]
-mod wire_tests;

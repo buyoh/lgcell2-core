@@ -1,4 +1,4 @@
 {
-  "error_contains": "sub_output count mismatch",
+  "error_contains": "sub_output count mismatch: expected 1, got 2",
   "code": "sub-output-count-mismatch"
 }
