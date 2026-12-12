@@ -102,6 +102,8 @@ const parsed = JSON.parse(result);
 cargo test --no-default-features --features wasm --lib
 ```
 
+wasm feature 限定のコードは `cargo test`（default feature）ではコンパイルされません。CI（`.github/workflows/ci.yml`）では上記テストに加え、`cargo check --target wasm32-unknown-unknown --no-default-features --features wasm --lib` を実行し、feature 別ビルドの退行を検知します。
+
 ### Node.js 動作確認テスト
 
 WASM ビルド後に実行します。

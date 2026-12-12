@@ -177,8 +177,9 @@ fn convert_to_circuit_json(input: WasmCircuitInput) -> CircuitJson {
         wires,
         input: input_components,
         output: Vec::new(),
-        generators: Vec::new(),
-        testers: Vec::new(),
+        // バグ修正: コミット 7a12363 で CircuitJson から generators/testers フィールドが削除されたが、
+        // wasm feature 限定のこの箇所が追従しておらず E0560 でビルドが失敗していた。
+        // generator は input 配列に統合されているため、フィールド指定を削除して解消した。
         modules,
         subs,
     }
@@ -219,7 +220,7 @@ mod tests {
 
     use super::*;
     use crate::wasm_api::types::{
-        WasmModuleInput, WasmSubCircuitInput, WasmWireInput, WasmWireKind,
+        WasmGeneratorInput, WasmModuleInput, WasmSubCircuitInput, WasmWireInput, WasmWireKind,
     };
 
     fn make_simple_input() -> WasmCircuitInput {
@@ -262,6 +263,33 @@ mod tests {
             }],
             sub_circuits,
         }
+    }
+
+    /// 型付き入力の generators が CircuitJson の input（InputJson::Generator）へ正しく変換されることを確認する。
+    /// 03-wasm-build-broken: generators/testers の構造変更に convert_to_circuit_json が追従していなかったため追加。
+    #[test]
+    fn typed_generator_drives_target_cell() {
+        let input = WasmCircuitInput {
+            wires: vec![WasmWireInput {
+                src: [0, 0],
+                dst: [1, 0],
+                kind: WasmWireKind::Positive,
+            }],
+            generators: vec![WasmGeneratorInput {
+                target: [0, 0],
+                pattern: "110".to_string(),
+                is_loop: true,
+            }],
+            modules: vec![],
+            sub_circuits: HashMap::new(),
+        };
+        let mut sim = WasmSimulator::new(input).unwrap();
+        let mut observed = Vec::new();
+        for _ in 0..6 {
+            sim.run(1);
+            observed.push(sim.get_cell(0, 0).unwrap());
+        }
+        assert_eq!(observed, vec![true, true, false, true, true, false]);
     }
 
     #[test]
