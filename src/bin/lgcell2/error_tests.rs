@@ -1,6 +1,6 @@
 use lgcell2_core::parser::json::parse_circuit_json;
 
-use super::{CliError, ErrorFormat, format_error};
+use super::{CliError, ErrorFormat, format_error, report_error};
 
 fn self_loop_error() -> CliError {
     let json = r#"{"wires":[{"src":[0,0],"dst":[0,0],"kind":"positive"}]}"#;
@@ -56,4 +56,34 @@ fn read_error_message_names_the_input() {
     let write = CliError::Write(std::io::Error::other("x"));
     assert_eq!(write.info().code, "io");
     assert_eq!(write.info().message, "failed to write output: x");
+}
+
+/// 書き込みが常に失敗する Writer（標準エラーが閉じている場合の代わり）。
+struct FailingWriter;
+
+impl std::io::Write for FailingWriter {
+    fn write(&mut self, _buf: &[u8]) -> std::io::Result<usize> {
+        Err(std::io::Error::from(std::io::ErrorKind::BrokenPipe))
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Err(std::io::Error::from(std::io::ErrorKind::BrokenPipe))
+    }
+}
+
+/// 21-cli-stderr-write-panic: 以前は `eprintln!` で出力しており、標準エラーが閉じていると
+/// panic して終了コードが 1 にならなかった。書き込みの失敗は無視する。
+#[test]
+fn report_error_ignores_write_failure() {
+    report_error(&mut FailingWriter, &self_loop_error().info(), ErrorFormat::Human);
+}
+
+#[test]
+fn report_error_writes_one_line() {
+    let mut out = Vec::new();
+    report_error(&mut out, &self_loop_error().info(), ErrorFormat::Human);
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        "error[self-loop]: self-loop wire is not allowed: src=(0, 0), dst=(0, 0)\n"
+    );
 }

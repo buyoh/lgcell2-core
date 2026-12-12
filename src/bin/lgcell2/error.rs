@@ -54,6 +54,15 @@ pub enum ErrorFormat {
     Json,
 }
 
+/// エラー情報を指定の形式で 1 行にして `out`（標準エラー）に書き出す。
+///
+/// Bug fix (code-review-2026-12-12/21): 以前は `eprintln!` で出力しており、標準エラーが
+/// 閉じている（`2>&-`）などで書き込みに失敗すると panic し、終了コードが 1 ではなく
+/// 101 になっていた。エラーを報告できなくても終了コードで失敗は伝わるので、書き込みの失敗は無視する。
+pub fn report_error<W: std::io::Write>(out: &mut W, info: &ErrorInfo, format: ErrorFormat) {
+    let _ = writeln!(out, "{}", format_error(info, format)).and_then(|()| out.flush());
+}
+
 /// エラー情報を指定の形式で 1 行の文字列にする。
 pub fn format_error(info: &ErrorInfo, format: ErrorFormat) -> String {
     match format {

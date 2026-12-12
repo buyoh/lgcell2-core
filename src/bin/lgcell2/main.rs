@@ -10,7 +10,7 @@ mod error;
 mod output;
 mod view;
 
-use error::{CliError, ErrorFormat, format_error};
+use error::{CliError, ErrorFormat, report_error};
 
 /// LGCELL2 回路シミュレータ
 #[derive(Debug, Parser)]
@@ -81,7 +81,7 @@ fn main() {
     let cli = Cli::parse();
     let error_format = cli.error_format;
     if let Err(err) = run(cli) {
-        eprintln!("{}", format_error(&err.info(), error_format));
+        report_error(&mut io::stderr(), &err.info(), error_format);
         std::process::exit(1);
     }
 }
