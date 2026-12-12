@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use crate::base::Rect;
 use crate::circuit::Pos;
 
 const HELP_TEXT: &str = "(q:quit space:pause arrows:scroll)";
@@ -100,6 +101,21 @@ impl ViewRenderer {
         } else {
             format!("{grid}\r\n{status}")
         }
+    }
+
+    /// 端末の大きさ cols x rows（ステータスバーの 1 行を含む）のとき、グリッドに描画する座標の範囲。
+    /// グリッドが空（列か行が 0）なら `None`。範囲の右下は i32 の端で止める。
+    pub fn grid_rect(&self, cols: u16, rows: u16) -> Option<Rect> {
+        let grid_rows = rows.saturating_sub(1);
+        if cols == 0 || grid_rows == 0 {
+            return None;
+        }
+        let min = Pos::new(self.viewport_x, self.viewport_y);
+        let max = Pos::new(
+            self.viewport_x.saturating_add(i32::from(cols - 1)),
+            self.viewport_y.saturating_add(i32::from(grid_rows - 1)),
+        );
+        Some(Rect::new(min, max))
     }
 
     /// ビューポートを移動する。座標の範囲（i32）の端で止まる。

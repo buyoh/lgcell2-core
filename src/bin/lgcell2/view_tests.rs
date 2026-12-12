@@ -139,6 +139,32 @@ fn arrow_key_scrolls_viewport_coordinates() {
     assert!(last_frame.contains("(1,1)-"));
 }
 
+/// ビューモードの出力は描画範囲のセルだけ（code-review-2026-12-12/07 案 3）。
+/// スクロールして範囲に入ったセルも描画される（出力形式が範囲に追従する）。
+#[test]
+fn scrolling_shows_cells_outside_initial_viewport() {
+    let cells = BTreeSet::from([Pos::new(0, 0), Pos::new(5, 0)]);
+    let circuit = Circuit::from_parts(cells, vec![], Vec::new(), Vec::new(), Vec::new())
+        .expect("circuit must be valid");
+    // 3 列 x 2 行のグリッド。最初は (0,0)-(2,1) を描画する
+    let mut events = vec![Some(KeyInput::Right); 5];
+    events.push(Some(KeyInput::Char('q')));
+    let console = StubConsole::new((3, 3), events);
+    let data = Rc::clone(&console.data);
+
+    let result = run_view_loop_with_config(console, circuit, Duration::from_secs(60), Some(10));
+
+    assert!(result.is_ok());
+    let borrowed = data.borrow();
+    let first_frame = borrowed.frames.first().expect("frame should exist");
+    assert!(first_frame.starts_with("_..\r\n..."), "{first_frame:?}");
+    // (5,0)-(7,1) までスクロールすると、(5,0) のセルが描画される
+    let last_frame = borrowed.frames.last().expect("frame should exist");
+    assert!(last_frame.starts_with("_..\r\n..."), "{last_frame:?}");
+    let scrolled_once = &borrowed.frames[1];
+    assert!(scrolled_once.starts_with("...\r\n..."), "{scrolled_once:?}");
+}
+
 #[test]
 fn auto_tick_progresses_when_not_paused() {
     let console = StubConsole::new((60, 4), vec![None, Some(KeyInput::Char('q'))]);

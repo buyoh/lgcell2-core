@@ -1,11 +1,12 @@
 use std::time::{Duration, Instant};
 
+use lgcell2_core::base::Rect;
 use lgcell2_core::circuit::Circuit;
 use lgcell2_core::platform::console::{
     Console, CrosstermConsole, KeyInput, install_restore_panic_hook,
 };
 use lgcell2_core::platform::terminal_guard::TerminalGuard;
-use lgcell2_core::simulation::{Simulator, SimulatorSimple};
+use lgcell2_core::simulation::{OutputFormat, Simulator, SimulatorSimple};
 use lgcell2_core::view::ViewRenderer;
 
 const TICK_INTERVAL: Duration = Duration::from_millis(200);
@@ -56,12 +57,17 @@ fn run_loop<C: Console>(
     max_iterations: Option<usize>,
 ) -> Result<(), String> {
     let (x, y) = initial_viewport(&circuit);
-    let mut simulator = SimulatorSimple::new(circuit);
+    // 出力は端末に描画する範囲のセルだけにする（code-review-2026-12-12/07 案 3）。
+    // 範囲は描画のたびに sync_output_viewport で合わせる。最初は空
+    let mut simulator =
+        SimulatorSimple::with_output_format(circuit, OutputFormat::ViewPort(vec![]));
+    let mut output_rect: Option<Rect> = None;
     let mut renderer = ViewRenderer::new(x, y);
     let mut paused = false;
     let mut tick_started_at = Instant::now();
     let mut iterations = 0usize;
 
+    sync_output_viewport(console, &renderer, &mut simulator, &mut output_rect)?;
     render_once(console, &renderer, &simulator, paused)?;
 
     loop {
@@ -93,6 +99,7 @@ fn run_loop<C: Console>(
             tick_started_at = Instant::now();
         }
 
+        sync_output_viewport(console, &renderer, &mut simulator, &mut output_rect)?;
         render_once(console, &renderer, &simulator, paused)?;
     }
 
@@ -110,6 +117,27 @@ fn render_once<C: Console>(
     // ステータスバーには完了した tick 数を表示する（初期 0、1 tick 後 1）
     let frame = renderer.render_frame(&output.cells, simulator.current_tick(), paused, cols, rows);
     console.write_frame(&frame)
+}
+
+/// シミュレータの出力形式を、いまの端末の大きさでグリッドに描画する範囲に合わせる。
+/// 範囲が変わったとき（スクロール・端末の大きさの変更）だけ、出力形式を変えて出力を作り直す。
+/// `output_rect` は、いまのシミュレータの出力形式（ViewPort）の範囲。
+fn sync_output_viewport<C: Console>(
+    console: &C,
+    renderer: &ViewRenderer,
+    simulator: &mut SimulatorSimple,
+    output_rect: &mut Option<Rect>,
+) -> Result<(), String> {
+    let (cols, rows) = console.size()?;
+    let rect = renderer.grid_rect(cols, rows);
+    if *output_rect == rect {
+        return Ok(());
+    }
+    simulator.set_output_format(OutputFormat::ViewPort(rect.iter().cloned().collect()));
+    // ビューモードは tick() 単位でしか進めないので、ここでは更新中でない
+    simulator.replay_tick();
+    *output_rect = rect;
+    Ok(())
 }
 
 fn initial_viewport(circuit: &Circuit) -> (i32, i32) {

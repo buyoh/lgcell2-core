@@ -3,6 +3,7 @@
 mod addr;
 mod flat_circuit;
 mod flatten;
+mod merge;
 
 pub use addr::{CellAddr, InstanceId, InstanceInfo};
 pub use flat_circuit::{FlatCellKind, FlatCircuit, FlatWire};

@@ -1,3 +1,5 @@
+use std::sync::OnceLock;
+
 use crate::base::SimulationError;
 use crate::circuit::flat::{CellAddr, FlatCellKind, FlatCircuit, flatten};
 use crate::circuit::{Circuit, InputComponent, Pos};
@@ -31,7 +33,14 @@ pub struct SimulatorSimple {
     testers: TesterVerifier,
     tick: u64,
     cell_index: usize,
-    last_output: TickOutput,
+    /// 出力キャッシュ。空なら、`last_output()` で読まれたときに直近に完了した tick の値
+    /// （`prev_cell_values`）から作る。tick の完了・`set_cell`・更新中でない `replay_tick` で空にする。
+    /// `SimulatorSimple` を `Sync` のまま保つため、`OnceCell` ではなく `OnceLock` を使う。
+    ///
+    /// 以前は tick の完了のたびに全セルぶんの `HashMap` を作っており、結果を読まない
+    /// `run(n)`・`run_with_verification` でも 1 tick の時間の 2 割近くを占めていた
+    /// （code-review-2026-12-12/07）。
+    last_output: OnceLock<TickOutput>,
     /// 出力形式に合わせた出力の切り出し。`set_output_format` で作り直す。
     projector: OutputProjector,
 }
@@ -58,20 +67,17 @@ impl SimulatorSimple {
             .collect();
         let testers = TesterVerifier::new(circuit.outputs(), &flat);
         let projector = OutputProjector::new(circuit.cells(), flat.root_cells(), &output_format);
-        let cell_values = vec![false; cell_count];
-        // 構築直後は全セルが false、tick は未実行（None）
-        let last_output = projector.project(&cell_values, None);
 
         Self {
             circuit,
             flat,
             prev_cell_values: vec![false; cell_count],
-            cell_values,
+            cell_values: vec![false; cell_count],
             input_cells,
             testers,
             tick: 0,
             cell_index: 0,
-            last_output,
+            last_output: OnceLock::new(),
             projector,
         }
     }
@@ -107,12 +113,17 @@ impl SimulatorSimple {
 
     fn complete_tick(&mut self) {
         self.prev_cell_values.copy_from_slice(&self.cell_values);
-        // Bug fix: last_output used to be rebuilt after tick increment, which made snapshot
-        // numbering 1-based and disconnected from verify_testers(). Rebuilding here keeps both
-        // the cache and the completed tick index aligned.
-        self.last_output = self.projector.project(&self.cell_values, Some(self.tick));
+        // 出力キャッシュは読まれたときに作る。tick 番号は `completed_tick()`（tick - 1）で、
+        // verify_testers() と同じ tick を指す
+        self.last_output.take();
         self.cell_index = 0;
         self.tick += 1;
+    }
+
+    /// 直近に完了した tick の番号。tick を 1 つも完了していなければ `None`。
+    /// 更新中も、処理中の tick の 1 つ前を返す。
+    fn completed_tick(&self) -> Option<u64> {
+        self.tick.checked_sub(1)
     }
 
     /// 展開セル i の今 tick の値を計算する。
@@ -121,6 +132,8 @@ impl SimulatorSimple {
             // 入力コンポーネント対象セルは apply_inputs() で既に値が設定されている
             FlatCellKind::External => self.cell_values[i],
             FlatCellKind::Held => self.prev_cell_values[i],
+            // 入力元と同じ等価グループ。入力元は即時ワイヤなので今 tick の値が確定している
+            FlatCellKind::Alias => self.cell_values[self.flat.incoming(i)[0].src as usize],
             FlatCellKind::Computed => self.flat.incoming(i).iter().any(|wire| {
                 let src = wire.src as usize;
                 let src_value = if wire.delayed {
@@ -199,17 +212,22 @@ impl Simulator for SimulatorSimple {
         self.cell_values[index] = value;
         self.prev_cell_values[index] = value;
 
-        self.replay_tick();
+        // 出力キャッシュは次に読まれたときに作り直す（set_cell を続けて呼んでも 1 回で済む）。
+        // 更新中でないので prev_cell_values は cell_values と同じ値
+        self.last_output.take();
 
         Ok(())
     }
 
-    /// 現在の出力キャッシュを返す。
+    /// 現在の出力キャッシュを返す。キャッシュが空なら、ここで作る。
     ///
     /// 更新中は前回 complete_tick() 時点の値を返す（現 tick の途中経過は反映されない）。
     /// 更新完了状態では直近の tick 完了時の値を返す。
     fn last_output(&self) -> &TickOutput {
-        &self.last_output
+        self.last_output.get_or_init(|| {
+            self.projector
+                .project(&self.prev_cell_values, self.completed_tick())
+        })
     }
 
     /// 現在の状態から出力キャッシュを再構築する。
@@ -218,7 +236,16 @@ impl Simulator for SimulatorSimple {
     /// 一部のセルが前 tick の値のままになる。
     fn replay_tick(&mut self) {
         // セルだけを作り直し、直近に完了した tick の番号は保つ
-        self.last_output = self.projector.project(&self.cell_values, self.last_output.tick);
+        if self.is_updating() {
+            // 途中まで計算した cell_values から作る（prev_cell_values からは作れないので、すぐ作る）
+            let output = self
+                .projector
+                .project(&self.cell_values, self.completed_tick());
+            self.last_output = OnceLock::from(output);
+        } else {
+            // 更新中でなければ cell_values と prev_cell_values は同じなので、読まれたときに作る
+            self.last_output.take();
+        }
     }
 
     /// 完了した tick 数を返す（次に実行される tick の 0-based 番号でもある）。
@@ -240,6 +267,10 @@ impl Simulator for SimulatorSimple {
     /// 出力形式を変更する。即時反映したい場合は `replay_tick()` を呼ぶ。
     /// 更新中でも安全に呼び出せる。
     fn set_output_format(&mut self, output_format: OutputFormat) {
+        // 出力キャッシュは、作り直すまで（replay_tick・set_cell・tick の完了）変更前の形式のまま。
+        // キャッシュが空のときは、変更前の形式でここで作っておき、この契約を保つ。
+        // 直後に replay_tick() を呼ぶと、ここで作った分は捨てられる（変更前の形式の大きさぶんの無駄）
+        let _ = self.last_output();
         self.projector =
             OutputProjector::new(self.circuit.cells(), self.flat.root_cells(), &output_format);
     }

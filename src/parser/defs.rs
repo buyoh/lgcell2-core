@@ -1,6 +1,7 @@
 //! サブ回路定義（`defs`）の解決: 参照の検証、依存順（トポロジカルソート）、循環の検出、構築。
 
-use std::collections::{BTreeSet, HashMap};
+use std::cmp::Reverse;
+use std::collections::{BTreeSet, BinaryHeap, HashMap};
 use std::sync::Arc;
 
 use crate::base::ParseError;
@@ -63,61 +64,58 @@ pub(super) fn build_defs(
 }
 
 /// 定義の依存グラフをトポロジカルソートする。循環依存を検出する。
+///
+/// 依存されていない定義のうち名前が最小のものから順に取り出す（Kahn のアルゴリズム）。
+/// エラー報告の順序を `validate_module_refs` の名前の昇順と揃えるため。
+///
+/// Bug fix (code-review-2026-12-12/13): 以前は定義を 1 つ取り出すたびに全定義の依存リストを
+/// 走査し、キューも毎回ソートし直していたため O(V²·log V) だった（独立した定義を 64,000 個
+/// 並べると 6.6 秒）。逆向きの隣接リスト（依存先 → 依存元）と最小ヒープを使い、
+/// O((V + E) log V) にする。取り出す順序（名前が最小のもの）は以前と同じ。
 fn topological_sort(subs: &HashMap<String, DefJson>) -> Result<Vec<String>, ParseError> {
     // 依存グラフを構築: 各サブ回路がどのサブ回路に依存しているか（重複排除）
-    let mut deps: HashMap<&str, Vec<&str>> = HashMap::new();
+    let mut deps: HashMap<&str, Vec<&str>> = HashMap::with_capacity(subs.len());
+    // 逆向きの辺: 依存先 → それに依存しているサブ回路
+    let mut dependents: HashMap<&str, Vec<&str>> = HashMap::with_capacity(subs.len());
+    // そのサブ回路がまだ未解決の依存先をいくつ持つか
+    let mut in_degree: HashMap<&str, usize> = HashMap::with_capacity(subs.len());
     for (name, sub_def) in subs {
-        let mut sub_deps = Vec::new();
-        for module in &sub_def.modules {
-            if !sub_deps.contains(&module.def.as_str()) {
-                sub_deps.push(module.def.as_str());
-            }
+        let name = name.as_str();
+        let unique: BTreeSet<&str> = sub_def.modules.iter().map(|m| m.def.as_str()).collect();
+        for &dep in &unique {
+            dependents.entry(dep).or_default().push(name);
         }
-        deps.insert(name.as_str(), sub_deps);
+        in_degree.insert(name, unique.len());
+        deps.insert(name, unique.into_iter().collect());
     }
 
-    // Kahn のアルゴリズム
-    // in_degree: そのサブ回路がまだ未解決の依存先をいくつ持つか
-    let mut in_degree: HashMap<&str, usize> = HashMap::new();
-    for name in subs.keys() {
-        in_degree.entry(name.as_str()).or_insert(0);
-    }
-    for (&name, dep_list) in &deps {
-        // name は dep_list 内の各サブ回路に依存している
-        // → name の in_degree を依存先の数だけ増やす
-        *in_degree.entry(name).or_insert(0) += dep_list.len();
-    }
-
-    let mut queue: Vec<&str> = in_degree
+    let mut queue: BinaryHeap<Reverse<&str>> = in_degree
         .iter()
         .filter(|(_, deg)| **deg == 0)
-        .map(|(&name, _)| name)
+        .map(|(&name, _)| Reverse(name))
         .collect();
-    // 名前の降順に並べて pop で最小を取り出す（エラー報告順を validate_module_refs の昇順と揃える）
-    queue.sort_by(|a, b| b.cmp(a));
-    let mut result = Vec::new();
+    let mut result = Vec::with_capacity(subs.len());
 
-    while let Some(node) = queue.pop() {
+    while let Some(Reverse(node)) = queue.pop() {
         result.push(node.to_string());
         // node が構築された → node に依存しているサブ回路の in_degree を減らす
-        for (&name, dep_list) in &deps {
-            if dep_list.contains(&node)
-                && let Some(deg) = in_degree.get_mut(name)
-            {
-                *deg -= 1;
-                if *deg == 0 {
-                    queue.push(name);
-                    queue.sort_by(|a, b| b.cmp(a));
-                }
+        for &name in dependents.get(node).map(Vec::as_slice).unwrap_or_default() {
+            let deg = in_degree
+                .get_mut(name)
+                .expect("dependent must be a defined sub-circuit");
+            *deg -= 1;
+            if *deg == 0 {
+                queue.push(Reverse(name));
             }
         }
     }
 
     if result.len() != subs.len() {
-        let remaining: BTreeSet<&str> = subs
-            .keys()
-            .map(String::as_str)
-            .filter(|name| !result.iter().any(|r| r == name))
+        // 処理されなかったノード = in_degree が 0 にならなかったノード
+        let remaining: BTreeSet<&str> = in_degree
+            .iter()
+            .filter(|(_, deg)| **deg > 0)
+            .map(|(&name, _)| name)
             .collect();
         let cycle = find_cycle(&remaining, &deps);
         return Err(ParseError::CircularDependency(cycle.join(" -> ")));

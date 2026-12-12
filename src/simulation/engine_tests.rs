@@ -794,6 +794,225 @@ fn set_cell_while_updating_is_rejected_and_keeps_output() {
     assert_eq!(output_cell(&sim, Pos::new(5, 5)), Some(false));
 }
 
+/// 等価なセルのマージ（docs-ai/task/optimization/cell-merge-optimization.md）の結果が、
+/// マージしない場合の OR 合成と同じ値になる。
+/// (0,0) のグループから 2 経路で入る (2,0) は (0,0) の値を写し、
+/// 別のグループ（(0,1)）からも入る (3,0) は OR 合成のまま計算する。
+#[test]
+fn merged_cells_follow_their_group_and_others_are_ored() {
+    let circuit = make_circuit_with_generators(
+        &[
+            Pos::new(0, 0),
+            Pos::new(0, 1),
+            Pos::new(1, 0),
+            Pos::new(1, 1),
+            Pos::new(2, 0),
+            Pos::new(3, 0),
+        ],
+        vec![
+            Wire::new(Pos::new(0, 0), Pos::new(1, 0), WireKind::Positive),
+            Wire::new(Pos::new(0, 0), Pos::new(1, 1), WireKind::Positive),
+            Wire::new(Pos::new(1, 0), Pos::new(2, 0), WireKind::Positive),
+            Wire::new(Pos::new(1, 1), Pos::new(2, 0), WireKind::Positive),
+            Wire::new(Pos::new(2, 0), Pos::new(3, 0), WireKind::Positive),
+            Wire::new(Pos::new(0, 1), Pos::new(3, 0), WireKind::Positive),
+        ],
+        vec![
+            Generator::new(Pos::new(0, 0), vec![false, true, false, true], false)
+                .expect("valid generator"),
+            Generator::new(Pos::new(0, 1), vec![false, false, true, true], false)
+                .expect("valid generator"),
+        ],
+    );
+    let mut sim = SimulatorSimple::new(circuit);
+
+    let snapshots = sim.run_with_snapshots(4);
+
+    let values: Vec<(bool, bool)> = snapshots
+        .iter()
+        .map(|s| (s.cells[&Pos::new(2, 0)], s.cells[&Pos::new(3, 0)]))
+        .collect();
+    assert_eq!(
+        values,
+        vec![(false, false), (true, true), (false, true), (true, true)]
+    );
+}
+
+/// 出力キャッシュは読まれたときに作る（code-review-2026-12-12/07 案 2）。
+/// tick の途中で初めて読んでも、途中の値ではなく直近に完了した tick の値を返す。
+#[test]
+fn last_output_first_read_during_update_returns_completed_tick() {
+    let circuit = make_circuit_with_generators(
+        &[Pos::new(0, 0), Pos::new(1, 0), Pos::new(2, 0)],
+        vec![
+            Wire::new(Pos::new(0, 0), Pos::new(1, 0), WireKind::Negative),
+            Wire::new(Pos::new(1, 0), Pos::new(2, 0), WireKind::Negative),
+        ],
+        vec![Generator::new(Pos::new(0, 0), vec![false, true], false).expect("valid generator")],
+    );
+    let mut sim = SimulatorSimple::new(circuit);
+    sim.tick();
+
+    // 次の tick の途中（generator が (0,0) に 1 を書き、(1,0) を 0 にした直後）。ここで初めて読む
+    assert_eq!(sim.step(), StepResult::Continue);
+    assert_eq!(sim.step(), StepResult::Continue);
+    assert!(sim.is_updating());
+
+    let output = sim.last_output();
+    assert_eq!(output.tick, Some(0));
+    assert_eq!(output.cells.get(&Pos::new(0, 0)), Some(&false));
+    assert_eq!(output.cells.get(&Pos::new(1, 0)), Some(&true));
+    assert_eq!(output.cells.get(&Pos::new(2, 0)), Some(&false));
+
+    sim.tick();
+    let output = sim.last_output();
+    assert_eq!(output.tick, Some(1));
+    assert_eq!(output.cells.get(&Pos::new(0, 0)), Some(&true));
+    assert_eq!(output.cells.get(&Pos::new(1, 0)), Some(&false));
+    assert_eq!(output.cells.get(&Pos::new(2, 0)), Some(&true));
+}
+
+/// 出力キャッシュを一度も読まずに出力形式を変えても、`replay_tick()` までは変更前の形式のまま。
+#[test]
+fn set_output_format_without_reading_keeps_previous_format_until_replay() {
+    let circuit = make_circuit(
+        &[Pos::new(0, 0), Pos::new(1, 0)],
+        vec![Wire::new(
+            Pos::new(0, 0),
+            Pos::new(1, 0),
+            WireKind::Negative,
+        )],
+    );
+    let mut sim = SimulatorSimple::new(circuit);
+    sim.run(3);
+
+    sim.set_output_format(OutputFormat::ViewPort(vec![Rect::new(
+        Pos::new(1, 0),
+        Pos::new(1, 0),
+    )]));
+    assert_eq!(sim.last_output().cells.len(), 2);
+    assert_eq!(sim.last_output().tick, Some(2));
+
+    sim.replay_tick();
+    assert_eq!(sim.last_output().cells.len(), 1);
+    assert_eq!(sim.last_output().tick, Some(2));
+    assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(true));
+
+    // 以降の tick も新しい形式
+    sim.tick();
+    assert_eq!(sim.last_output().cells.len(), 1);
+}
+
+/// tick の途中で、出力キャッシュが空のまま出力形式を変えても、直近に完了した tick の値を
+/// 変更前の形式で返す。
+#[test]
+fn set_output_format_during_update_with_empty_cache_keeps_completed_tick() {
+    let circuit = make_circuit_with_generators(
+        &[Pos::new(0, 0), Pos::new(1, 0)],
+        vec![Wire::new(
+            Pos::new(0, 0),
+            Pos::new(1, 0),
+            WireKind::Negative,
+        )],
+        vec![Generator::new(Pos::new(0, 0), vec![false, true], false).expect("valid generator")],
+    );
+    let mut sim = SimulatorSimple::new(circuit);
+    sim.tick();
+    assert_eq!(sim.step(), StepResult::Continue);
+
+    sim.set_output_format(OutputFormat::ViewPort(vec![Rect::new(
+        Pos::new(1, 0),
+        Pos::new(1, 0),
+    )]));
+
+    let output = sim.last_output();
+    assert_eq!(output.tick, Some(0));
+    assert_eq!(output.cells.len(), 2);
+    assert_eq!(output.cells.get(&Pos::new(0, 0)), Some(&false));
+    assert_eq!(output.cells.get(&Pos::new(1, 0)), Some(&true));
+}
+
+/// tick の途中の `replay_tick` は、途中まで計算した値から出力を作る（tick 番号は直近に完了した tick）。
+#[test]
+fn replay_tick_during_update_projects_partial_values() {
+    let circuit = make_circuit_with_generators(
+        &[Pos::new(0, 0), Pos::new(1, 0)],
+        vec![Wire::new(
+            Pos::new(0, 0),
+            Pos::new(1, 0),
+            WireKind::Negative,
+        )],
+        vec![Generator::new(Pos::new(0, 0), vec![false, true], false).expect("valid generator")],
+    );
+    let mut sim = SimulatorSimple::new(circuit);
+    sim.tick();
+    // (0,0) に generator の 1 を書いた直後。(1,0) は前 tick の 1 のまま
+    assert_eq!(sim.step(), StepResult::Continue);
+
+    sim.replay_tick();
+
+    let output = sim.last_output();
+    assert_eq!(output.tick, Some(0));
+    assert_eq!(output.cells.get(&Pos::new(0, 0)), Some(&true));
+    assert_eq!(output.cells.get(&Pos::new(1, 0)), Some(&true));
+
+    // tick が完了すると、完了した tick の値に戻る
+    assert_eq!(sim.step(), StepResult::TickComplete);
+    assert_eq!(sim.last_output().tick, Some(1));
+    assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(false));
+}
+
+/// `Alias` のセル（サブ回路の出力ポートを経由して等価グループに入るものを含む）に `set_cell` で
+/// 書いた値は、次の tick で等価グループの値に戻る。
+#[test]
+fn set_cell_on_alias_cell_is_recomputed_from_group_next_tick() {
+    let circuit = crate::parser::json::parse_circuit_json(
+        r#"{
+          "wires": [ { "src": [1, 0], "dst": [2, 0], "kind": "positive" } ],
+          "modules": [ { "def": "buffer", "in": [[0, 0]], "out": [[1, 0]] } ],
+          "defs": {
+            "buffer": {
+              "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "positive" } ],
+              "in": [[0, 0]], "out": [[1, 0]]
+            }
+          }
+        }"#,
+    )
+    .expect("valid circuit");
+    let mut sim = SimulatorSimple::new(circuit);
+    let flat = sim.flat();
+    let kind_of = |x, y| flat.kind(flat.root_index(Pos::new(x, y)).expect("root cell"));
+    // モジュールの出力ポート (1,0) と、その先の (2,0) は (0,0) のグループ
+    assert_eq!(kind_of(1, 0), crate::circuit::flat::FlatCellKind::Alias);
+    assert_eq!(kind_of(2, 0), crate::circuit::flat::FlatCellKind::Alias);
+
+    sim.set_cell(Pos::new(2, 0), true).expect("valid cell");
+    assert_eq!(output_cell(&sim, Pos::new(2, 0)), Some(true));
+    sim.tick();
+    assert_eq!(output_cell(&sim, Pos::new(2, 0)), Some(false));
+
+    sim.set_cell(Pos::new(0, 0), true).expect("valid cell");
+    sim.tick();
+    assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(true));
+    assert_eq!(output_cell(&sim, Pos::new(2, 0)), Some(true));
+}
+
+/// `set_cell` を続けて呼ぶと、出力キャッシュには最後までの書き込みがすべて反映される。
+#[test]
+fn consecutive_set_cell_calls_are_all_reflected_in_output() {
+    let circuit = make_circuit(&[Pos::new(0, 0), Pos::new(1, 0)], vec![]);
+    let mut sim = SimulatorSimple::new(circuit);
+    sim.tick();
+    assert_eq!(output_cell(&sim, Pos::new(0, 0)), Some(false));
+
+    sim.set_cell(Pos::new(0, 0), true).expect("valid cell");
+    sim.set_cell(Pos::new(1, 0), true).expect("valid cell");
+
+    assert_eq!(output_cell(&sim, Pos::new(0, 0)), Some(true));
+    assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(true));
+    assert_eq!(sim.last_output().tick, Some(0));
+}
+
 /// インスタンスパスで、モジュールの内部セル・定義ポート（別名）・ネストしたインスタンスの
 /// セルを読む（spec-review-2026-12-12/05 案 B）。値は直近に完了した tick のもの。
 #[test]

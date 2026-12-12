@@ -139,3 +139,42 @@ fn backward_wire_in_def_is_delayed() {
     assert!(flat.incoming(4).iter().all(|w| !w.delayed));
     assert_eq!(flat.wire_count(), 5);
 }
+
+/// 等価なセルのマージ（docs-ai/task/optimization/cell-merge-optimization.md）。
+/// 即時の正ワイヤだけで、同じ等価グループから入力を受けるセルが `Alias` になる。
+#[test]
+fn cells_driven_only_by_one_equivalence_group_become_alias() {
+    // (0,0) → (1,0)・(1,1) → (2,0) は即時の正ワイヤ。(2,0) の入力元はどちらも (0,0) のグループ。
+    // (0,2) は別のグループ（Held）なので、(0,0) と (0,2) から入力を受ける (3,1) は Computed。
+    // (1,2) は負ワイヤ、(0,3) は遅延ワイヤ（dst < src）で入力を受けるので Computed。
+    // (4,0) は Computed の (3,1) から正ワイヤで受けるので Alias（グループの代表元は (3,1)）
+    let circuit = parse_circuit_json(
+        r#"{
+          "wires": [
+            { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
+            { "src": [0, 0], "dst": [1, 1], "kind": "positive" },
+            { "src": [1, 0], "dst": [2, 0], "kind": "positive" },
+            { "src": [1, 1], "dst": [2, 0], "kind": "positive" },
+            { "src": [0, 0], "dst": [3, 1], "kind": "positive" },
+            { "src": [0, 2], "dst": [3, 1], "kind": "positive" },
+            { "src": [0, 2], "dst": [1, 2], "kind": "negative" },
+            { "src": [2, 0], "dst": [0, 3], "kind": "positive" },
+            { "src": [3, 1], "dst": [4, 0], "kind": "positive" }
+          ]
+        }"#,
+    )
+    .expect("valid circuit");
+
+    let flat = flatten(&circuit);
+
+    let kind_of = |x, y| flat.kind(flat.root_index(Pos::new(x, y)).expect("root cell"));
+    assert_eq!(kind_of(0, 0), FlatCellKind::Held);
+    assert_eq!(kind_of(0, 2), FlatCellKind::Held);
+    assert_eq!(kind_of(1, 0), FlatCellKind::Alias);
+    assert_eq!(kind_of(1, 1), FlatCellKind::Alias);
+    assert_eq!(kind_of(2, 0), FlatCellKind::Alias);
+    assert_eq!(kind_of(3, 1), FlatCellKind::Computed);
+    assert_eq!(kind_of(1, 2), FlatCellKind::Computed);
+    assert_eq!(kind_of(0, 3), FlatCellKind::Computed);
+    assert_eq!(kind_of(4, 0), FlatCellKind::Alias);
+}

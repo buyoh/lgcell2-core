@@ -50,12 +50,16 @@ impl FlatWire {
 /// 展開セルの値の決め方。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FlatCellKind {
-    /// 入力ワイヤがある。OR 合成で計算する。
+    /// 入力ワイヤがあり、`Alias` でない。OR 合成で計算する。
     Computed,
     /// 外部駆動セル（generator の target）。tick の開始時に書き込まれた値のまま。
     External,
     /// 入力ワイヤがなく、外部駆動でもない。前 tick の値を保持する。
     Held,
+    /// 入力ワイヤがすべて即時の正ワイヤで、入力元がすべて同じ等価グループに属する。
+    /// OR 合成の結果は入力元の値そのものなので、最初の入力ワイヤの入力元の値を写す。
+    /// 等価グループは `merge::merge_equivalent_cells` を参照。
+    Alias,
 }
 
 impl FlatCircuit {

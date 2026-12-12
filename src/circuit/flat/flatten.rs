@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::circuit::flat::merge::merge_equivalent_cells;
 use crate::circuit::flat::{
     CellAddr, FlatCellKind, FlatCircuit, FlatWire, InstanceId, InstanceInfo,
 };
@@ -14,7 +15,7 @@ use crate::circuit::{Circuit, CircuitBody, InputComponent, PortColumn, Pos, Wire
 ///
 /// 1. パス 1: インスタンス木を深さ優先でたどり、展開セルを処理順に並べる
 /// 2. パス 2: もう一度同じ順でたどり、ワイヤを展開セルの添字で表して CSR に詰める
-/// 3. パス 3: 展開セルの種類と、ルートのセルとの対応を作る
+/// 3. パス 3: 展開セルの種類と、ルートのセルとの対応を作る。常に同じ値を持つセルは `Alias` にする
 pub fn flatten(circuit: &Circuit) -> FlatCircuit {
     let mut triggers = TriggerCache::default();
 
@@ -115,7 +116,7 @@ pub fn flatten(circuit: &Circuit) -> FlatCircuit {
         let i = index[&CellAddr::new(InstanceId::ROOT, input.target())];
         kinds[i as usize] = FlatCellKind::External;
     }
-
+    merge_equivalent_cells(&mut kinds, &incoming_start, &incoming);
 
     let flat = FlatCircuit {
         addrs,
@@ -151,6 +152,14 @@ fn debug_assert_invariants(flat: &FlatCircuit) {
                 wire.delayed || (wire.src as usize) < dst,
                 "immediate wire must go forward in processing order: {:?} -> {:?}",
                 flat.addr(wire.src as usize),
+                flat.addr(dst)
+            );
+        }
+        if flat.kind(dst) == FlatCellKind::Alias {
+            let wires = flat.incoming(dst);
+            debug_assert!(
+                !wires.is_empty() && wires.iter().all(|w| !w.negative && !w.delayed),
+                "alias cell must have only immediate positive incoming wires: {:?}",
                 flat.addr(dst)
             );
         }

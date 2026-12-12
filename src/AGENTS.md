@@ -61,10 +61,10 @@ src/
 ## モジュール間の依存関係
 
 ```text
-bin/lgcell2 ──→ parser, simulation, view, platform, circuit
+bin/lgcell2 ──→ parser, simulation, view, platform, circuit, base
 wasm_api    ──→ parser, simulation, circuit, base
 parser      ──→ circuit, base
-view        ──→ circuit
+view        ──→ circuit, base
 simulation  ──→ circuit, base
 circuit     ──→ base
 base        ──→ (内部依存なし)

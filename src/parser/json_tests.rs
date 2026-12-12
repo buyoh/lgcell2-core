@@ -340,6 +340,67 @@ fn self_referencing_sub_reports_self_cycle() {
     );
 }
 
+/// 構築に失敗する定義（自己ループのワイヤを持つ）。依存先 `deps` をモジュールに持つ。
+fn bad_sub_with_deps(deps: &[&str]) -> String {
+    let modules = deps
+        .iter()
+        .map(|d| format!(r#"{{ "def": "{d}", "in": [ [0, 1] ], "out": [ [1, 1] ] }}"#))
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(
+        r#"{{ "wires": [ {{ "src": [5, 5], "dst": [5, 5], "kind": "positive" }} ], "in": [ [0, 0] ], "out": [ [1, 0] ], "modules": [ {modules} ] }}"#
+    )
+}
+
+#[test]
+fn defs_are_built_in_dependency_order_with_smallest_name_first() {
+    // a は c に依存し、c と d は依存なし。依存のない c・d のうち c を先に構築したあと、
+    // 構築可能になった a と d では名前が小さい a を先に構築する。a と d はどちらも失敗するので、
+    // 報告されるのは先に構築した a のエラー（code-review-2026-12-12/13 の書き換えで順序を保つ）
+    let input = format!(
+        r#"{{ "wires": [], "defs": {{ "a": {}, "c": {}, "d": {} }} }}"#,
+        bad_sub_with_deps(&["c"]),
+        sub_with_deps(&[]),
+        bad_sub_with_deps(&[]),
+    );
+
+    let err = parse_circuit_json(&input).expect_err("must reject bad definitions");
+    assert!(
+        matches!(err, crate::base::ParseError::InSubCircuit { ref name, .. } if name == "a"),
+        "unexpected error: {err}"
+    );
+}
+
+#[test]
+fn defs_with_duplicate_module_refs_are_sorted_once() {
+    // 同じ定義を複数回参照しても、依存の数は 1 と数える（重複した辺で in_degree が負にならない）
+    let b = r#"{ "wires": [], "in": [ [0, 0], [0, 1] ], "out": [ [1, 0], [1, 1] ], "modules": [
+        { "def": "a", "in": [ [0, 0] ], "out": [ [1, 0] ] },
+        { "def": "a", "in": [ [0, 1] ], "out": [ [1, 1] ] }
+    ] }"#;
+    let input = format!(
+        r#"{{ "wires": [], "defs": {{ "a": {}, "b": {b} }} }}"#,
+        sub_with_deps(&[]),
+    );
+
+    parse_circuit_json(&input).expect("duplicate references must be accepted");
+}
+
+#[test]
+fn many_independent_defs_are_sorted_in_linear_time() {
+    // Bug fix (code-review-2026-12-12/13): 以前のトポロジカルソートは定義数の二乗の時間がかかり、
+    // 独立した定義を 20,000 個並べると debug ビルドで約 5 秒かかった（今は約 0.1 秒）。
+    // 時間は検証せず、テストの実行時間の増加で退行に気づけるようにする
+    let count = 20_000;
+    let defs = (0..count)
+        .map(|i| format!(r#""s{i}": {}"#, sub_with_deps(&[])))
+        .collect::<Vec<_>>()
+        .join(",");
+    let input = format!(r#"{{ "wires": [], "defs": {{ {defs} }} }}"#);
+
+    parse_circuit_json(&input).expect("independent definitions must parse");
+}
+
 #[test]
 fn error_in_unused_sub_is_wrapped_with_its_name() {
     let input = r#"
