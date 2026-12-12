@@ -128,7 +128,7 @@ platform    ──→ (内部依存なし)
 ## テスト構成
 
 - 各モジュールに `*_tests.rs` を配置する（Unit-Fake テスト）
-- 統合テスト: `tests/circuit_tests.rs` が、`build.rs` で `resources/tests/test-manifest.yaml` から生成したテスト関数を include する
+- 統合テスト: `tests/circuit_tests.rs` は `harness = false` の自作ランナーで、実行時に `resources/tests/test-manifest.yaml` を読み、エントリごと（simulation 型は `check.json` のケースごと）にテストを実行する。テスト名は simulation 型が `<name>::<case>`、parse_error 型が `<name>`。`cargo test <filter>`（部分一致）、`--exact`、`--skip`、`--list` が使える。build.rs はない（ライブラリのビルドはテストリソースを読まない）
   - `type: simulation`: `resources/tests/simulation/**`（`circuit.json` と `check.json`）を実行し、期待値と比較する
   - `type: parse_error`: `resources/tests/parse_error/**`（`circuit.json` と `expected.json`）で、エラーコード（`code`）・サブ回路パス（`sub_circuit_path`）と、メッセージの部分一致（`error_contains`）を検証する
   - 実行ロジックは `tests/test_helpers.rs`

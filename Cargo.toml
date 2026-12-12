@@ -44,7 +44,12 @@ js-sys = { version = "0.3", optional = true }
 serde-wasm-bindgen = { version = "0.6", optional = true }
 tsify-next = { version = "0.5", default-features = false, features = ["js"], optional = true }
 
-[build-dependencies]
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+[dev-dependencies]
+# リソーステストのマニフェスト（resources/tests/test-manifest.yaml）の読み込み用。テストだけで使う
 serde_yaml = "0.9"
+
+# リソーステストのランナー。マニフェストを実行時に読み、libtest と同じ形式で結果を出す
+[[test]]
+name = "circuit_tests"
+path = "tests/circuit_tests.rs"
+harness = false

@@ -35,6 +35,16 @@ struct TestCase {
     _comment: Option<String>,
 }
 
+/// simulation 型テストの `check.json` のケース名を、書かれた順に返す。
+pub fn case_names(test_dir: &str) -> Vec<String> {
+    let check_path = format!("resources/tests/{}/check.json", test_dir);
+    let check_content = std::fs::read_to_string(&check_path)
+        .unwrap_or_else(|e| panic!("Failed to read {}: {}", check_path, e));
+    let check: CheckFile = serde_json::from_str(&check_content)
+        .unwrap_or_else(|e| panic!("Failed to parse {}: {}", check_path, e));
+    check.cases.into_iter().map(|case| case.name).collect()
+}
+
 /// シミュレーション型テストケースを実行する
 pub fn test_simulation_case(test_dir: &str, case_name: &str) {
     // 1. circuit.json を読み込み JSON モデルとしてパース
