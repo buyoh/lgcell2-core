@@ -16,14 +16,21 @@ name = "lgcell2"
 path = "src/bin/lgcell2/main.rs"
 required-features = ["cli"]
 
-[package.metadata.wasm-pack.profile.release]
+# `wasm-pack build --profile <name>`（build-wasm.sh の wasm-release）は profile.custom を参照する。
+[package.metadata.wasm-pack.profile.custom]
 wasm-opt = ["-Oz", "--enable-bulk-memory", "--enable-nontrapping-float-to-int"]
 
+# ネイティブ（CLI）向け release。速度優先（opt-level はデフォルトの 3）。
+# panic は unwind のまま（Drop による端末復元などの後始末を動かすため）。
 [profile.release]
-opt-level = "z"
 lto = true
 codegen-units = 1
 strip = true
+
+# WASM 向け release。サイズ優先。build-wasm.sh から `wasm-pack build --profile wasm-release` で使う。
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
 panic = "abort"
 
 [dependencies]

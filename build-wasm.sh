@@ -7,7 +7,9 @@ cd "$(dirname "$0")"
 # 事前の cargo build は不要。
 
 # release
-wasm-pack build --target bundler --no-default-features --features wasm
+# Cargo.toml の [profile.wasm-release]（サイズ優先、panic = "abort"）でビルドする。
+# [profile.release] はネイティブ CLI 向けの速度優先設定のため使わない。
+wasm-pack build --profile wasm-release --target bundler --no-default-features --features wasm
 
 # debug (optional)
 if [ "${NO_DEBUG:-false}" != "true" ]; then

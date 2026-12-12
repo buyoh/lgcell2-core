@@ -41,7 +41,7 @@ NO_DEBUG=true ./build-wasm.sh
 
 | ディレクトリ | ビルド種別 |
 |-------------|-----------|
-| `pkg/` | release（wasm-opt 最適化済み） |
+| `pkg/` | release（`wasm-release` プロファイル、wasm-opt 最適化済み） |
 | `pkg-dev/` | debug |
 
 いずれも `.gitignore` で除外されています。
@@ -50,11 +50,23 @@ NO_DEBUG=true ./build-wasm.sh
 
 ```bash
 # release
-wasm-pack build --target bundler --no-default-features --features wasm
+wasm-pack build --profile wasm-release --target bundler --no-default-features --features wasm
 
 # debug
 wasm-pack build --dev --out-dir pkg-dev --target bundler --no-default-features --features wasm
 ```
+
+### ビルドプロファイル
+
+WASM とネイティブ CLI で release 向けのプロファイルを分けています（`Cargo.toml`）。
+
+| プロファイル | 用途 | 主な設定 |
+|---|---|---|
+| `release` | ネイティブ CLI（`cargo build --release`） | 速度優先（opt-level 3）、LTO、panic = unwind |
+| `wasm-release` | WASM release（`wasm-pack build --profile wasm-release`） | `release` を継承し、opt-level = "z"、panic = "abort" |
+
+`--profile` を付けずに `wasm-pack build` を実行すると、CLI 向けの `release` プロファイルが使われ、成果物が大きくなります。
+wasm-opt の引数は `[package.metadata.wasm-pack.profile.custom]` に書きます。wasm-pack は、`--profile` で指定したプロファイルに対して `profile.release` ではなく `profile.custom` を参照するためです。
 
 wasm-pack は内部で `cargo build --lib --target wasm32-unknown-unknown` を実行するため、事前の `cargo build` は不要です。
 
