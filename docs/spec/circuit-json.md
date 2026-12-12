@@ -186,7 +186,9 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | input・output がどちらも空でなく、モジュールの output 列の x ≤ input 列の x | `module-output-before-input` | `ModuleOutputBeforeInput` | `module output column x (<out_x>) must be greater than module input column x (<in_x>)` |
 | sub_input・sub_output がどちらも空でなく、`sub_output` 列の x ≤ `sub_input` 列の x | `sub-output-before-sub-input` | `SubOutputBeforeSubInput` | `sub_output column x (<out_x>) must be greater than sub_input column x (<in_x>)` |
 
-`InvalidPortColumn` の `<pos>` は、最初に規則を破ったポートです。
+| サブ回路定義の中のセル（定義自身の `sub_input` / `sub_output` 以外。ワイヤの端点と、定義の中に置いたモジュールのポートセルを含む）が、辞書順で「すべての `sub_input` より後ろ、すべての `sub_output` より前」にない（帯制約。ポート配列が空の側の境界は課さない） | `sub-cell-outside-band` | `SubCellOutsideBand` | `cell <pos> in sub-circuit must lie after all sub_input ports and before all sub_output ports (lexicographic order)` |
+
+`InvalidPortColumn` の `<pos>` は、最初に規則を破ったポートです。`SubCellOutsideBand` の `<pos>` は、違反したセルのうち辞書順で最小のもの（定義のローカル座標）です。帯制約の理由は [sub-circuit.md の「帯制約」](sub-circuit.md#帯制約band-constraint) を参照してください。
 
 ### モジュールのポートセル
 

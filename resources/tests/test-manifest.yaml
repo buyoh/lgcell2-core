@@ -240,3 +240,24 @@ tests:
     type: parse_error
     path: parse_error/sub_circuit_port_column_overflow
     comment: "i32 境界をまたいでラップするポート列を拒否"
+
+  # === 帯制約（sub-circuit-flatten/07, spec-review 01） ===
+  - name: validation_sub_cell_outside_band_before_input
+    type: parse_error
+    path: parse_error/sub_cell_outside_band_before_input
+    comment: "spec-review 01 の反例: sub_input より手前の非ポートセルを拒否"
+
+  - name: validation_sub_cell_outside_band_after_output
+    type: parse_error
+    path: parse_error/sub_cell_outside_band_after_output
+    comment: "sub_output より後ろの非ポートセルを拒否"
+
+  - name: validation_sub_cell_outside_band_nested_output
+    type: parse_error
+    path: parse_error/sub_cell_outside_band_nested_output
+    comment: "ネストしたモジュールの出力ポートセルにも帯制約が掛かる"
+
+  - name: sub_circuit_band_one_sided
+    type: simulation
+    path: simulation/sub_circuit/sub_circuit_band_one_sided
+    comment: "ポート配列が片側だけ空の定義では、もう片側の境界だけが課される"

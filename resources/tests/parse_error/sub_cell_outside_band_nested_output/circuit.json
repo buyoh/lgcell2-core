@@ -1,0 +1,77 @@
+{
+  "wires": [],
+  "subs": {
+    "inverter": {
+      "wires": [
+        {
+          "src": [
+            0,
+            0
+          ],
+          "dst": [
+            1,
+            0
+          ],
+          "kind": "negative"
+        }
+      ],
+      "sub_input": [
+        [
+          0,
+          0
+        ]
+      ],
+      "sub_output": [
+        [
+          1,
+          0
+        ]
+      ]
+    },
+    "outer": {
+      "wires": [
+        {
+          "src": [
+            0,
+            0
+          ],
+          "dst": [
+            2,
+            0
+          ],
+          "kind": "positive"
+        }
+      ],
+      "sub_input": [
+        [
+          0,
+          0
+        ]
+      ],
+      "sub_output": [
+        [
+          2,
+          0
+        ]
+      ],
+      "modules": [
+        {
+          "type": "sub",
+          "sub_circuit": "inverter",
+          "input": [
+            [
+              2,
+              0
+            ]
+          ],
+          "output": [
+            [
+              3,
+              0
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

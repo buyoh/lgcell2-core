@@ -1,8 +1,8 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::base::{FormatError, ParseError};
+use crate::base::{CircuitError, FormatError, ParseError};
 use crate::circuit::{
     Circuit, CircuitBuilder, Generator, Input, Output, Pos, ResolvedModule, Tester, WireKind,
 };
@@ -422,7 +422,39 @@ fn build_sub_circuit(
         modules.push(resolved);
     }
 
-    Circuit::with_modules(cells, wires, Vec::new(), Vec::new(), modules).map_err(ParseError::from)
+    let circuit = Circuit::with_modules(cells, wires, Vec::new(), Vec::new(), modules)?;
+    check_band(circuit.sorted_cells(), sub_input, sub_output)?;
+    Ok(circuit)
+}
+
+/// 帯制約: 定義自身のポート以外のすべてのセル c が、辞書順で
+/// 「すべての sub_input < c < すべての sub_output」を満たすことを検証する。
+/// 違反したセルのうち辞書順で最小のものを返す。
+///
+/// Bug fix (spec-review 01): 階層エンジンの `evaluate_module` は親の入力値をサブ回路の
+/// `cell_values` と `prev_cell_values` の両方に書く。そのため、sub_input から辞書順で
+/// 手前のセルへ向かう逆方向（遅延）ワイヤが前 tick ではなく今 tick の値を読み、
+/// インライン展開した回路と結果が変わっていた。
+/// 帯制約で sub_input より手前（および sub_output より後ろ）にセルを置くこと自体を禁止し、
+/// 定義のローカル座標での遅延判定と、展開後の処理順を一致させる。
+/// 対象には、定義の中に置いたモジュールのポートセルも含む（含めないと、ネストした
+/// モジュールの出力を sub_output より後ろに置けて、同じ食い違いが起こる）。
+fn check_band(sorted_cells: &[Pos], sub_input: &[Pos], sub_output: &[Pos]) -> Result<(), ParseError> {
+    // ポート列は y 昇順の列なので、最後の入力ポートが最大、最初の出力ポートが最小
+    let lower = sub_input.last().copied();
+    let upper = sub_output.first().copied();
+    let ports: HashSet<Pos> = sub_input.iter().chain(sub_output).copied().collect();
+    for &cell in sorted_cells {
+        if ports.contains(&cell) {
+            continue;
+        }
+        let before_input = lower.is_some_and(|lo| cell <= lo);
+        let after_output = upper.is_some_and(|hi| cell >= hi);
+        if before_input || after_output {
+            return Err(ParseError::Circuit(CircuitError::SubCellOutsideBand(cell)));
+        }
+    }
+    Ok(())
 }
 
 /// ModuleJson から ResolvedModule を構築する。

@@ -28,6 +28,7 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
         (CircuitError::SubOutputCountMismatch { expected: 1, actual: 2 }, "sub-output-count-mismatch"),
         (CircuitError::SubOutputBeforeSubInput { in_x: 0, out_x: 0 }, "sub-output-before-sub-input"),
         (CircuitError::SubInputHasIncomingWires(p()), "sub-input-has-incoming-wires"),
+        (CircuitError::SubCellOutsideBand(p()), "sub-cell-outside-band"),
     ];
     let format = [
         (FormatError::InvalidWireKind("x".into()), "invalid-wire-kind"),

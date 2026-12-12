@@ -66,6 +66,11 @@ pub enum CircuitError {
 
     #[error("sub_input {0} must not have incoming wires within sub-circuit")]
     SubInputHasIncomingWires(crate::base::Pos),
+
+    #[error(
+        "cell {0} in sub-circuit must lie after all sub_input ports and before all sub_output ports (lexicographic order)"
+    )]
+    SubCellOutsideBand(crate::base::Pos),
 }
 
 /// Errors that occur during format conversion (wire kind, pattern, etc.).
@@ -167,6 +172,7 @@ impl CircuitError {
             CircuitError::SubOutputCountMismatch { .. } => "sub-output-count-mismatch",
             CircuitError::SubOutputBeforeSubInput { .. } => "sub-output-before-sub-input",
             CircuitError::SubInputHasIncomingWires(_) => "sub-input-has-incoming-wires",
+            CircuitError::SubCellOutsideBand(_) => "sub-cell-outside-band",
         }
     }
 
@@ -193,7 +199,8 @@ impl CircuitError {
             | CircuitError::DuplicateModuleOutput(pos)
             | CircuitError::ModuleOutputIsInputTarget(pos)
             | CircuitError::InvalidPortColumn(pos)
-            | CircuitError::SubInputHasIncomingWires(pos) => Some(*pos),
+            | CircuitError::SubInputHasIncomingWires(pos)
+            | CircuitError::SubCellOutsideBand(pos) => Some(*pos),
             CircuitError::ModuleOutputBeforeInput { .. }
             | CircuitError::SubInputCountMismatch { .. }
             | CircuitError::SubOutputCountMismatch { .. }
