@@ -1,6 +1,8 @@
 use std::collections::HashSet;
 
-use crate::base::{CircuitError, ErrorInfo, FormatError, ParseError, Pos, SimulationError};
+use crate::base::{
+    CircuitError, ErrorInfo, ExpansionKind, FormatError, ParseError, Pos, SimulationError,
+};
 
 fn p() -> Pos {
     Pos::new(1, 2)
@@ -30,6 +32,12 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
         (CircuitError::SubInputHasIncomingWires(p()), "sub-input-has-incoming-wires"),
         (CircuitError::SubCellOutsideBand(p()), "sub-cell-outside-band"),
         (CircuitError::ModulePortEmpty, "module-port-empty"),
+        (CircuitError::PortCellNotFound(p()), "port-cell-not-found"),
+        (
+            CircuitError::ExpansionLimitExceeded { kind: ExpansionKind::Cells, limit: 1, actual: 2 },
+            "expansion-limit-exceeded",
+        ),
+        (CircuitError::NestingDepthLimitExceeded { limit: 1 }, "nesting-depth-limit-exceeded"),
     ];
     let format = [
         (FormatError::InvalidWireKind("x".into()), "invalid-wire-kind"),

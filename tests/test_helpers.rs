@@ -168,7 +168,7 @@ fn build_circuit_with_case_inputs(
                 let pattern = parse_pattern(pattern)?;
                 inputs_by_target.insert(
                     target,
-                    Input::Generator(Generator::new(target, pattern, *is_loop)),
+                    Input::Generator(Generator::new(target, pattern, *is_loop)?),
                 );
             }
         }
@@ -185,7 +185,7 @@ fn build_circuit_with_case_inputs(
                 let pattern = parse_pattern(pattern)?;
                 inputs_by_target.insert(
                     target,
-                    Input::Generator(Generator::new(target, pattern, *is_loop)),
+                    Input::Generator(Generator::new(target, pattern, *is_loop)?),
                 );
             }
         }
@@ -203,7 +203,7 @@ fn build_circuit_with_case_inputs(
                 let expected = parse_expected_pattern(expected)?;
                 outputs_by_target.insert(
                     target,
-                    Output::Tester(Tester::new(target, expected, *is_loop)),
+                    Output::Tester(Tester::new(target, expected, *is_loop)?),
                 );
             }
         }
@@ -220,7 +220,7 @@ fn build_circuit_with_case_inputs(
                 let expected = parse_expected_pattern(expected)?;
                 outputs_by_target.insert(
                     target,
-                    Output::Tester(Tester::new(target, expected, *is_loop)),
+                    Output::Tester(Tester::new(target, expected, *is_loop)?),
                 );
             }
         }

@@ -1,18 +1,19 @@
 use std::collections::BTreeSet;
 
 use crate::base::CircuitError;
-use crate::circuit::{Circuit, Input, Output, Pos, ResolvedModule, Wire, WireKind};
+use crate::circuit::{Circuit, CircuitBody, Input, ModuleInstance, Output, Pos, Wire, WireKind};
 
 /// ワイヤの追加時にセルを自動推論するビルダー。
 ///
 /// `Circuit::with_components()` を直接呼ぶ際に手動管理が必要な
 /// `BTreeSet<Pos>` の構築を担い、ワイヤ端点からのセル自動登録を提供する。
+/// ルート回路（`build`）と、定義の本体（`build_body`）の両方を組み立てる。
 pub struct CircuitBuilder {
     cells: BTreeSet<Pos>,
     wires: Vec<Wire>,
     inputs: Vec<Input>,
     outputs: Vec<Output>,
-    modules: Vec<ResolvedModule>,
+    modules: Vec<ModuleInstance>,
 }
 
 impl CircuitBuilder {
@@ -35,6 +36,12 @@ impl CircuitBuilder {
         self
     }
 
+    /// ワイヤでつながっていないセルを追加する（定義ポート用）。
+    pub fn add_cell(&mut self, pos: Pos) -> &mut Self {
+        self.cells.insert(pos);
+        self
+    }
+
     /// Input コンポーネントを追加する。
     pub fn add_input(&mut self, input: Input) -> &mut Self {
         self.inputs.push(input);
@@ -48,7 +55,7 @@ impl CircuitBuilder {
     }
 
     /// モジュールインスタンスを追加する。
-    pub fn add_module(&mut self, module: ResolvedModule) -> &mut Self {
+    pub fn add_module(&mut self, module: ModuleInstance) -> &mut Self {
         self.modules.push(module);
         self
     }
@@ -56,6 +63,11 @@ impl CircuitBuilder {
     /// 回路を構築する。
     pub fn build(self) -> Result<Circuit, CircuitError> {
         Circuit::with_modules(self.cells, self.wires, self.inputs, self.outputs, self.modules)
+    }
+
+    /// 定義の本体を構築する。コンポーネントは使わない（定義はコンポーネントを持たない）。
+    pub fn build_body(self) -> Result<CircuitBody, CircuitError> {
+        CircuitBody::new(self.cells, self.wires, self.modules)
     }
 }
 

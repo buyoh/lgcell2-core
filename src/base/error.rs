@@ -74,6 +74,37 @@ pub enum CircuitError {
 
     #[error("module input and output ports must both be non-empty")]
     ModulePortEmpty,
+
+    #[error("port cell {0} does not exist in the sub-circuit body")]
+    PortCellNotFound(crate::base::Pos),
+
+    #[error("expanded {kind} count {actual} exceeds limit {limit}")]
+    ExpansionLimitExceeded {
+        kind: ExpansionKind,
+        limit: u64,
+        actual: u64,
+    },
+
+    #[error("module nesting depth exceeds limit {limit}")]
+    NestingDepthLimitExceeded { limit: u32 },
+}
+
+/// 展開サイズの上限を超えた項目（`CircuitError::ExpansionLimitExceeded` 用）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExpansionKind {
+    Cells,
+    Wires,
+    Instances,
+}
+
+impl std::fmt::Display for ExpansionKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            ExpansionKind::Cells => "cells",
+            ExpansionKind::Wires => "wires",
+            ExpansionKind::Instances => "instances",
+        })
+    }
 }
 
 /// Errors that occur during format conversion (wire kind, pattern, etc.).
@@ -177,6 +208,9 @@ impl CircuitError {
             CircuitError::SubInputHasIncomingWires(_) => "sub-input-has-incoming-wires",
             CircuitError::SubCellOutsideBand(_) => "sub-cell-outside-band",
             CircuitError::ModulePortEmpty => "module-port-empty",
+            CircuitError::PortCellNotFound(_) => "port-cell-not-found",
+            CircuitError::ExpansionLimitExceeded { .. } => "expansion-limit-exceeded",
+            CircuitError::NestingDepthLimitExceeded { .. } => "nesting-depth-limit-exceeded",
         }
     }
 
@@ -204,12 +238,15 @@ impl CircuitError {
             | CircuitError::ModuleOutputIsInputTarget(pos)
             | CircuitError::InvalidPortColumn(pos)
             | CircuitError::SubInputHasIncomingWires(pos)
-            | CircuitError::SubCellOutsideBand(pos) => Some(*pos),
+            | CircuitError::SubCellOutsideBand(pos)
+            | CircuitError::PortCellNotFound(pos) => Some(*pos),
             CircuitError::ModuleOutputBeforeInput { .. }
             | CircuitError::SubInputCountMismatch { .. }
             | CircuitError::SubOutputCountMismatch { .. }
             | CircuitError::SubOutputBeforeSubInput { .. }
-            | CircuitError::ModulePortEmpty => None,
+            | CircuitError::ModulePortEmpty
+            | CircuitError::ExpansionLimitExceeded { .. }
+            | CircuitError::NestingDepthLimitExceeded { .. } => None,
         }
     }
 }

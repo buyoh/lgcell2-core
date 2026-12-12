@@ -1,10 +1,12 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::base::{CircuitError, FormatError, ParseError};
+use crate::base::{FormatError, ParseError};
 use crate::circuit::{
-    Circuit, CircuitBuilder, Generator, Input, Output, Pos, ResolvedModule, Tester, WireKind,
+    Circuit, CircuitBuilder, ExpansionLimits, Generator, Input, ModuleInstance, Output, Pos,
+    SubCircuitDef, Tester, Wire, WireKind,
 };
 use crate::simulation::{Simulator, SimulatorSimple};
 
@@ -90,58 +92,74 @@ pub struct TickStateJson {
 impl TryFrom<CircuitJson> for Circuit {
     type Error = ParseError;
 
+    /// 展開サイズの上限は `ExpansionLimits::DEFAULT` を使う。
     fn try_from(value: CircuitJson) -> Result<Self, Self::Error> {
-        // 全モジュールの参照先を、トポロジカルソートより前に検証する
-        validate_module_refs(&value.modules, &value.subs)?;
-
-        // サブ回路をトポロジカルソート順に解決
-        let resolved_subs = resolve_sub_circuits(&value.subs)?;
-
-        let mut builder = CircuitBuilder::new();
-
-        for wire in value.wires {
-            let src = Pos::new(wire.src[0], wire.src[1]);
-            let dst = Pos::new(wire.dst[0], wire.dst[1]);
-            let kind = parse_wire_kind(&wire.kind)?;
-            builder.add_wire(src, dst, kind);
-        }
-
-        for input in value.input {
-            match input {
-                InputJson::Generator {
-                    target,
-                    pattern,
-                    is_loop,
-                } => {
-                    let target = Pos::new(target[0], target[1]);
-                    let pattern = parse_pattern(&pattern)?;
-                    builder.add_input(Input::Generator(Generator::new(target, pattern, is_loop)));
-                }
-            }
-        }
-
-        for output in value.output {
-            match output {
-                OutputJson::Tester {
-                    target,
-                    expected,
-                    is_loop,
-                } => {
-                    let target = Pos::new(target[0], target[1]);
-                    let expected = parse_expected_pattern(&expected)?;
-                    builder.add_output(Output::Tester(Tester::new(target, expected, is_loop)));
-                }
-            }
-        }
-
-        // モジュールの解決
-        for module_json in &value.modules {
-            let resolved = resolve_module(module_json, &resolved_subs)?;
-            builder.add_module(resolved);
-        }
-
-        builder.build().map_err(ParseError::from)
+        circuit_from_json(value, &ExpansionLimits::DEFAULT)
     }
+}
+
+/// 回路 JSON モデルから回路を構築する。展開サイズは `limits`（と `ExpansionLimits::DEFAULT`）で判定する。
+///
+/// `limits` は `ExpansionLimits::lowered` で作った、DEFAULT 以下の上限を想定する。
+/// 定義はそれぞれ構築直後に、ルートは構築後に判定する。
+pub fn circuit_from_json(value: CircuitJson, limits: &ExpansionLimits) -> Result<Circuit, ParseError> {
+    // 全モジュールの参照先を、トポロジカルソートより前に検証する
+    validate_module_refs(&value.modules, &value.subs)?;
+
+    // サブ回路定義をトポロジカルソート順に構築
+    let defs = build_defs(&value.subs, limits)?;
+
+    let mut builder = CircuitBuilder::new();
+
+    for wire in &value.wires {
+        let wire = wire_from_json(wire)?;
+        builder.add_wire(wire.src, wire.dst, wire.kind);
+    }
+
+    for input in value.input {
+        match input {
+            InputJson::Generator {
+                target,
+                pattern,
+                is_loop,
+            } => {
+                let target = Pos::new(target[0], target[1]);
+                let pattern = parse_pattern(&pattern)?;
+                builder.add_input(Input::Generator(Generator::new(target, pattern, is_loop)?));
+            }
+        }
+    }
+
+    for output in value.output {
+        match output {
+            OutputJson::Tester {
+                target,
+                expected,
+                is_loop,
+            } => {
+                let target = Pos::new(target[0], target[1]);
+                let expected = parse_expected_pattern(&expected)?;
+                builder.add_output(Output::Tester(Tester::new(target, expected, is_loop)?));
+            }
+        }
+    }
+
+    for module_json in &value.modules {
+        builder.add_module(build_module(module_json, &defs)?);
+    }
+
+    let circuit = builder.build()?;
+    limits.check(circuit.body().expanded())?;
+    Ok(circuit)
+}
+
+/// ワイヤの JSON モデルを Wire に変換する（ルートと定義で共通）。
+fn wire_from_json(wire: &WireJson) -> Result<Wire, FormatError> {
+    Ok(Wire::new(
+        Pos::new(wire.src[0], wire.src[1]),
+        Pos::new(wire.dst[0], wire.dst[1]),
+        parse_wire_kind(&wire.kind)?,
+    ))
 }
 
 /// ワイヤ種別文字列を WireKind に変換する。
@@ -217,49 +235,26 @@ fn check_module_ref(
     Ok(())
 }
 
-/// 解決済みサブ回路の情報。
-struct ResolvedSubCircuit {
-    circuit: Circuit,
-    sub_input: Vec<Pos>,
-    sub_output: Vec<Pos>,
-}
-
-/// サブ回路定義をトポロジカルソート順に解決し、名前→ResolvedSubCircuit のマップを返す。
-fn resolve_sub_circuits(
+/// サブ回路定義をトポロジカルソート順に構築し、名前→定義のマップを返す。
+/// 最初に失敗した定義で止まるので、上限を超えた規模の定義は構築されない。
+fn build_defs(
     subs: &HashMap<String, SubCircuitJson>,
-) -> Result<HashMap<String, ResolvedSubCircuit>, ParseError> {
+    limits: &ExpansionLimits,
+) -> Result<HashMap<String, Arc<SubCircuitDef>>, ParseError> {
     if subs.is_empty() {
         return Ok(HashMap::new());
     }
 
     let order = topological_sort(subs)?;
-    let mut resolved: HashMap<String, ResolvedSubCircuit> = HashMap::new();
+    let mut defs: HashMap<String, Arc<SubCircuitDef>> = HashMap::new();
 
     for name in &order {
-        let sub_def = &subs[name];
-        let sub_input: Vec<Pos> = sub_def
-            .sub_input
-            .iter()
-            .map(|p| Pos::new(p[0], p[1]))
-            .collect();
-        let sub_output: Vec<Pos> = sub_def
-            .sub_output
-            .iter()
-            .map(|p| Pos::new(p[0], p[1]))
-            .collect();
-        let circuit = build_sub_circuit(sub_def, &sub_input, &sub_output, &resolved)
+        let def = build_def(name, &subs[name], &defs, limits)
             .map_err(|e| ParseError::in_sub_circuit(name, e))?;
-        resolved.insert(
-            name.clone(),
-            ResolvedSubCircuit {
-                circuit,
-                sub_input,
-                sub_output,
-            },
-        );
+        defs.insert(name.clone(), Arc::new(def));
     }
 
-    Ok(resolved)
+    Ok(defs)
 }
 
 /// サブ回路の依存グラフをトポロジカルソートする。循環依存を検出する。
@@ -358,110 +353,42 @@ fn find_cycle<'a>(remaining: &BTreeSet<&'a str>, deps: &HashMap<&'a str, Vec<&'a
     cycle
 }
 
-/// サブ回路定義から Circuit を構築する。
-fn build_sub_circuit(
+/// サブ回路定義を構築する。検証は各型のコンストラクタが行う
+/// （ネストしたモジュール → 本体 → 定義ポートの順。docs-ai/task/sub-circuit-flatten/02）。
+fn build_def(
+    name: &str,
     sub_def: &SubCircuitJson,
-    sub_input: &[Pos],
-    sub_output: &[Pos],
-    resolved_subs: &HashMap<String, ResolvedSubCircuit>,
-) -> Result<Circuit, ParseError> {
-    let mut cells = BTreeSet::new();
-    let mut wires = Vec::new();
+    defs: &HashMap<String, Arc<SubCircuitDef>>,
+    limits: &ExpansionLimits,
+) -> Result<SubCircuitDef, ParseError> {
+    let mut builder = CircuitBuilder::new();
 
-    for wire_json in &sub_def.wires {
-        let src = Pos::new(wire_json.src[0], wire_json.src[1]);
-        let dst = Pos::new(wire_json.dst[0], wire_json.dst[1]);
-        let kind = parse_wire_kind(&wire_json.kind)?;
-        cells.insert(src);
-        cells.insert(dst);
-        wires.push(crate::circuit::Wire::new(src, dst, kind));
+    for wire in &sub_def.wires {
+        let wire = wire_from_json(wire)?;
+        builder.add_wire(wire.src, wire.dst, wire.kind);
     }
 
-    // sub_input / sub_output のセルを追加
-    for &pos in sub_input {
-        cells.insert(pos);
-    }
-    for &pos in sub_output {
-        cells.insert(pos);
+    let input: Vec<Pos> = sub_def.sub_input.iter().map(|p| Pos::new(p[0], p[1])).collect();
+    let output: Vec<Pos> = sub_def.sub_output.iter().map(|p| Pos::new(p[0], p[1])).collect();
+    for &pos in input.iter().chain(&output) {
+        builder.add_cell(pos);
     }
 
-    // sub_input に入力ワイヤがないか検証
-    let incoming_map: HashMap<Pos, Vec<usize>> = {
-        let mut map: HashMap<Pos, Vec<usize>> = HashMap::new();
-        for (idx, wire) in wires.iter().enumerate() {
-            map.entry(wire.dst).or_default().push(idx);
-        }
-        map
-    };
-    for &pos in sub_input {
-        if incoming_map.get(&pos).map(|v| !v.is_empty()).unwrap_or(false) {
-            return Err(ParseError::Circuit(
-                crate::base::CircuitError::SubInputHasIncomingWires(pos),
-            ));
-        }
-    }
-
-    // ポート列制約検証
-    Circuit::validate_port_column(sub_input).map_err(ParseError::Circuit)?;
-    Circuit::validate_port_column(sub_output).map_err(ParseError::Circuit)?;
-
-    // sub_output の x > sub_input の x
-    if !sub_input.is_empty() && !sub_output.is_empty() && sub_output[0].x <= sub_input[0].x {
-        return Err(ParseError::Circuit(
-            crate::base::CircuitError::SubOutputBeforeSubInput {
-                in_x: sub_input[0].x,
-                out_x: sub_output[0].x,
-            },
-        ));
-    }
-
-    // ネストされたモジュールの解決
-    let mut modules = Vec::new();
     for module_json in &sub_def.modules {
-        let resolved = resolve_module(module_json, resolved_subs)?;
-        modules.push(resolved);
+        builder.add_module(build_module(module_json, defs)?);
     }
 
-    let circuit = Circuit::with_modules(cells, wires, Vec::new(), Vec::new(), modules)?;
-    check_band(circuit.sorted_cells(), sub_input, sub_output)?;
-    Ok(circuit)
+    let body = builder.build_body()?;
+    let def = SubCircuitDef::new(name.to_string(), body, input, output)?;
+    limits.check(&def.instantiated_size())?;
+    Ok(def)
 }
 
-/// 帯制約: 定義自身のポート以外のすべてのセル c が、辞書順で
-/// 「すべての sub_input < c < すべての sub_output」を満たすことを検証する。
-/// 違反したセルのうち辞書順で最小のものを返す。
-///
-/// Bug fix (spec-review 01): 階層エンジンの `evaluate_module` は親の入力値をサブ回路の
-/// `cell_values` と `prev_cell_values` の両方に書く。そのため、sub_input から辞書順で
-/// 手前のセルへ向かう逆方向（遅延）ワイヤが前 tick ではなく今 tick の値を読み、
-/// インライン展開した回路と結果が変わっていた。
-/// 帯制約で sub_input より手前（および sub_output より後ろ）にセルを置くこと自体を禁止し、
-/// 定義のローカル座標での遅延判定と、展開後の処理順を一致させる。
-/// 対象には、定義の中に置いたモジュールのポートセルも含む（含めないと、ネストした
-/// モジュールの出力を sub_output より後ろに置けて、同じ食い違いが起こる）。
-fn check_band(sorted_cells: &[Pos], sub_input: &[Pos], sub_output: &[Pos]) -> Result<(), ParseError> {
-    // ポート列は y 昇順の列なので、最後の入力ポートが最大、最初の出力ポートが最小
-    let lower = sub_input.last().copied();
-    let upper = sub_output.first().copied();
-    let ports: HashSet<Pos> = sub_input.iter().chain(sub_output).copied().collect();
-    for &cell in sorted_cells {
-        if ports.contains(&cell) {
-            continue;
-        }
-        let before_input = lower.is_some_and(|lo| cell <= lo);
-        let after_output = upper.is_some_and(|hi| cell >= hi);
-        if before_input || after_output {
-            return Err(ParseError::Circuit(CircuitError::SubCellOutsideBand(cell)));
-        }
-    }
-    Ok(())
-}
-
-/// ModuleJson から ResolvedModule を構築する。
-fn resolve_module(
+/// ModuleJson から ModuleInstance を構築する。
+fn build_module(
     module_json: &ModuleJson,
-    resolved_subs: &HashMap<String, ResolvedSubCircuit>,
-) -> Result<ResolvedModule, ParseError> {
+    defs: &HashMap<String, Arc<SubCircuitDef>>,
+) -> Result<ModuleInstance, ParseError> {
     // 参照の妥当性は validate_module_refs で検証済み。ここは防御的チェック。
     if module_json.module_type != "sub" {
         return Err(ParseError::UnknownModuleType(module_json.module_type.clone()));
@@ -472,62 +399,28 @@ fn resolve_module(
         .as_ref()
         .ok_or(ParseError::MissingSubCircuitField)?;
 
-    let resolved_sub = resolved_subs
+    let def = defs
         .get(sub_name)
         .ok_or_else(|| ParseError::SubCircuitNotFound(sub_name.clone()))?;
 
-    let input: Vec<Pos> = module_json
-        .input
-        .iter()
-        .map(|p| Pos::new(p[0], p[1]))
-        .collect();
-    let output: Vec<Pos> = module_json
-        .output
-        .iter()
-        .map(|p| Pos::new(p[0], p[1]))
-        .collect();
+    let input: Vec<Pos> = module_json.input.iter().map(|p| Pos::new(p[0], p[1])).collect();
+    let output: Vec<Pos> = module_json.output.iter().map(|p| Pos::new(p[0], p[1])).collect();
 
-    // カウント検証
-    if input.len() != resolved_sub.sub_input.len() {
-        return Err(ParseError::Circuit(
-            crate::base::CircuitError::SubInputCountMismatch {
-                expected: resolved_sub.sub_input.len(),
-                actual: input.len(),
-            },
-        ));
-    }
-    if output.len() != resolved_sub.sub_output.len() {
-        return Err(ParseError::Circuit(
-            crate::base::CircuitError::SubOutputCountMismatch {
-                expected: resolved_sub.sub_output.len(),
-                actual: output.len(),
-            },
-        ));
-    }
-
-    // Bug fix: 以前はポート配列が空の定義もインスタンス化でき、出力が空のモジュールは
-    // 評価のトリガー（最初の出力セル）がないため、黙って一度も評価されなかった。
-    // フラット展開では、内部セルを差し込む位置（最初の出力セルの直前）が決まらない。
-    // また入力が空だと、定義の入力ポートとネストしたモジュールの出力の重なりを
-    // 帯制約で防げない（docs-ai/task/sub-circuit-flatten/03「セルの同一視」）。
-    // ポート配列が空のモジュールのインスタンス化をエラーにする（spec-review 07 の決定）。
-    if input.is_empty() || output.is_empty() {
-        return Err(ParseError::Circuit(CircuitError::ModulePortEmpty));
-    }
-
-    Ok(ResolvedModule::new(
-        resolved_sub.circuit.clone(),
-        input,
-        output,
-        resolved_sub.sub_input.clone(),
-        resolved_sub.sub_output.clone(),
-    ))
+    Ok(ModuleInstance::new(Arc::clone(def), input, output)?)
 }
 
-/// 文字列 JSON から回路を読み込む。
+/// 文字列 JSON から回路を読み込む。展開サイズの上限は `ExpansionLimits::DEFAULT`。
 pub fn parse_circuit_json(input: &str) -> Result<Circuit, ParseError> {
+    parse_circuit_json_with_limits(input, &ExpansionLimits::DEFAULT)
+}
+
+/// 文字列 JSON から回路を読み込む。展開サイズは `limits` で判定する（[`circuit_from_json`]）。
+pub fn parse_circuit_json_with_limits(
+    input: &str,
+    limits: &ExpansionLimits,
+) -> Result<Circuit, ParseError> {
     let parsed = serde_json::from_str::<CircuitJson>(input)?;
-    Circuit::try_from(parsed)
+    circuit_from_json(parsed, limits)
 }
 
 /// 回路を指定 tick だけ実行した結果を JSON モデルとして返す。

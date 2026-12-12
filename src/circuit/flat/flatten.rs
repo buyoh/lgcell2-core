@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::circuit::flat::{CellAddr, FlatCellKind, FlatCircuit, FlatWire, InstanceId, InstanceInfo};
-use crate::circuit::{Circuit, InputComponent, Pos, WireKind};
+use crate::circuit::{Circuit, CircuitBody, InputComponent, PortColumn, Pos, WireKind};
 
 /// 回路を展開し、`FlatCircuit` を構築する。
 ///
@@ -21,10 +22,11 @@ pub fn flatten(circuit: &Circuit) -> FlatCircuit {
         instances: vec![InstanceInfo {
             parent: None,
             module_index: 0,
+            def: None,
         }],
         triggers: &mut triggers,
     };
-    order.visit(InstanceId::ROOT, circuit, &PortAlias::root());
+    order.visit(InstanceId::ROOT, circuit.body(), &PortAlias::root());
     let OrderBuilder {
         addrs, instances, ..
     } = order;
@@ -44,7 +46,7 @@ pub fn flatten(circuit: &Circuit) -> FlatCircuit {
         triggers: &mut triggers,
         next_instance: 1,
     }
-    .walk(InstanceId::ROOT, circuit, &PortAlias::root(), &mut |dst, _| {
+    .walk(InstanceId::ROOT, circuit.body(), &PortAlias::root(), &mut |dst, _| {
         counts[dst as usize] += 1;
     });
 
@@ -68,7 +70,7 @@ pub fn flatten(circuit: &Circuit) -> FlatCircuit {
         triggers: &mut triggers,
         next_instance: 1,
     }
-    .walk(InstanceId::ROOT, circuit, &PortAlias::root(), &mut |dst, wire| {
+    .walk(InstanceId::ROOT, circuit.body(), &PortAlias::root(), &mut |dst, wire| {
         let slot = &mut cursor[dst as usize];
         incoming[*slot as usize] = wire;
         *slot += 1;
@@ -112,6 +114,11 @@ pub fn flatten(circuit: &Circuit) -> FlatCircuit {
         root_index,
     };
     debug_assert_invariants(&flat);
+    debug_assert_eq!(
+        flat.len() as u64,
+        circuit.body().expanded().cells,
+        "expanded cell count must match ExpandedSize"
+    );
     flat
 }
 
@@ -150,24 +157,23 @@ fn to_u32(value: usize) -> u32 {
 /// 本体の `sorted_cells()` と同時に先頭からたどり、モジュールを差し込む位置を決める。
 type Triggers = Rc<[(Pos, usize)]>;
 
-/// 本体のアドレスをキーに `Triggers` をメモ化する。
+/// 本体のアドレスをキーに `Triggers` をメモ化する。本体は定義ごとに 1 つなので、表も定義ごとに 1 つになる。
 #[derive(Default)]
 struct TriggerCache {
-    map: HashMap<*const Circuit, Triggers>,
+    map: HashMap<*const CircuitBody, Triggers>,
 }
 
 impl TriggerCache {
-    fn get(&mut self, body: &Circuit) -> Triggers {
+    fn get(&mut self, body: &CircuitBody) -> Triggers {
         self.map
-            .entry(body as *const Circuit)
+            .entry(body as *const CircuitBody)
             .or_insert_with(|| {
-                // 出力ポートが空のモジュールは差し込む位置がないので含めない
-                // （JSON からは module-port-empty で拒否される）
+                // 出力ポートが空のモジュールは ModuleInstance::new が拒否するので、必ず位置が決まる
                 let mut list: Vec<(Pos, usize)> = body
                     .modules()
                     .iter()
                     .enumerate()
-                    .filter_map(|(i, m)| m.output().first().map(|&p| (p, i)))
+                    .filter_map(|(i, m)| m.output().first().map(|p| (p, i)))
                     .collect();
                 list.sort();
                 list.into()
@@ -177,11 +183,12 @@ impl TriggerCache {
 }
 
 /// 定義ポートの座標 → 親側の値（パス 1 では正規アドレス、パス 2 では展開セルの添字）。
-/// ポートは列（同一 x・y が 1 ずつ増加）なので、座標から添字を算術で O(1) に求める。
+/// ポートは列なので、座標から添字を算術で O(1) に求める（`PortColumn::index_of`）。
+/// 再帰の各段のスタック上にだけ持ち、記録しない。
 struct PortAlias<'a, T> {
-    input: &'a [Pos],
+    input: Option<&'a PortColumn>,
     input_values: Vec<T>,
-    output: &'a [Pos],
+    output: Option<&'a PortColumn>,
     output_values: Vec<T>,
 }
 
@@ -189,28 +196,21 @@ impl<'a, T: Copy> PortAlias<'a, T> {
     /// ルート回路用（ポートなし）。
     fn root() -> Self {
         Self {
-            input: &[],
+            input: None,
             input_values: Vec::new(),
-            output: &[],
+            output: None,
             output_values: Vec::new(),
         }
     }
 
     fn lookup(&self, p: Pos) -> Option<T> {
-        column_index(self.input, p)
-            .and_then(|i| self.input_values.get(i).copied())
-            .or_else(|| column_index(self.output, p).and_then(|i| self.output_values.get(i).copied()))
+        let find = |ports: Option<&PortColumn>, values: &[T]| {
+            ports
+                .and_then(|c| c.index_of(p))
+                .map(|i| values[i])
+        };
+        find(self.input, &self.input_values).or_else(|| find(self.output, &self.output_values))
     }
-}
-
-/// ポート列の中の p の添字を返す（なければ None）。
-fn column_index(ports: &[Pos], p: Pos) -> Option<usize> {
-    let first = ports.first()?;
-    if p.x != first.x {
-        return None;
-    }
-    let offset = usize::try_from(i64::from(p.y) - i64::from(first.y)).ok()?;
-    (ports.get(offset) == Some(&p)).then_some(offset)
 }
 
 /// パス 1: 展開セルを処理順に並べ、インスタンス表を作る。
@@ -221,7 +221,7 @@ struct OrderBuilder<'t> {
 }
 
 impl OrderBuilder<'_> {
-    fn visit(&mut self, inst: InstanceId, body: &Circuit, alias: &PortAlias<CellAddr>) {
+    fn visit(&mut self, inst: InstanceId, body: &CircuitBody, alias: &PortAlias<CellAddr>) {
         let triggers = self.triggers.get(body);
         let mut next = 0;
         for &p in body.sorted_cells() {
@@ -230,18 +230,20 @@ impl OrderBuilder<'_> {
                 let module_index = triggers[next].1;
                 let module = &body.modules()[module_index];
                 let child = InstanceId::new(to_u32(self.instances.len()));
+                let def = module.def();
                 self.instances.push(InstanceInfo {
                     parent: Some(inst),
                     module_index: to_u32(module_index),
+                    def: Some(Arc::clone(def)),
                 });
                 let canon = |q: &Pos| alias.lookup(*q).unwrap_or(CellAddr::new(inst, *q));
                 let child_alias = PortAlias {
-                    input: module.sub_input(),
-                    input_values: module.input().iter().map(canon).collect(),
-                    output: module.sub_output(),
-                    output_values: module.output().iter().map(canon).collect(),
+                    input: Some(def.input()),
+                    input_values: module.input().as_slice().iter().map(canon).collect(),
+                    output: Some(def.output()),
+                    output_values: module.output().as_slice().iter().map(canon).collect(),
                 };
-                self.visit(child, module.circuit(), &child_alias);
+                self.visit(child, def.body(), &child_alias);
                 next += 1;
             }
             // 定義ポートは親側のセルと同一視され、親の処理順の位置で処理される
@@ -264,7 +266,7 @@ impl WireWalker<'_, '_> {
     fn walk(
         &mut self,
         inst: InstanceId,
-        body: &Circuit,
+        body: &CircuitBody,
         alias: &PortAlias<u32>,
         emit: &mut impl FnMut(u32, FlatWire),
     ) {
@@ -290,13 +292,14 @@ impl WireWalker<'_, '_> {
             let module = &body.modules()[module_index];
             let child = InstanceId::new(self.next_instance);
             self.next_instance += 1;
+            let def = module.def();
             let child_alias = PortAlias {
-                input: module.sub_input(),
-                input_values: module.input().iter().map(|&q| idx(q)).collect(),
-                output: module.sub_output(),
-                output_values: module.output().iter().map(|&q| idx(q)).collect(),
+                input: Some(def.input()),
+                input_values: module.input().as_slice().iter().map(|&q| idx(q)).collect(),
+                output: Some(def.output()),
+                output_values: module.output().as_slice().iter().map(|&q| idx(q)).collect(),
             };
-            self.walk(child, module.circuit(), &child_alias, emit);
+            self.walk(child, def.body(), &child_alias, emit);
         }
     }
 }

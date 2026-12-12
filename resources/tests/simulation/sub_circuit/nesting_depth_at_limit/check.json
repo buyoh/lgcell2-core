@@ -1,0 +1,12 @@
+{
+  "ticks": 4,
+  "cases": [
+    {
+      "name": "depth_64_chain_is_accepted",
+      "expected": {
+        "0,0": true,
+        "1,0": false
+      }
+    }
+  ]
+}

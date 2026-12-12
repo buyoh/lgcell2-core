@@ -1,17 +1,25 @@
+pub mod body;
 pub mod builder;
 pub mod circuit;
 pub mod component;
+pub mod def;
 pub mod flat;
 pub mod input_com;
+pub mod limits;
 pub mod module;
 pub mod output_com;
+pub mod port;
 pub mod wire;
 
 pub use crate::base::Pos;
+pub use body::CircuitBody;
 pub use builder::CircuitBuilder;
 pub use circuit::Circuit;
 pub use component::{Input, InputComponent, Output, OutputComponent};
+pub use def::SubCircuitDef;
 pub use input_com::generator::Generator;
-pub use module::ResolvedModule;
+pub use limits::{ExpandedSize, ExpansionLimits};
+pub use module::ModuleInstance;
 pub use output_com::tester::Tester;
+pub use port::PortColumn;
 pub use wire::{Wire, WireKind};

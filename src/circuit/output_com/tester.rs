@@ -1,6 +1,7 @@
+use crate::base::CircuitError;
 use crate::circuit::{OutputComponent, Pos};
 
-/// tick ごとの期待パターンでセル値を検証するテスター。
+/// tick ごとの期待パターンでセル値を検証するテスター。期待パターンは空でないことを保証する。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tester {
     target: Pos,
@@ -9,13 +10,24 @@ pub struct Tester {
 }
 
 impl Tester {
-    /// テスターを作成する。
-    pub fn new(target: Pos, expected: Vec<Option<bool>>, is_loop: bool) -> Self {
-        Self {
+    /// テスターを作成する。expected が空なら `EmptyTesterPattern(target)` を返す。
+    ///
+    /// Bug fix (code-review 06): 以前は空パターンを検証せず、Rust API から空パターンの
+    /// loop テスターを作ると `expected_at` が `% 0` で panic していた。
+    /// 空でないことを型の不変条件にする。
+    pub fn new(
+        target: Pos,
+        expected: Vec<Option<bool>>,
+        is_loop: bool,
+    ) -> Result<Self, CircuitError> {
+        if expected.is_empty() {
+            return Err(CircuitError::EmptyTesterPattern(target));
+        }
+        Ok(Self {
             target,
             expected,
             is_loop,
-        }
+        })
     }
 
     /// 観測対象セルを返す。

@@ -1,55 +1,79 @@
-use crate::circuit::{Circuit, Pos};
+use std::sync::Arc;
 
-/// 解決済みモジュールインスタンス。
-/// サブ回路の Circuit を保持し、入出力セルの親座標⇔ローカル座標のマッピングを提供する。
+use crate::base::CircuitError;
+use crate::circuit::{PortColumn, Pos, SubCircuitDef};
+
+/// 定義を親回路に配置したモジュール（インスタンス）。定義は Arc で共有し、コピーしない。
+///
+/// 構築時に、モジュールポートの制約（ポート列・ポート数・空でないこと・出力列 > 入力列）を検証する。
 #[derive(Debug, Clone)]
-pub struct ResolvedModule {
-    /// サブ回路の回路定義（ネストされたモジュールを含む）。
-    circuit: Circuit,
-    /// 親座標系での入力セル位置。
-    input: Vec<Pos>,
-    /// 親座標系での出力セル位置。
-    output: Vec<Pos>,
-    /// サブ回路ローカル座標系での入力インターフェースセル。
-    sub_input: Vec<Pos>,
-    /// サブ回路ローカル座標系での出力インターフェースセル。
-    sub_output: Vec<Pos>,
+pub struct ModuleInstance {
+    def: Arc<SubCircuitDef>,
+    /// モジュールの入力ポート（親座標）。
+    input: PortColumn,
+    /// モジュールの出力ポート（親座標）。
+    output: PortColumn,
 }
 
-impl ResolvedModule {
+impl ModuleInstance {
+    /// モジュールを構築する。
+    ///
+    /// Bug fix (code-review 06): 以前の `ResolvedModule::new` は検証をしない `pub fn` で、
+    /// ポート数が定義と一致しないモジュールを Rust API から組み立てると、エンジンが
+    /// 添字アクセスで panic していた。ポート数などの不変条件をここで検証し、`Err` を返す。
     pub fn new(
-        circuit: Circuit,
+        def: Arc<SubCircuitDef>,
         input: Vec<Pos>,
         output: Vec<Pos>,
-        sub_input: Vec<Pos>,
-        sub_output: Vec<Pos>,
-    ) -> Self {
-        Self {
-            circuit,
-            input,
-            output,
-            sub_input,
-            sub_output,
+    ) -> Result<Self, CircuitError> {
+        let input = PortColumn::new(input)?;
+        let output = PortColumn::new(output)?;
+
+        if input.len() != def.input().len() {
+            return Err(CircuitError::SubInputCountMismatch {
+                expected: def.input().len(),
+                actual: input.len(),
+            });
         }
+        if output.len() != def.output().len() {
+            return Err(CircuitError::SubOutputCountMismatch {
+                expected: def.output().len(),
+                actual: output.len(),
+            });
+        }
+
+        // Bug fix: 以前はポート配列が空の定義もインスタンス化でき、出力が空のモジュールは
+        // 評価のトリガー（最初の出力セル）がないため、黙って一度も評価されなかった。
+        // フラット展開では、内部セルを差し込む位置（最初の出力セルの直前）が決まらない。
+        // また入力が空だと、定義の入力ポートとネストしたモジュールの出力の重なりを
+        // 帯制約で防げない（docs-ai/task/sub-circuit-flatten/03「セルの同一視」）。
+        // ポート配列が空のモジュールのインスタンス化をエラーにする（spec-review 07 の決定）。
+        let (Some(in_x), Some(out_x)) = (input.x(), output.x()) else {
+            return Err(CircuitError::ModulePortEmpty);
+        };
+        if out_x <= in_x {
+            return Err(CircuitError::ModuleOutputBeforeInput { in_x, out_x });
+        }
+
+        Ok(Self { def, input, output })
     }
 
-    pub fn circuit(&self) -> &Circuit {
-        &self.circuit
+    /// 参照する定義。
+    pub fn def(&self) -> &Arc<SubCircuitDef> {
+        &self.def
     }
 
-    pub fn input(&self) -> &[Pos] {
+    /// モジュールの入力ポート（親座標）。
+    pub fn input(&self) -> &PortColumn {
         &self.input
     }
 
-    pub fn output(&self) -> &[Pos] {
+    /// モジュールの出力ポート（親座標）。
+    pub fn output(&self) -> &PortColumn {
         &self.output
     }
-
-    pub fn sub_input(&self) -> &[Pos] {
-        &self.sub_input
-    }
-
-    pub fn sub_output(&self) -> &[Pos] {
-        &self.sub_output
-    }
 }
+
+#[cfg(test)]
+#[path = "module_tests.rs"]
+mod module_tests;

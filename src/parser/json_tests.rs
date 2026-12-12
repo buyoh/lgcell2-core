@@ -305,8 +305,8 @@ fn unknown_fields_are_ignored_in_every_object() {
     assert_eq!(a.outputs(), b.outputs());
     // 打ち間違えた `lop` は無視され、loop は既定値 false のまま
     assert!(matches!(&a.inputs()[0], crate::circuit::Input::Generator(g) if !g.is_loop()));
-    // subs.<name> の input は無視され、サブ回路はコンポーネントを持たない
-    assert!(a.modules()[0].circuit().inputs().is_empty());
+    // subs.<name> の input は無視され、サブ回路の本体は同じになる
+    assert_eq!(a.modules()[0].def().body().cells(), b.modules()[0].def().body().cells());
 
     let mut sim_a = SimulatorSimple::new(a);
     let mut sim_b = SimulatorSimple::new(b);
@@ -526,3 +526,30 @@ fn build_errors_in_multiple_subs_report_smallest_name_first() {
     assert!(err.to_string().starts_with("in sub-circuit 'a': self-loop"), "{err}");
 }
 
+// ---- 展開サイズの上限（sub-circuit-flatten/08） ----
+
+/// spec-review 02: 修正前は 1 段 1 モジュールの 10000 段の連鎖で、定義のコピーと
+/// シミュレータ構築の再帰が stack overflow で abort していた。
+/// 定義の構築時に深さの上限で止まり、`nesting-depth-limit-exceeded` になる。
+/// （リソースにすると JSON が 1MB を超えるので、ここで組み立てる）
+#[test]
+fn ten_thousand_level_chain_reports_depth_limit_instead_of_overflow() {
+    const LEVELS: usize = 10_000;
+    let mut subs = vec![r#""c0": { "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "negative" } ], "sub_input": [[0, 0]], "sub_output": [[1, 0]] }"#.to_string()];
+    for k in 1..LEVELS {
+        subs.push(format!(
+            r#""c{k}": {{ "wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [ {{ "type": "sub", "sub_circuit": "c{}", "input": [[0, 0]], "output": [[1, 0]] }} ] }}"#,
+            k - 1
+        ));
+    }
+    let input = format!(
+        r#"{{ "wires": [], "modules": [ {{ "type": "sub", "sub_circuit": "c{}", "input": [[0, 0]], "output": [[1, 0]] }} ], "subs": {{ {} }} }}"#,
+        LEVELS - 1,
+        subs.join(", ")
+    );
+
+    let err = parse_circuit_json(&input).expect_err("must reject too deep nesting");
+    let info = err.info();
+    assert_eq!(info.code, "nesting-depth-limit-exceeded");
+    assert_eq!(info.sub_circuit_path, vec!["c64".to_string()]);
+}

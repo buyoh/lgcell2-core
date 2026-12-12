@@ -200,11 +200,30 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | `sub_input` にサブ回路内から入力ワイヤがある | `sub-input-has-incoming-wires` | `SubInputHasIncomingWires` | `sub_input <pos> must not have incoming wires within sub-circuit` |
 | モジュールの `input` または `output` が空（ポート配列が空の定義をインスタンス化した）。定義だけなら空でもよい | `module-port-empty` | `ModulePortEmpty` | `module input and output ports must both be non-empty` |
 
-`WireSrcNotFound` / `WireDstNotFound` は内部 API（`Circuit::new` 等）専用です。回路 JSON ではセルがワイヤ端点から推論されるため発生しません。
+`WireSrcNotFound` / `WireDstNotFound` と `PortCellNotFound`（コード `port-cell-not-found`、定義ポートのセルが定義の本体にない）は内部 API（`Circuit::new`、`SubCircuitDef::new` 等）専用です。回路 JSON ではセルがワイヤ端点とポートから推論されるため発生しません。
+
+### 展開サイズの上限
+
+サブ回路をすべてインライン展開した後の規模に上限があります。同じ定義を倍々に重ねると、小さな JSON から巨大な回路を作れるためです。
+
+| 項目 | 上限 | 数え方 |
+|---|---|---|
+| 展開セル数 | 1,000,000 | 本体のセル数（モジュールのポートセルを含む）＋ 各モジュールの定義の展開セル数 − 定義のポート数（定義のポートはモジュールのポートと同じセル） |
+| 展開後のワイヤ数 | 4,000,000 | 本体のワイヤ数 ＋ 各モジュールの定義の展開後のワイヤ数 |
+| インスタンス数 | 1,000,000 | 各モジュールについて 1 ＋ その定義の中のインスタンス数 |
+| ネストの深さ | 64 | モジュールを含まない本体は 0、含む本体は 1 ＋ 定義のネストの深さの最大 |
+
+| 制約 | コード | エラー種別 | メッセージ形式 |
+|---|---|---|---|
+| 展開セル数・ワイヤ数・インスタンス数のいずれかが上限を超える（cells → wires → instances の順に判定し、最初に超えた項目を報告） | `expansion-limit-exceeded` | `ExpansionLimitExceeded` | `expanded <kind> count <actual> exceeds limit <limit>`（`<kind>` は `cells` / `wires` / `instances`） |
+| ネストの深さが上限を超える | `nesting-depth-limit-exceeded` | `NestingDepthLimitExceeded` | `module nesting depth exceeds limit <limit>` |
+
+- 定義は、1 回インスタンス化したときの規模（展開セル数・ワイヤ数は定義の本体の値、インスタンス数と深さは定義自身の分の 1 を加えた値）で判定し、`sub_circuit_path` は定義名になります。ルートは本体の値で判定し、`sub_circuit_path` は空です
+- 上限値はビルド時の定数です。WASM API からは、より小さい上限を指定できます（[wasm-build.md](../wasm-build.md)）
 
 ### 検証の規則
 
-- `subs` のすべての定義を、参照されているかどうかに関わらず検証します。未使用の定義に誤りがあっても全体がエラーになります
+- `subs` のすべての定義を、参照されているかどうかに関わらず検証します。未使用の定義に誤りがあっても全体がエラーになります。展開サイズの上限も、未使用の定義に課します
 - 複数の違反がある場合に、どのエラーが報告されるかは規定しません（最初に見つかった 1 つだけを返します）
 - エラーメッセージの文言は互換性の対象外です。プログラムで判別する場合はコードを使ってください
 - `resources/tests/parse_error/*/expected.json` には、`code`（必須）、`sub_circuit_path`（省略時は空配列）、`pos`（`[x, y]`。省略時は検証しない）、`error_contains`（メッセージの固定部分、または具体値を含む部分文字列）を書きます

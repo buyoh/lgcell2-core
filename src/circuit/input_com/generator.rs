@@ -1,6 +1,7 @@
+use crate::base::CircuitError;
 use crate::circuit::{InputComponent, Pos};
 
-/// tick ごとに指定パターンで値を注入するジェネレーター。
+/// tick ごとに指定パターンで値を注入するジェネレーター。パターンは空でないことを保証する。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Generator {
     target: Pos,
@@ -9,13 +10,20 @@ pub struct Generator {
 }
 
 impl Generator {
-    /// ジェネレーターを作成する。
-    pub fn new(target: Pos, pattern: Vec<bool>, is_loop: bool) -> Self {
-        Self {
+    /// ジェネレーターを作成する。pattern が空なら `EmptyGeneratorPattern(target)` を返す。
+    ///
+    /// Bug fix (code-review 06): 以前は空パターンを検証せず、Rust API から空パターンの
+    /// ジェネレーターを作ると `value_at` が `% 0`（loop）や `len - 1` のアンダーフローで panic していた。
+    /// 空でないことを型の不変条件にする。
+    pub fn new(target: Pos, pattern: Vec<bool>, is_loop: bool) -> Result<Self, CircuitError> {
+        if pattern.is_empty() {
+            return Err(CircuitError::EmptyGeneratorPattern(target));
+        }
+        Ok(Self {
             target,
             pattern,
             is_loop,
-        }
+        })
     }
 
     /// 出力先セルを返す。

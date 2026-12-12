@@ -1,4 +1,6 @@
-use crate::circuit::Pos;
+use std::sync::Arc;
+
+use crate::circuit::{Pos, SubCircuitDef};
 
 /// インスタンス木の節点の ID。ROOT は 0。構築時の深さ優先の行きがけ順で振る。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -38,4 +40,6 @@ pub struct InstanceInfo {
     pub parent: Option<InstanceId>,
     /// 親の本体の modules[] における添字。ROOT は 0。
     pub module_index: u32,
+    /// インスタンスの定義。ROOT は None。
+    pub def: Option<Arc<SubCircuitDef>>,
 }

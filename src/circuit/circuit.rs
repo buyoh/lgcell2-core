@@ -1,28 +1,22 @@
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashSet};
 
 use crate::base::CircuitError;
 use crate::circuit::{
-    Generator, Input, InputComponent, Output, OutputComponent, Pos, ResolvedModule, Wire,
+    CircuitBody, ExpansionLimits, Generator, Input, InputComponent, ModuleInstance, Output,
+    OutputComponent, Pos, Wire,
 };
 
-/// 回路の構造定義。構築後は不変。
-/// 全セルの初期値は 0 (false) 固定。
+/// 実行できるルート回路。`CircuitBody`（セル・ワイヤ・モジュール）に入出力コンポーネントを加えたもの。
+/// 構築後は不変。全セルの初期値は 0 (false) 固定。
+///
+/// 構築時に、コンポーネントの制約と、展開サイズの上限（`ExpansionLimits::DEFAULT`）を検証する。
 #[derive(Debug, Clone)]
 pub struct Circuit {
-    /// 全セルの座標。BTreeSet により (x, y) 順でソート済み。
-    cells: BTreeSet<Pos>,
-    /// 全ワイヤ。
-    wires: Vec<Wire>,
+    body: CircuitBody,
     /// 全 Input コンポーネント。
     inputs: Vec<Input>,
     /// 全 Output コンポーネント。
     outputs: Vec<Output>,
-    /// 全モジュールインスタンス。
-    modules: Vec<ResolvedModule>,
-    /// dst でグループ化したワイヤインデックス（事前計算）。
-    incoming: HashMap<Pos, Vec<usize>>,
-    /// ソート済みセル座標リスト（事前計算）。
-    sorted_cells: Vec<Pos>,
 }
 
 impl Circuit {
@@ -31,138 +25,28 @@ impl Circuit {
         Self::with_components(cells, wires, Vec::new(), Vec::new())
     }
 
-    /// セル定義、ワイヤ定義、Input/Output コンポーネント定義、モジュール定義から回路を構築する。
+    /// セル定義、ワイヤ定義、Input/Output コンポーネント定義、モジュールから回路を構築する。
+    /// コンポーネントの target は `cells` に加える。
     pub fn with_modules(
         mut cells: BTreeSet<Pos>,
         wires: Vec<Wire>,
         inputs: Vec<Input>,
         outputs: Vec<Output>,
-        modules: Vec<ResolvedModule>,
+        modules: Vec<ModuleInstance>,
     ) -> Result<Self, CircuitError> {
-        // モジュールの入出力セルを先に cells に追加
-        // （ワイヤの端点として参照される可能性があるため）
-        for module in &modules {
-            for &pos in module.output() {
-                cells.insert(pos);
-            }
-            for &pos in module.input() {
-                cells.insert(pos);
-            }
-        }
-
-        let mut circuit = Self::with_components(cells, wires, inputs, outputs)?;
-
-        // モジュール検証
-        let input_targets: HashSet<Pos> = circuit.inputs.iter().map(|i| i.target()).collect();
-        let mut all_module_outputs: HashSet<Pos> = HashSet::new();
-
-        for module in &modules {
-            // ポート列制約: input
-            Self::validate_port_column(module.input())?;
-            // ポート列制約: output
-            Self::validate_port_column(module.output())?;
-
-            // output の x > input の x
-            if !module.input().is_empty() && !module.output().is_empty() {
-                let input_x = module.input()[0].x;
-                let output_x = module.output()[0].x;
-                if output_x <= input_x {
-                    return Err(CircuitError::ModuleOutputBeforeInput {
-                        in_x: input_x,
-                        out_x: output_x,
-                    });
-                }
-            }
-
-            // 出力セルに入力ワイヤがないこと
-            for &pos in module.output() {
-                if circuit
-                    .incoming
-                    .get(&pos)
-                    .map(|v| !v.is_empty())
-                    .unwrap_or(false)
-                {
-                    return Err(CircuitError::ModuleOutputHasIncomingWires(pos));
-                }
-            }
-
-            // 出力セルが Input コンポーネントのターゲットでないこと
-            for &pos in module.output() {
-                if input_targets.contains(&pos) {
-                    return Err(CircuitError::ModuleOutputIsInputTarget(pos));
-                }
-            }
-
-            // 出力セル間の重複チェック
-            for &pos in module.output() {
-                if !all_module_outputs.insert(pos) {
-                    return Err(CircuitError::DuplicateModuleOutput(pos));
-                }
-            }
-        }
-
-        circuit.modules = modules;
-        Ok(circuit)
-    }
-
-    /// セル定義とワイヤ定義、Input/Output コンポーネント定義から回路を構築する。
-    pub fn with_components(
-        mut cells: BTreeSet<Pos>,
-        wires: Vec<Wire>,
-        inputs: Vec<Input>,
-        outputs: Vec<Output>,
-    ) -> Result<Self, CircuitError> {
-        let mut seen_pairs: HashSet<(Pos, Pos)> = HashSet::new();
-
-        for wire in &wires {
-            if wire.src == wire.dst {
-                return Err(CircuitError::SelfLoop {
-                    src: wire.src,
-                    dst: wire.dst,
-                });
-            }
-
-            if !cells.contains(&wire.src) {
-                return Err(CircuitError::WireSrcNotFound(wire.src));
-            }
-
-            if !cells.contains(&wire.dst) {
-                return Err(CircuitError::WireDstNotFound(wire.dst));
-            }
-
-            if !seen_pairs.insert((wire.src, wire.dst)) {
-                return Err(CircuitError::DuplicateWire {
-                    src: wire.src,
-                    dst: wire.dst,
-                });
-            }
-        }
-
-        let mut incoming: HashMap<Pos, Vec<usize>> = HashMap::new();
-        for (idx, wire) in wires.iter().enumerate() {
-            incoming.entry(wire.dst).or_default().push(idx);
-        }
+        cells.extend(inputs.iter().map(|i| i.target()));
+        cells.extend(outputs.iter().map(|o| o.target()));
+        let body = CircuitBody::new(cells, wires, modules)?;
 
         let mut input_targets: HashSet<Pos> = HashSet::new();
         for input in &inputs {
             let target = input.target();
-            if incoming.get(&target).map(|v| !v.is_empty()).unwrap_or(false) {
+            if !body.incoming_indices(target).is_empty() {
                 return Err(CircuitError::InputTargetHasIncomingWires(target));
             }
-
             if !input_targets.insert(target) {
                 return Err(CircuitError::DuplicateInputTarget(target));
             }
-
-            match input {
-                Input::Generator(generator) => {
-                    if generator.pattern().is_empty() {
-                        return Err(CircuitError::EmptyGeneratorPattern(target));
-                    }
-                }
-            }
-
-            cells.insert(target);
         }
 
         let mut output_targets: HashSet<Pos> = HashSet::new();
@@ -171,29 +55,33 @@ impl Circuit {
             if !output_targets.insert(target) {
                 return Err(CircuitError::DuplicateOutputTarget(target));
             }
-
-            match output {
-                Output::Tester(tester) => {
-                    if tester.expected().is_empty() {
-                        return Err(CircuitError::EmptyTesterPattern(target));
-                    }
-                }
-            }
-
-            cells.insert(target);
         }
 
-        let sorted_cells = cells.iter().copied().collect::<Vec<_>>();
+        for module in body.modules() {
+            for &pos in module.output().as_slice() {
+                if input_targets.contains(&pos) {
+                    return Err(CircuitError::ModuleOutputIsInputTarget(pos));
+                }
+            }
+        }
+
+        ExpansionLimits::DEFAULT.check(body.expanded())?;
 
         Ok(Self {
-            cells,
-            wires,
+            body,
             inputs,
             outputs,
-            modules: Vec::new(),
-            incoming,
-            sorted_cells,
         })
+    }
+
+    /// セル定義とワイヤ定義、Input/Output コンポーネント定義から回路を構築する。
+    pub fn with_components(
+        cells: BTreeSet<Pos>,
+        wires: Vec<Wire>,
+        inputs: Vec<Input>,
+        outputs: Vec<Output>,
+    ) -> Result<Self, CircuitError> {
+        Self::with_modules(cells, wires, inputs, outputs, Vec::new())
     }
 
     /// セル定義とワイヤ定義、ジェネレーター定義から回路を構築する。
@@ -210,14 +98,19 @@ impl Circuit {
         Self::with_components(cells, wires, inputs, Vec::new())
     }
 
+    /// 回路の構造（セル・ワイヤ・モジュール）を返す。
+    pub fn body(&self) -> &CircuitBody {
+        &self.body
+    }
+
     /// 全セルの座標一覧を返す。
     pub fn cells(&self) -> &BTreeSet<Pos> {
-        &self.cells
+        self.body.cells()
     }
 
     /// 全ワイヤを返す。
     pub fn wires(&self) -> &[Wire] {
-        &self.wires
+        self.body.wires()
     }
 
     /// 全 Input コンポーネントを返す。
@@ -225,9 +118,9 @@ impl Circuit {
         &self.inputs
     }
 
-    /// 全モジュールインスタンスを返す。
-    pub fn modules(&self) -> &[ResolvedModule] {
-        &self.modules
+    /// 全モジュールを返す。
+    pub fn modules(&self) -> &[ModuleInstance] {
+        self.body.modules()
     }
 
     /// 全 Output コンポーネントを返す。
@@ -237,30 +130,12 @@ impl Circuit {
 
     /// 伝搬順にソート済みのセル一覧を返す。
     pub fn sorted_cells(&self) -> &[Pos] {
-        &self.sorted_cells
+        self.body.sorted_cells()
     }
 
     /// 指定セルに入るワイヤインデックス一覧を返す。
     pub fn incoming_indices(&self, dst: Pos) -> &[usize] {
-        self.incoming.get(&dst).map(Vec::as_slice).unwrap_or(&[])
-    }
-
-    /// ポート列制約を検証する（クレート内でパーサーのサブ回路検証からも使う）。
-    /// 全ポートが同一 x 座標で、配列順に y が 1 ずつ増加することをチェック。
-    /// 空配列は違反としない。違反した場合は最初に規則を破ったポートを返す。
-    pub(crate) fn validate_port_column(ports: &[Pos]) -> Result<(), CircuitError> {
-        let Some(first) = ports.first() else {
-            return Ok(());
-        };
-        // Bug fix: 以前は `ports[0].y + i as i32` で期待値を計算しており、
-        // i32 の境界付近の座標で debug では overflow の panic、release ではラップして
-        // 連続していないポート列を受理していた。隣接要素の差を i64 で比較する。
-        for pair in ports.windows(2) {
-            if pair[1].x != first.x || i64::from(pair[1].y) - i64::from(pair[0].y) != 1 {
-                return Err(CircuitError::InvalidPortColumn(pair[1]));
-            }
-        }
-        Ok(())
+        self.body.incoming_indices(dst)
     }
 }
 

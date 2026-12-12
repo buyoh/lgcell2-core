@@ -292,3 +292,34 @@ tests:
     type: parse_error
     path: parse_error/module_port_empty_output
     comment: "出力ポート配列が空の定義のインスタンス化を拒否（以前は黙って一度も評価されなかった）"
+
+  # === 展開サイズの上限（sub-circuit-flatten/08, spec-review 02） ===
+  - name: validation_expansion_limit_cells
+    type: parse_error
+    path: parse_error/expansion_limit_cells
+    comment: "1 段に 2 インスタンスの倍々のネストで、展開セル数が上限を超えた最初の定義を拒否"
+
+  - name: validation_expansion_limit_root
+    type: parse_error
+    path: parse_error/expansion_limit_root
+    comment: "定義はそれぞれ上限以下で、ルートに並べて初めて展開セル数が上限を超える"
+
+  - name: validation_expansion_limit_wires
+    type: parse_error
+    path: parse_error/expansion_limit_wires
+    comment: "セル数より先に展開後のワイヤ数が上限を超える"
+
+  - name: validation_expansion_limit_instances
+    type: parse_error
+    path: parse_error/expansion_limit_instances
+    comment: "内部セル 1 個の倍々のネストで、セル数より先にインスタンス数が上限を超える"
+
+  - name: validation_nesting_depth_limit
+    type: parse_error
+    path: parse_error/nesting_depth_limit
+    comment: "65 段の連鎖（ルートから使わない定義）はネストの深さの上限 64 を超える"
+
+  - name: sub_circuit_nesting_depth_at_limit
+    type: simulation
+    path: simulation/sub_circuit/nesting_depth_at_limit
+    comment: "深さちょうど 64 の連鎖は受理され、シミュレーションできる"
