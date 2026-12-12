@@ -32,6 +32,11 @@ impl TesterVerifier {
     /// tick `observed_tick` の完了時点の値 `values` を、`outputs`（`new` と同じもの）の期待値と比べ、
     /// 不一致を返す。
     pub fn verify(&self, outputs: &[Output], values: &[bool], observed_tick: u64) -> Vec<TesterResult> {
+        debug_assert_eq!(
+            outputs.len(),
+            self.cells.len(),
+            "verify() must receive the same outputs as new()"
+        );
         let mut mismatches = Vec::new();
         for (output, &index) in outputs.iter().zip(&self.cells) {
             match output {

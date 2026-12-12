@@ -36,13 +36,14 @@ struct TestCase {
 }
 
 /// simulation 型テストの `check.json` のケース名を、書かれた順に返す。
-pub fn case_names(test_dir: &str) -> Vec<String> {
+/// 読み込み・パースの失敗は、原因のファイルを含むメッセージで返す。
+pub fn case_names(test_dir: &str) -> Result<Vec<String>, String> {
     let check_path = format!("resources/tests/{}/check.json", test_dir);
     let check_content = std::fs::read_to_string(&check_path)
-        .unwrap_or_else(|e| panic!("Failed to read {}: {}", check_path, e));
+        .map_err(|e| format!("Failed to read {}: {}", check_path, e))?;
     let check: CheckFile = serde_json::from_str(&check_content)
-        .unwrap_or_else(|e| panic!("Failed to parse {}: {}", check_path, e));
-    check.cases.into_iter().map(|case| case.name).collect()
+        .map_err(|e| format!("Failed to parse {}: {}", check_path, e))?;
+    Ok(check.cases.into_iter().map(|case| case.name).collect())
 }
 
 /// シミュレーション型テストケースを実行する

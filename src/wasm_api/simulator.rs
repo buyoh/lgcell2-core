@@ -87,7 +87,8 @@ impl WasmSimulator {
         }
     }
 
-    /// 現在の tick 番号を返す（JavaScript `BigInt`）。
+    /// 完了した tick 数を返す（JavaScript `BigInt`。tick 番号ではない）。
+    /// 次に実行する tick の番号でもある。初期状態は 0。
     #[wasm_bindgen(js_name = "currentTick", getter)]
     pub fn current_tick(&self) -> u64 {
         // Bug fix: 以前は u32 を返し、内部の u64 を `as u32` で黙って切り捨てていたため、
