@@ -57,7 +57,7 @@ Negative ワイヤを 2 本束ねることで NAND ゲートを構成できま�
 |---|---|
 | [cli.md](cli.md) | コマンドラインの使い方（通常モード） |
 | [view-mode.md](view-mode.md) | ビューモード（`--view`）の使い方 |
-| [wasm-build.md](wasm-build.md) | WASM ビルドと WASM API |
+| [wasm-build.md](wasm-build.md) | WASM のビルドとテスト |
 
 ## 仕様ドキュメント
 
@@ -65,3 +65,4 @@ Negative ワイヤを 2 本束ねることで NAND ゲートを構成できま�
 |---|---|
 | [spec/circuit-json.md](spec/circuit-json.md) | 回路 JSON ファイルの仕様 |
 | [spec/sub-circuit.md](spec/sub-circuit.md) | サブ回路（再利用可能な回路テンプレート）の仕様 |
+| [spec/wasm-api.md](spec/wasm-api.md) | WASM API（`simulate`、`WasmSimulator`、入出力の型、エラー）の仕様 |

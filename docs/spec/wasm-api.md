@@ -1,0 +1,140 @@
+# WASM API
+
+`lgcell2-core` を WASM（`wasm` feature）でビルドしたときに JavaScript から使える API の仕様です。ビルドとテストの方法は [wasm-build.md](../wasm-build.md) を参照してください。
+
+`src/wasm_api/` で定義されます。TypeScript の型定義はビルド後の `pkg/lgcell2_core.d.ts` に出力されます。
+
+- ステートレス API: `simulate`（`src/wasm_api/legacy.rs`）
+- ステートフル API: `WasmSimulator`（`src/wasm_api/simulator.rs`、型は `src/wasm_api/types.rs`）
+
+エラーはいずれも例外（`Error`）としてスローされます。
+
+tick の値は、API によって意味が違います（用語は [index.md の「tick の数え方」](../index.md#tick-の数え方)）。
+
+| 値 | 意味 |
+|---|---|
+| `simulate` の戻り値の `ticks[].tick` | tick 番号（0 始まり。その要素が表す tick） |
+| `WasmSimulator.run()` の戻り値の `tick`、`currentTick` | 完了 tick 数（初期状態は 0、tick 0 の完了後は 1） |
+| `simulate` の `ticks`、`run()` の `ticks` | 実行する tick の数 |
+
+tick 番号・tick 数を表す値（`simulate` の `ticks`、`run` の `ticks`、`currentTick`、`WasmTickResult.tick`）はすべて `bigint` です。`number` を渡すと `TypeError` になります（ただし文字列や真偽値は `BigInt` に変換されて受け付けられるため、主な防御は TypeScript の型定義です）。
+
+## `simulate(circuit_json: string, ticks: bigint): string`
+
+回路 JSON を受け取り、シミュレーション結果 JSON を返します。`ticks` は `BigInt` で渡します。
+
+- `circuit_json` — 回路定義 JSON 文字列（[回路 JSON 仕様](circuit-json.md) 参照）
+- `ticks` — シミュレーションする tick 数（`BigInt`）
+- 戻り値 — シミュレーション結果 JSON 文字列
+- 結果全体を文字列で返すため、出力 JSON が 256 MiB（268,435,456 バイト）を超える場合は例外（`output-limit-exceeded`）をスローします。明らかに超える tick 数は実行せずに拒否し、それ以外は書き出しながら数えて、超えた時点で止めます。出力 JSON は 1 tick あたり 50 バイト程度と、1 セルあたり 20 バイト程度です。大きな tick 数を実行する場合は `WasmSimulator` を使います
+- エラー時は例外をスローします
+
+```javascript
+const result = simulate(circuitJson, 3n);
+const parsed = JSON.parse(result);
+// parsed.ticks: Array — 各 tick のセル状態
+// parsed.ticks[0].tick === 0
+```
+
+## `WasmSimulator`
+
+回路を保持し、tick 単位またはセル単位（ステップ）で実行できるステートフルなシミュレータです。
+
+```javascript
+const sim = WasmSimulator.fromJson(circuitJson);
+const result = sim.run(3n);          // 3 tick 実行して最終状態を返す（bigint）
+console.log(result.tick, sim.currentTick);
+
+// UI をブロックしないよう、少しずつ進める
+const step = sim.runSteps(1000);
+if (!step.completed) {
+  // setTimeout 等で再度 runSteps を呼ぶ
+}
+
+sim.setCell(0, 0, true);
+const value = sim.getCell(1, 0);
+
+// 毎フレームの描画には型付き配列を使う（セルの数だけ JS オブジェクトを作らない）
+const positions = sim.getCellPositions(); // Int32Array [x0, y0, x1, y1, ...]。構築後に 1 回取得すればよい
+const values = sim.getValues();           // Uint8Array [v0, v1, ...]（0 / 1）
+sim.free();
+```
+
+### 構築
+
+| API | 説明 |
+|---|---|
+| `new WasmSimulator(input: CircuitJson, limits?: WasmExpansionLimits)` | 回路 JSON と同じ形の JS オブジェクトから構築する |
+| `WasmSimulator.fromJson(circuitJson: string, limits?: WasmExpansionLimits)` | 回路 JSON 文字列（[回路 JSON 仕様](circuit-json.md)）から構築する |
+
+- 2 つの構築方法は、同じ DTO（`CircuitJson`）・同じ変換・同じエラーコードを使います。違いは入力の形と、`json` エラーの `line` / `column` が `fromJson` だけで設定されることです
+- `limits` で展開サイズの上限（[回路 JSON 仕様の「展開サイズの上限」](circuit-json.md#展開サイズの上限)）を引き下げられます。`{ cells?: number, wires?: number, instances?: number, depth?: number }` で、省略した項目と、ビルド時の上限を超える値はビルド時の上限になります（引き上げはできません）。値は 0 以上の安全な整数（`Number.MAX_SAFE_INTEGER` 以下。`depth` は 2^32 未満）で指定します。負の数・小数・`Infinity` などは `json` エラーです
+
+### 実行・状態
+
+| API | 説明 |
+|---|---|
+| `run(ticks: bigint): WasmTickResult` | 指定 tick 数を実行し、最終状態を返す。`runSteps()` で tick の途中（`isUpdating`）なら、最初の 1 tick は残りのセルだけを処理して完了させる |
+| `runSteps(maxSteps: number): WasmStepRunResult` | 最大 `maxSteps` セル分だけ処理を進める。1 ステップはサブ回路を展開した後のセル 1 個（モジュールの内部セルも 1 個ずつ数える）なので、1 回の呼び出しのコストは `maxSteps` に比例する。tick が完了した時点で止まり `completed: true` を返す |
+| `currentTick: bigint`（読み取り専用） | 完了した tick 数 |
+| `isUpdating: boolean`（読み取り専用） | tick の途中かどうか。`true` の間、`getState()` / `getValues()` / `getCell()` は前 tick の値を含む |
+| `getState(): WasmCellState[]` | 全セルの状態を返す。呼ぶたびにセルの数だけ JS オブジェクトを作るので、毎フレーム取得する用途では `getValues()` を使う |
+| `getCellPositions(): Int32Array` | ルート回路のセルの座標を `[x0, y0, x1, y1, ...]` で返す。順序は処理順（座標の辞書順）。回路は不変なので、構築後に 1 回取得すればよい |
+| `getValues(): Uint8Array` | `getCellPositions()` と同じ順のセルの値（0 / 1）。`getState()` と同じく、直近に完了した tick の値 |
+| `getCell(x: number, y: number): boolean \| undefined` | 指定セルの値を返す。セルがなければ `undefined` |
+| `getInstanceCell(path: string, x: number, y: number): boolean \| undefined` | インスタンスパス（例: `"adder0/ha1"`。空文字列はルート。[sub-circuit.md](sub-circuit.md#インスタンス名とインスタンスパス)）が指すインスタンスの、定義のローカル座標のセルの値を返す。値は直近に完了した tick のもの。セルがなければ `undefined`、パスがどのインスタンスも指さないなら例外（`unknown-instance`） |
+| `setCell(x: number, y: number, value: boolean): void` | 指定セルの値を設定する（入力注入用）。現在の値と前 tick の値の両方を設定する。ワイヤで駆動されるセルの値は次の tick で再計算されるが、そのセルを入力元とする遅延ワイヤは設定した値を読む（順序回路の初期状態に使える）。存在しないセルなら例外（`unknown-cell`）、tick の途中（`isUpdating`）なら例外（`set-cell-while-updating`） |
+| `free(): void` | wasm 側のメモリを解放する |
+
+### 入力型
+
+回路 JSON（[スキーマ v2](circuit-json.md#スキーマ)）と同じ形です。TS の型名は JS のオブジェクトを表します（JSON 文字列ではありません）。
+
+| 型 | フィールド |
+|---|---|
+| `CircuitJson` | `wires: WireJson[]`、`components?: ComponentJson[]`、`modules?: ModuleJson[]`、`defs?: Record<string, DefJson>`。旧スキーマのフィールド（`input` / `output` / `subs` / `generators` / `testers` / `sub_circuits`）は `never` で、値が `undefined` でもキーがあればエラーになる |
+| `WireJson` | `src: [number, number]`、`dst: [number, number]`、`kind: WireKindJson`（`"positive" \| "negative"`） |
+| `ComponentJson` | `{ type: "generator"; target: [number, number]; pattern: string; loop?: boolean }` または `{ type: "tester"; target: [number, number]; expected: string; loop?: boolean; instance?: string }` |
+| `ModuleJson` | `name?: string`、`def: string`、`in: [number, number][]`、`out: [number, number][]` |
+| `DefJson` | `wires: WireJson[]`、`in: [number, number][]`、`out: [number, number][]`、`modules?: ModuleJson[]` |
+| `WasmExpansionLimits` | `cells?: number`、`wires?: number`、`instances?: number`、`depth?: number` |
+
+tester（`type: "tester"`）も指定できますが、検証結果は WASM の出力に含まれません。
+
+### 戻り値型
+
+| 型 | フィールド |
+|---|---|
+| `WasmTickResult` | `tick: bigint`（完了 tick 数。`currentTick` と同じ）、`cells: WasmCellState[]` |
+| `WasmStepRunResult` | `steps_executed: number`、`ticks_completed: number`（0 または 1）、`completed: boolean` |
+| `WasmCellState` | `x: number`、`y: number`、`value: boolean` |
+
+## エラー
+
+`simulate`、`WasmSimulator` の `constructor` / `fromJson()` / `setCell()` / `getInstanceCell()` は、失敗すると `Error` インスタンスを throw します。`message` に加えて、[構造化されたエラー情報](circuit-json.md#構造化されたエラー情報) と同じプロパティを持ちます。TypeScript では、生成される `.d.ts` がエクスポートする `WasmErrorInfo` を使い、`Error & WasmErrorInfo` として扱えます。
+
+```typescript
+// 生成される WasmErrorInfo
+interface WasmErrorInfo {
+  code: string;                    // 安定したエラーコード（例: "self-loop"）
+  message: string;                 // 文言は互換性の対象外
+  sub_circuit_path: string[];      // 定義名（外側から）
+  pos: [number, number] | null;    // 関係するセル（サブ回路内なら定義内の座標）
+  line: number | null;             // JSON エラーの行（1 始まり）。JSON 文字列の入力のときだけ
+  column: number | null;           // 行頭からのバイト数（EOF では 0 もありうる）
+}
+```
+
+```javascript
+try {
+  simulate(circuitJson, 3n);
+} catch (e) {
+  if (e.code === "self-loop") {
+    // e.pos のセルを強調する、など
+  }
+}
+```
+
+コードの一覧は [spec/circuit-json.md の「制約とエラー」](circuit-json.md#制約とエラー) を参照してください。ほかに、シミュレーション出力 JSON の生成失敗（`output`）、`setCell()` で存在しないセルを指定した場合（`unknown-cell`）、tick の途中に `setCell()` を呼んだ場合（`set-cell-while-updating`）、`simulate` の出力が大きすぎる場合（`output-limit-exceeded`）、`getInstanceCell()` のパスがどのインスタンスも指さない場合（`unknown-instance`）があります。
+
+型付きコンストラクタ（`new WasmSimulator(input)`）で、`input` が型定義に合わない（必須フィールドの欠落など）場合も、コード `json` のエラーになります（`line` / `column` は `null`）。

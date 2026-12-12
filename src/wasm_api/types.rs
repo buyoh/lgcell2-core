@@ -47,7 +47,7 @@ pub struct WasmCellState {
 }
 
 /// tick 実行後の結果。
-/// `tick` は JavaScript では `bigint`。
+/// `tick` は完了した tick 数（`currentTick` と同じ。tick 番号ではない）で、JavaScript では `bigint`。
 //
 // Bug fix: 以前は `large_number_types_as_bigints` を指定しておらず、`tick` は JS の
 // `number` になっていた。serde-wasm-bindgen の既定の設定では 2^53 − 1 を超える u64 は

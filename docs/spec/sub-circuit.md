@@ -98,7 +98,7 @@
 | 使い方 | 説明 |
 |---|---|
 | tester の `instance`（[circuit-json.md](circuit-json.md#tester)） | インスタンスの中のセルを検証する |
-| WASM の `getInstanceCell(path, x, y)`（[wasm-build.md](../wasm-build.md)） | インスタンスの中のセルの値を読む（直近に完了した tick の値） |
+| WASM の `getInstanceCell(path, x, y)`（[wasm-api.md](wasm-api.md)） | インスタンスの中のセルの値を読む（直近に完了した tick の値） |
 
 ```json
 {
@@ -247,14 +247,4 @@ View モード（`--view`）は `modules` を含む回路に未対応です。�
 
 ## WASM API
 
-WASM API では、JSON 文字列（`WasmSimulator.fromJson()`）と、同じ形の JS オブジェクト（`new WasmSimulator(input: CircuitJson)`）の両方でサブ回路を利用できます。どちらも同じ変換を通り、同じエラーコードになります（[wasm-build.md](../wasm-build.md)）。
-
-### API の動作
-
-| メソッド | サブ回路の影響 |
-|---|---|
-| `run()` / `runSteps()` | サブ回路を含む場合も正常に動作。`runSteps()` の 1 ステップは展開後のセル 1 個 |
-| `getState()` / `getValues()` / `getCellPositions()` / `getCell()` | ルート回路のセルのみ返す（モジュールの内部セルは不可視） |
-| `getInstanceCell(path, x, y)` | インスタンスパスが指すインスタンスの、定義のローカル座標のセルの値を返す。名前のないモジュールは指せない |
-| `setCell()` | ルート回路のセルのみ設定可能 |
-| `currentTick` | ルート回路の tick カウント |
+WASM API では、JSON 文字列（`WasmSimulator.fromJson()`）と、同じ形の JS オブジェクト（`new WasmSimulator(input: CircuitJson)`）の両方でサブ回路を利用できます。どちらも同じ変換を通り、同じエラーコードになります。サブ回路を含む回路でも API は同じで、サブ回路の扱いは上の「[外部 API とサブ回路](#外部-api-とサブ回路)」のとおりです。各 API の仕様は [wasm-api.md](wasm-api.md) を参照してください。

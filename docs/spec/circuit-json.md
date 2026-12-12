@@ -4,7 +4,7 @@
 
 ## 概要
 
-回路 JSON（スキーマ v2）は、ワイヤ・コンポーネント（generator / tester）・モジュール・定義で構成されます。WASM の型付きコンストラクタ（`new WasmSimulator(input)`）も、同じ形の JS オブジェクトを受け取ります（[wasm-build.md](../wasm-build.md)）。
+回路 JSON（スキーマ v2）は、ワイヤ・コンポーネント（generator / tester）・モジュール・定義で構成されます。WASM の型付きコンストラクタ（`new WasmSimulator(input)`）も、同じ形の JS オブジェクトを受け取ります（[wasm-api.md](wasm-api.md)）。
 
 セルは明示的に定義しません。次の座標から自動的に登録されます。
 
@@ -156,7 +156,7 @@
 
 回路 JSON は以下の制約を満たす必要があります。違反した場合はエラーになります。
 
-- **コード**は、エラーを判別するための安定した文字列です（kebab-case）。互換性の対象で、variant 名やメッセージが変わっても変えません。Rust では `code()`、CLI では `error[<code>]`（[cli.md](../cli.md#エラー)）、WASM では throw される値の `code` プロパティ（[wasm-build.md](../wasm-build.md#エラー)）で得られます
+- **コード**は、エラーを判別するための安定した文字列です（kebab-case）。互換性の対象で、variant 名やメッセージが変わっても変えません。Rust では `code()`、CLI では `error[<code>]`（[cli.md](../cli.md#エラー)）、WASM では throw される値の `code` プロパティ（[wasm-api.md](wasm-api.md#エラー)）で得られます
 - **エラー種別**は Rust の variant 名です（`ParseError::` / `CircuitError::` / `FormatError::` を省略）。コードと違い、互換性の対象ではありません
 - **メッセージ形式**の `<pos>` は `(x, y)` 形式の座標、`<name>` などはその他の可変部分です
 - `defs.<name>` の中で見つかったエラーは、`CircularDependency` と JSON の構文・スキーマエラー（`Json`）を除き、すべて `InSubCircuit { name, source }` に包まれ、メッセージの先頭に `in sub-circuit '<name>': ` が付きます。表のエラー種別は、包まれる前（`source` 側）の種別です。Rust からは `ParseError::innermost()` で取り出せます。コードも内側のエラーのものになり、定義名は構造化されたエラー情報の `sub_circuit_path` に入ります
@@ -173,7 +173,7 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | `pos` | `[x, y]` または `null` | 関係するセル。下表のメッセージ形式に `<pos>` を含むエラーで設定され、ワイヤのエラーは `src` です。`sub_circuit_path` が空でなければ、最も内側の定義の座標系の値です |
 | `line` / `column` | 数値または `null` | `json` エラーの位置（serde_json の値）。`line` は 1 始まりの行、`column` は行頭からの**バイト数**で、ファイル末尾のエラーでは 0 になることがあります。JSON 文字列を入力したときだけ設定され、WASM の型付きコンストラクタ（JS オブジェクトの入力）では `null` です |
 
-シミュレーション中のエラーとして、存在しないセルを指定した場合の `unknown-cell`（`SimulationError::UnknownCell`。`pos` はそのセル）と、tick の途中（更新中）にセルの値を設定した場合の `set-cell-while-updating`（`SimulationError::SetCellWhileUpdating`。`pos` はそのセル）、WASM の `simulate` で出力が大きすぎる場合の `output-limit-exceeded`（`SimulationError::OutputLimitExceeded`。[wasm-build.md](../wasm-build.md)）、インスタンスのセルの読み取り（`getInstanceCell`）でパスがどのインスタンスも指さない場合の `unknown-instance`（`SimulationError::UnknownInstance`）があります。
+シミュレーション中のエラーとして、存在しないセルを指定した場合の `unknown-cell`（`SimulationError::UnknownCell`。`pos` はそのセル）と、tick の途中（更新中）にセルの値を設定した場合の `set-cell-while-updating`（`SimulationError::SetCellWhileUpdating`。`pos` はそのセル）、WASM の `simulate` で出力が大きすぎる場合の `output-limit-exceeded`（`SimulationError::OutputLimitExceeded`。[wasm-api.md](wasm-api.md)）、インスタンスのセルの読み取り（`getInstanceCell`）でパスがどのインスタンスも指さない場合の `unknown-instance`（`SimulationError::UnknownInstance`）があります。
 
 ### JSON の構文・スキーマ
 
@@ -264,7 +264,7 @@ tester の重複は、`instance` と `target` の組で判定します。定義�
 | ネストの深さが上限を超える | `nesting-depth-limit-exceeded` | `NestingDepthLimitExceeded` | `module nesting depth exceeds limit <limit>` |
 
 - 定義は、1 回インスタンス化したときの規模（展開セル数・ワイヤ数は定義の本体の値、インスタンス数と深さは定義自身の分の 1 を加えた値）で判定し、`sub_circuit_path` は定義名になります。ルートは本体の値で判定し、`sub_circuit_path` は空です
-- 上限値はビルド時の定数です。WASM API からは、より小さい上限を指定できます（[wasm-build.md](../wasm-build.md)）
+- 上限値はビルド時の定数です。WASM API からは、より小さい上限を指定できます（[wasm-api.md](wasm-api.md)）
 
 ### 検証の規則
 
@@ -365,7 +365,7 @@ NOT ゲートの入力に generator で `0, 1` を与え、出力が `1, 0` に�
 
 ## シミュレーション出力
 
-CLI の通常モード（[cli.md](../cli.md)）と、WASM の旧 API `simulate`（[wasm-build.md](../wasm-build.md)）は、シミュレーション結果を次の JSON で返します。
+CLI の通常モード（[cli.md](../cli.md)）と、WASM の旧 API `simulate`（[wasm-api.md](wasm-api.md)）は、シミュレーション結果を次の JSON で返します。
 
 ```json
 { "ticks": [ { "tick": 0, "cells": { "0,0": 0, "1,0": 1 } } ] }
