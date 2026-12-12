@@ -138,7 +138,7 @@ sim.free();
 | API | 説明 |
 |---|---|
 | `run(ticks: bigint): WasmTickResult` | 指定 tick 数を実行し、最終状態を返す |
-| `runSteps(maxSteps: number): WasmStepRunResult` | 最大 `maxSteps` セル分だけ処理を進める。tick が完了した時点で止まり `completed: true` を返す |
+| `runSteps(maxSteps: number): WasmStepRunResult` | 最大 `maxSteps` セル分だけ処理を進める。1 ステップはサブ回路を展開した後のセル 1 個（モジュールの内部セルも 1 個ずつ数える）なので、1 回の呼び出しのコストは `maxSteps` に比例する。tick が完了した時点で止まり `completed: true` を返す |
 | `currentTick: bigint`（読み取り専用） | 完了した tick 数 |
 | `isUpdating: boolean`（読み取り専用） | tick の途中かどうか。`true` の間、`getState()` / `getCell()` は前 tick の値を含む |
 | `getState(): WasmCellState[]` | 全セルの状態を返す |

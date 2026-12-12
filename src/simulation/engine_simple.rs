@@ -1,35 +1,34 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use crate::base::SimulationError;
-use crate::circuit::{Circuit, InputComponent, Output, Pos};
+use crate::circuit::flat::{CellAddr, FlatCellKind, FlatCircuit, flatten};
+use crate::circuit::{Circuit, InputComponent, Output, OutputComponent, Pos};
 use crate::simulation::engine::{OutputFormat, Simulator, StepResult, TesterResult, TickOutput};
 
-
 /// 中断可能シミュレーションエンジン。
+///
+/// 構築時に回路を `FlatCircuit`（サブ回路をインライン展開した回路）に変換し、
+/// 展開セルを 1 個ずつ（`step()`）処理する。外部 API はルートのセルだけを扱う。
 ///
 /// tick 内の途中状態（`cell_index > 0`）を「更新中」と呼ぶ。
 /// 更新中は一部のフィールドが不完全な値を持つため、
 /// 状態の読み取りには注意が必要。
 #[derive(Debug, Clone)]
 pub struct SimulatorSimple {
-    /// 回路定義。不変。更新中でも常に有効。
+    /// ルート回路。外部 API（circuit()、tester、generator）用。不変。
     circuit: Circuit,
-    /// 前 tick の全セル値。sorted_cells() と同じ順序でインデックスされる。
+    /// 展開済みの回路。不変。
+    flat: FlatCircuit,
+    /// 展開セルの前 tick の値（処理順で添字づけ）。
     prev_cell_values: Vec<bool>,
-    /// 全セルの現在値。sorted_cells() と同じ順序でインデックスされる。
+    /// 展開セルの現在の値（処理順で添字づけ）。
     cell_values: Vec<bool>,
-    /// Pos → cell_values インデックスの逆引きマップ。不変。
-    cell_pos_to_index: HashMap<Pos, usize>,
+    /// circuit.inputs() と同じ順の、generator の target の展開セル。不変。
+    input_cells: Vec<usize>,
     tick: u64,
     cell_index: usize,
     last_output: TickOutput,
     output_format: OutputFormat,
-    /// モジュールごとの子 Simulator。
-    sub_simulators: Vec<SimulatorSimple>,
-    /// モジュール出力セルのインデックス集合。step() で通常処理をスキップする。
-    module_output_cells: HashSet<usize>,
-    /// 最初の出力セルインデックス → モジュールインデックス。サブ回路評価のトリガー。
-    module_triggers: HashMap<usize, usize>,
 }
 
 impl SimulatorSimple {
@@ -42,44 +41,23 @@ impl SimulatorSimple {
     /// 出力形式を指定してシミュレータを構築する。
     /// 構築直後は更新完了状態（`is_updating() == false`）。
     pub fn with_output_format(circuit: Circuit, output_format: OutputFormat) -> Self {
-        let cell_count = circuit.sorted_cells().len();
-        let cell_pos_to_index = circuit
-            .sorted_cells()
+        let flat = flatten(&circuit);
+        let cell_count = flat.len();
+        let input_cells = circuit
+            .inputs()
             .iter()
-            .enumerate()
-            .map(|(index, &pos)| (pos, index))
-            .collect::<HashMap<_, _>>();
-
-        // モジュール関連の事前計算
-        let mut sub_simulators = Vec::new();
-        let mut module_output_cells = HashSet::new();
-        let mut module_triggers = HashMap::new();
-
-        for (module_idx, module) in circuit.modules().iter().enumerate() {
-            sub_simulators.push(SimulatorSimple::new(module.circuit().clone()));
-
-            // 出力セルのインデックスを登録
-            let mut first_output_idx: Option<usize> = None;
-            for &pos in module.output() {
-                if let Some(&idx) = cell_pos_to_index.get(&pos) {
-                    module_output_cells.insert(idx);
-                    if first_output_idx.is_none() || idx < first_output_idx.unwrap() {
-                        first_output_idx = Some(idx);
-                    }
-                }
-            }
-
-            // 最初の出力セル → モジュールインデックスのトリガー
-            if let Some(trigger_idx) = first_output_idx {
-                module_triggers.insert(trigger_idx, module_idx);
-            }
-        }
+            .map(|input| {
+                flat.root_index(input.target())
+                    .expect("generator target must be a root cell")
+            })
+            .collect();
 
         let mut simulator = Self {
             circuit,
+            flat,
             prev_cell_values: vec![false; cell_count],
             cell_values: vec![false; cell_count],
-            cell_pos_to_index,
+            input_cells,
             tick: 0,
             cell_index: 0,
             last_output: TickOutput {
@@ -87,9 +65,6 @@ impl SimulatorSimple {
                 cells: HashMap::new(),
             },
             output_format,
-            sub_simulators,
-            module_output_cells,
-            module_triggers,
         };
         // 初期出力は build_output() で構築する（出力形式ごとの構築ロジックを 1 箇所にまとめる）。
         // 構築直後は全セルが false、tick は未実行（None）なので、以前の個別の初期化と同じ結果になる。
@@ -97,13 +72,14 @@ impl SimulatorSimple {
         simulator
     }
 
+    /// 展開済みの回路を返す。不変であるため更新中でも安全。
+    pub fn flat(&self) -> &FlatCircuit {
+        &self.flat
+    }
+
     fn apply_inputs(&mut self) {
-        for input in self.circuit.inputs() {
-            let value = input.value_at(self.tick);
-            let target = input.target();
-            if let Some(&index) = self.cell_pos_to_index.get(&target) {
-                self.cell_values[index] = value;
-            }
+        for (input, &index) in self.circuit.inputs().iter().zip(&self.input_cells) {
+            self.cell_values[index] = input.value_at(self.tick);
         }
     }
 
@@ -117,57 +93,35 @@ impl SimulatorSimple {
         self.tick += 1;
     }
 
-    /// モジュールを評価し、親の cell_values に出力値を反映する。
-    fn evaluate_module(&mut self, module_index: usize) {
-        let module = &self.circuit.modules()[module_index];
-
-        // 1. 親の入力値をサブ回路に注入
-        for i in 0..module.input().len() {
-            let parent_idx = self.cell_pos_to_index[&module.input()[i]];
-            let parent_value = self.cell_values[parent_idx];
-            let sub_pos = module.sub_input()[i];
-            // set_cell は cell_values と prev_cell_values の両方を更新
-            let sub_sim = &mut self.sub_simulators[module_index];
-            if let Some(&sub_idx) = sub_sim.cell_pos_to_index.get(&sub_pos) {
-                sub_sim.cell_values[sub_idx] = parent_value;
-                sub_sim.prev_cell_values[sub_idx] = parent_value;
-            }
-        }
-
-        // 2. サブ回路を 1 tick 実行
-        self.sub_simulators[module_index].tick();
-
-        // 3. サブ回路の出力値を親に反映
-        let module = &self.circuit.modules()[module_index];
-        for j in 0..module.output().len() {
-            let sub_pos = module.sub_output()[j];
-            let sub_sim = &self.sub_simulators[module_index];
-            let sub_value = if let Some(&sub_idx) = sub_sim.cell_pos_to_index.get(&sub_pos) {
-                sub_sim.cell_values[sub_idx]
-            } else {
-                false
-            };
-            let parent_idx = self.cell_pos_to_index[&module.output()[j]];
-            self.cell_values[parent_idx] = sub_value;
+    /// 展開セル i の今 tick の値を計算する。
+    fn compute_cell(&self, i: usize) -> bool {
+        match self.flat.kind(i) {
+            // 入力コンポーネント対象セルは apply_inputs() で既に値が設定されている
+            FlatCellKind::External => self.cell_values[i],
+            FlatCellKind::Held => self.prev_cell_values[i],
+            FlatCellKind::Computed => self.flat.incoming(i).iter().any(|wire| {
+                let src = wire.src as usize;
+                let src_value = if wire.delayed {
+                    self.prev_cell_values[src]
+                } else {
+                    self.cell_values[src]
+                };
+                wire.propagate(src_value)
+            }),
         }
     }
 
     fn build_output(&self, tick: Option<u64>) -> TickOutput {
+        let root_values = self
+            .circuit
+            .sorted_cells()
+            .iter()
+            .zip(self.flat.root_cells())
+            .map(|(&pos, &index)| (pos, self.cell_values[index as usize]));
         let cells = match &self.output_format {
-            OutputFormat::AllCell => self
-                .circuit
-                .sorted_cells()
-                .iter()
-                .enumerate()
-                .map(|(index, &pos)| (pos, self.cell_values[index]))
-                .collect(),
-            OutputFormat::ViewPort(rects) => self
-                .circuit
-                .sorted_cells()
-                .iter()
-                .enumerate()
-                .filter(|(_, pos)| rects.iter().any(|rect| rect.contains(**pos)))
-                .map(|(index, &pos)| (pos, self.cell_values[index]))
+            OutputFormat::AllCell => root_values.collect(),
+            OutputFormat::ViewPort(rects) => root_values
+                .filter(|(pos, _)| rects.iter().any(|rect| rect.contains(*pos)))
                 .collect(),
         };
 
@@ -186,53 +140,16 @@ impl Simulator for SimulatorSimple {
         // `sorted_cells()[cell_idx]` が index out of bounds で panic していた
         // （WASM ではトラップし、wasm-bindgen の借用フラグが残ってオブジェクトがリークする）。
         // 評価するセルが無いので、何も変化しない tick として即座に完了させる。
-        if self.circuit.sorted_cells().is_empty() {
+        if self.flat.is_empty() {
             self.complete_tick();
             return StepResult::TickComplete;
         }
 
-        let cell_idx = self.cell_index;
-        let cell = self.circuit.sorted_cells()[cell_idx];
-
-        // 1. モジュール評価トリガーチェック
-        if let Some(&module_index) = self.module_triggers.get(&cell_idx) {
-            self.evaluate_module(module_index);
-        }
-
-        // 2. セル値の計算
-        if self.module_output_cells.contains(&cell_idx) {
-            // モジュール出力セル: evaluate_module で設定済み。何もしない。
-        } else {
-            let incoming = self.circuit.incoming_indices(cell);
-            if incoming.is_empty() {
-                // 入力コンポーネント対象セルは apply_inputs() で既に値が設定されている。
-                // それ以外の入力なしセルのみ前 tick の値を引き継ぐ。
-                if !self.circuit.inputs().iter().any(|i| i.target() == cell) {
-                    self.cell_values[cell_idx] = self.prev_cell_values[cell_idx];
-                }
-            } else {
-                let mut next_value = false;
-                for &wire_index in incoming {
-                    let wire = &self.circuit.wires()[wire_index];
-                    let src_value = if wire.dst < wire.src {
-                        let src_idx = self.cell_pos_to_index[&wire.src];
-                        self.prev_cell_values[src_idx]
-                    } else {
-                        let src_idx = self.cell_pos_to_index[&wire.src];
-                        self.cell_values[src_idx]
-                    };
-
-                    next_value = next_value || wire.propagate(src_value);
-                    if next_value {
-                        break;
-                    }
-                }
-                self.cell_values[cell_idx] = next_value;
-            }
-        }
+        let i = self.cell_index;
+        self.cell_values[i] = self.compute_cell(i);
 
         self.cell_index += 1;
-        if self.cell_index >= self.circuit.sorted_cells().len() {
+        if self.cell_index >= self.flat.len() {
             self.complete_tick();
             StepResult::TickComplete
         } else {
@@ -255,7 +172,10 @@ impl Simulator for SimulatorSimple {
             match output {
                 Output::Tester(tester) => {
                     if let Some(expected) = tester.expected_at(observed_tick) {
-                        let index = self.cell_pos_to_index[&tester.target()];
+                        let index = self
+                            .flat
+                            .root_index(output.target())
+                            .expect("tester target must be a root cell");
                         let actual = self.cell_values[index];
                         if actual != expected {
                             mismatches.push(TesterResult {
@@ -278,12 +198,14 @@ impl Simulator for SimulatorSimple {
         &self.circuit
     }
 
-    /// 指定セルの値を更新する。
+    /// 指定セルの値を更新する。ルートのセルだけを指定できる。
+    ///
+    /// モジュールの出力ポートは、定義の出力ポートと同じ展開セルなので、
+    /// 定義の中のワイヤからも書き込んだ値が見える（インライン展開と同じ動作）。
     fn set_cell(&mut self, pos: Pos, value: bool) -> Result<(), SimulationError> {
         let index = self
-            .cell_pos_to_index
-            .get(&pos)
-            .copied()
+            .flat
+            .root_index(pos)
             .ok_or(SimulationError::UnknownCell(pos))?;
         self.cell_values[index] = value;
         self.prev_cell_values[index] = value;
@@ -318,12 +240,12 @@ impl Simulator for SimulatorSimple {
         self.tick
     }
 
-    /// 現在 tick 内で次に処理されるセルを返す。
+    /// 現在 tick 内で次に処理される展開セルを返す。
     ///
     /// 更新中は次の step() で処理されるセルを返す。
     /// 更新完了状態では最初のセルを返す（次の tick の先頭）。
-    fn current_cell(&self) -> Option<Pos> {
-        self.circuit.sorted_cells().get(self.cell_index).copied()
+    fn current_cell(&self) -> Option<CellAddr> {
+        (self.cell_index < self.flat.len()).then(|| self.flat.addr(self.cell_index))
     }
 
     /// 出力形式を変更する。即時反映したい場合は `replay_tick()` を呼ぶ。

@@ -505,6 +505,16 @@ fn resolve_module(
         ));
     }
 
+    // Bug fix: 以前はポート配列が空の定義もインスタンス化でき、出力が空のモジュールは
+    // 評価のトリガー（最初の出力セル）がないため、黙って一度も評価されなかった。
+    // フラット展開では、内部セルを差し込む位置（最初の出力セルの直前）が決まらない。
+    // また入力が空だと、定義の入力ポートとネストしたモジュールの出力の重なりを
+    // 帯制約で防げない（docs-ai/task/sub-circuit-flatten/03「セルの同一視」）。
+    // ポート配列が空のモジュールのインスタンス化をエラーにする（spec-review 07 の決定）。
+    if input.is_empty() || output.is_empty() {
+        return Err(ParseError::Circuit(CircuitError::ModulePortEmpty));
+    }
+
     Ok(ResolvedModule::new(
         resolved_sub.circuit.clone(),
         input,

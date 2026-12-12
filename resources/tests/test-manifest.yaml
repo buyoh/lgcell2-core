@@ -261,3 +261,34 @@ tests:
     type: simulation
     path: simulation/sub_circuit/sub_circuit_band_one_sided
     comment: "ポート配列が片側だけ空の定義では、もう片側の境界だけが課される"
+
+  # === フラット展開（sub-circuit-flatten Step 1） ===
+  - name: sub_circuit_delayed_wire_module
+    type: simulation
+    path: simulation/sub_circuit/sub_circuit_delayed_wire_module
+    comment: "定義内の遅延ワイヤ（出力ポート → 内部セル）を含むモジュール。inline 版と同じ期待値"
+
+  - name: sub_circuit_delayed_wire_inline
+    type: simulation
+    path: simulation/sub_circuit/sub_circuit_delayed_wire_inline
+    comment: "sub_circuit_delayed_wire_module を手でインライン展開した回路。同じ期待値で等価性を確認する"
+
+  - name: sub_circuit_latch_independent_state
+    type: simulation
+    path: simulation/sub_circuit/sub_circuit_latch_independent_state
+    comment: "同じ順序回路の定義を 2 つのモジュールで使い、状態が独立していること"
+
+  - name: sub_circuit_deep_nesting_chain
+    type: simulation
+    path: simulation/sub_circuit/sub_circuit_deep_nesting_chain
+    comment: "3 段のネストと、モジュールの出力が別のモジュールの入力になる連鎖"
+
+  - name: validation_module_port_empty_input
+    type: parse_error
+    path: parse_error/module_port_empty_input
+    comment: "入力ポート配列が空の定義のインスタンス化を拒否（定義だけなら受理: sub_circuit_band_one_sided）"
+
+  - name: validation_module_port_empty_output
+    type: parse_error
+    path: parse_error/module_port_empty_output
+    comment: "出力ポート配列が空の定義のインスタンス化を拒否（以前は黙って一度も評価されなかった）"

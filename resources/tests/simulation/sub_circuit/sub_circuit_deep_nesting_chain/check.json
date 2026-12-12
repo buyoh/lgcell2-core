@@ -1,0 +1,12 @@
+{
+  "ticks": 4,
+  "cases": [
+    {
+      "name": "three_levels_and_module_chain",
+      "expected": {
+        "2,0": false,
+        "3,0": true
+      }
+    }
+  ]
+}

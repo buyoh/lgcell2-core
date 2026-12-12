@@ -1,0 +1,4 @@
+{
+  "error_contains": "must both be non-empty",
+  "code": "module-port-empty"
+}

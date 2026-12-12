@@ -1,6 +1,7 @@
 pub mod builder;
 pub mod circuit;
 pub mod component;
+pub mod flat;
 pub mod input_com;
 pub mod module;
 pub mod output_com;

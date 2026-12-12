@@ -1,0 +1,7 @@
+{
+  "error_contains": "must both be non-empty",
+  "code": "module-port-empty",
+  "sub_circuit_path": [
+    "outer"
+  ]
+}

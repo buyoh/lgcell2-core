@@ -1,0 +1,40 @@
+{
+  "wires": [],
+  "modules": [
+    {
+      "type": "sub",
+      "sub_circuit": "source",
+      "input": [],
+      "output": [
+        [
+          5,
+          0
+        ]
+      ]
+    }
+  ],
+  "subs": {
+    "source": {
+      "wires": [
+        {
+          "src": [
+            0,
+            0
+          ],
+          "dst": [
+            1,
+            0
+          ],
+          "kind": "negative"
+        }
+      ],
+      "sub_input": [],
+      "sub_output": [
+        [
+          1,
+          0
+        ]
+      ]
+    }
+  }
+}

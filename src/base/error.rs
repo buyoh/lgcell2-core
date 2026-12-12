@@ -71,6 +71,9 @@ pub enum CircuitError {
         "cell {0} in sub-circuit must lie after all sub_input ports and before all sub_output ports (lexicographic order)"
     )]
     SubCellOutsideBand(crate::base::Pos),
+
+    #[error("module input and output ports must both be non-empty")]
+    ModulePortEmpty,
 }
 
 /// Errors that occur during format conversion (wire kind, pattern, etc.).
@@ -173,6 +176,7 @@ impl CircuitError {
             CircuitError::SubOutputBeforeSubInput { .. } => "sub-output-before-sub-input",
             CircuitError::SubInputHasIncomingWires(_) => "sub-input-has-incoming-wires",
             CircuitError::SubCellOutsideBand(_) => "sub-cell-outside-band",
+            CircuitError::ModulePortEmpty => "module-port-empty",
         }
     }
 
@@ -204,7 +208,8 @@ impl CircuitError {
             CircuitError::ModuleOutputBeforeInput { .. }
             | CircuitError::SubInputCountMismatch { .. }
             | CircuitError::SubOutputCountMismatch { .. }
-            | CircuitError::SubOutputBeforeSubInput { .. } => None,
+            | CircuitError::SubOutputBeforeSubInput { .. }
+            | CircuitError::ModulePortEmpty => None,
         }
     }
 }

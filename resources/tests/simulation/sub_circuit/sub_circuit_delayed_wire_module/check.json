@@ -1,0 +1,39 @@
+{
+  "ticks": 4,
+  "cases": [
+    {
+      "name": "not_set_before_input_rises",
+      "ticks": 1,
+      "expected": {
+        "6,0": false,
+        "7,0": false
+      }
+    },
+    {
+      "name": "set_when_input_rises",
+      "ticks": 2,
+      "expected": {
+        "6,0": true,
+        "7,0": true
+      }
+    },
+    {
+      "name": "holds_after_input_falls",
+      "expected": {
+        "6,0": true,
+        "7,0": true
+      }
+    },
+    {
+      "name": "initially_set_output_port_is_held",
+      "ticks": 1,
+      "initial": {
+        "6,0": true
+      },
+      "expected": {
+        "6,0": true,
+        "7,0": true
+      }
+    }
+  ]
+}

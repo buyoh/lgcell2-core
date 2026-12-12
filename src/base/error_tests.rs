@@ -29,6 +29,7 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
         (CircuitError::SubOutputBeforeSubInput { in_x: 0, out_x: 0 }, "sub-output-before-sub-input"),
         (CircuitError::SubInputHasIncomingWires(p()), "sub-input-has-incoming-wires"),
         (CircuitError::SubCellOutsideBand(p()), "sub-cell-outside-band"),
+        (CircuitError::ModulePortEmpty, "module-port-empty"),
     ];
     let format = [
         (FormatError::InvalidWireKind("x".into()), "invalid-wire-kind"),

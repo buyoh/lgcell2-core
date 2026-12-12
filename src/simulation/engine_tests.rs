@@ -464,8 +464,11 @@ impl Simulator for SnapshotCacheProbeSimulator {
         self.tick
     }
 
-    fn current_cell(&self) -> Option<Pos> {
-        Some(Pos::new(0, 0))
+    fn current_cell(&self) -> Option<crate::circuit::flat::CellAddr> {
+        Some(crate::circuit::flat::CellAddr::new(
+            crate::circuit::flat::InstanceId::ROOT,
+            Pos::new(0, 0),
+        ))
     }
 
     fn set_output_format(&mut self, _output_format: OutputFormat) {}
@@ -528,7 +531,7 @@ impl Simulator for StopAfterTicksSimulator {
         self.inner.current_tick()
     }
 
-    fn current_cell(&self) -> Option<Pos> {
+    fn current_cell(&self) -> Option<crate::circuit::flat::CellAddr> {
         self.inner.current_cell()
     }
 

@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use crate::base::{Rect, SimulationError};
+use crate::circuit::flat::CellAddr;
 use crate::circuit::{Circuit, Pos};
 
 /// `Simulator::step()` の戻り値。
@@ -65,8 +66,9 @@ pub trait Simulator {
     /// 完了した tick 数を返す。
     fn current_tick(&self) -> u64;
 
-    /// 現在 tick 内で次に処理されるセルを返す。
-    fn current_cell(&self) -> Option<Pos>;
+    /// 現在 tick 内で次に処理される展開セルを返す。
+    /// サブ回路の内部セルはルートの座標で表せないため、`CellAddr`（インスタンスとローカル座標）で返す。
+    fn current_cell(&self) -> Option<CellAddr>;
 
     /// 出力形式を変更する。
     fn set_output_format(&mut self, output_format: OutputFormat);

@@ -1,0 +1,67 @@
+{
+  "wires": [],
+  "subs": {
+    "sink": {
+      "wires": [
+        {
+          "src": [
+            0,
+            0
+          ],
+          "dst": [
+            1,
+            0
+          ],
+          "kind": "positive"
+        }
+      ],
+      "sub_input": [
+        [
+          0,
+          0
+        ]
+      ],
+      "sub_output": []
+    },
+    "outer": {
+      "wires": [
+        {
+          "src": [
+            0,
+            0
+          ],
+          "dst": [
+            1,
+            0
+          ],
+          "kind": "positive"
+        }
+      ],
+      "sub_input": [
+        [
+          0,
+          0
+        ]
+      ],
+      "sub_output": [
+        [
+          2,
+          0
+        ]
+      ],
+      "modules": [
+        {
+          "type": "sub",
+          "sub_circuit": "sink",
+          "input": [
+            [
+              1,
+              0
+            ]
+          ],
+          "output": []
+        }
+      ]
+    }
+  }
+}

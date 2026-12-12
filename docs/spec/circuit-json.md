@@ -198,6 +198,7 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | モジュール出力セルが generator target と重なる | `module-output-is-input-target` | `ModuleOutputIsInputTarget` | `module output <pos> must not be an input component target` |
 | モジュール出力セルが複数モジュール間で重複 | `duplicate-module-output` | `DuplicateModuleOutput` | `duplicate module output: <pos>` |
 | `sub_input` にサブ回路内から入力ワイヤがある | `sub-input-has-incoming-wires` | `SubInputHasIncomingWires` | `sub_input <pos> must not have incoming wires within sub-circuit` |
+| モジュールの `input` または `output` が空（ポート配列が空の定義をインスタンス化した）。定義だけなら空でもよい | `module-port-empty` | `ModulePortEmpty` | `module input and output ports must both be non-empty` |
 
 `WireSrcNotFound` / `WireDstNotFound` は内部 API（`Circuit::new` 等）専用です。回路 JSON ではセルがワイヤ端点から推論されるため発生しません。
 
