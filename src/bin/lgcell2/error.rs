@@ -7,8 +7,17 @@ pub enum CliError {
     #[error("{0}")]
     InvalidArguments(String),
 
-    #[error(transparent)]
-    Io(#[from] std::io::Error),
+    /// 入力（ファイル・標準入力）の読み込みに失敗。
+    /// `input` はファイルパス、または `standard input`。
+    #[error("failed to read {input}: {source}")]
+    Read {
+        input: String,
+        source: std::io::Error,
+    },
+
+    /// 標準出力への書き込みに失敗（`BrokenPipe` は除く）。
+    #[error("failed to write output: {0}")]
+    Write(std::io::Error),
 
     #[error(transparent)]
     Parse(#[from] ParseError),
@@ -28,7 +37,7 @@ impl CliError {
         match self {
             CliError::Parse(e) => e.info(),
             CliError::InvalidArguments(m) => ErrorInfo::new("invalid-arguments", m.clone()),
-            CliError::Io(e) => ErrorInfo::new("io", e.to_string()),
+            CliError::Read { .. } | CliError::Write(_) => ErrorInfo::new("io", self.to_string()),
             CliError::Output(e) => ErrorInfo::output(e.to_string()),
             CliError::View(m) => ErrorInfo::new("view", m.clone()),
         }

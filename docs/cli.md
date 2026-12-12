@@ -31,7 +31,8 @@ lgcell2 [FILE] [-t <N> | --ticks <N>] [-v | --view] [--error-format <human|json>
 
 | 原因 | コード | メッセージの例 |
 |---|---|---|
-| ファイル・標準入力の読み込みに失敗 | `io` | OS のエラーメッセージ |
+| ファイル・標準入力の読み込みに失敗 | `io` | `failed to read circuit.json: No such file or directory (os error 2)`（標準入力なら `failed to read standard input: ...`） |
+| 標準出力への書き込みに失敗 | `io` | `failed to write output: No space left on device (os error 28)` |
 | JSON の解析・回路の検証に失敗 | [spec/circuit-json.md の「制約とエラー」](spec/circuit-json.md#制約とエラー) を参照 | 同左 |
 | `--ticks` と `--view` を同時に指定 | `invalid-arguments` | `--ticks and --view cannot be used together` |
 | `--view` で `modules` を含む回路を指定、ビューモードの端末操作に失敗 | `view` | `view mode does not support circuits with sub-circuit modules` |
@@ -50,6 +51,8 @@ lgcell2 [FILE] [-t <N> | --ticks <N>] [-v | --view] [--error-format <human|json>
   ```json
   {"code":"self-loop","message":"in sub-circuit 'bad': self-loop wire is not allowed: src=(1, 0), dst=(1, 0)","sub_circuit_path":["bad"],"pos":[1,0],"line":null,"column":null}
   ```
+
+出力の読み手が先に終了した場合（`lgcell2 ... | head -1` など、broken pipe）は、エラーを出さずに終了コード 0 で終了します。
 
 引数の書式誤り（未知のオプション、`--ticks` に数値以外など）は clap が検出し、終了コード 2 で終了します。この場合は `--error-format` に関わらず clap の形式で出力します。
 

@@ -1,6 +1,6 @@
 use lgcell2_core::parser::json::parse_circuit_json;
 
-use super::{format_error, CliError, ErrorFormat};
+use super::{CliError, ErrorFormat, format_error};
 
 fn self_loop_error() -> CliError {
     let json = r#"{"wires":[{"src":[0,0],"dst":[0,0],"kind":"positive"}]}"#;
@@ -30,7 +30,6 @@ fn json_format_is_single_line_error_info() {
 fn cli_specific_errors_have_codes() {
     let cases = [
         (CliError::InvalidArguments("x".into()), "invalid-arguments"),
-        (CliError::Io(std::io::Error::other("x")), "io"),
         (CliError::View("x".into()), "view"),
     ];
     for (err, code) in cases {
@@ -39,4 +38,22 @@ fn cli_specific_errors_have_codes() {
     }
     let output_err = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
     assert_eq!(CliError::Output(output_err).info().code, "output");
+}
+
+/// 12-cli-io-error-handling: 読み込みエラーにファイルパスが含まれず、どの入力の問題か分からなかった。
+#[test]
+fn read_error_message_names_the_input() {
+    let from_file = CliError::Read {
+        input: "dir/circuit.json".into(),
+        source: std::io::Error::other("x"),
+    };
+    assert_eq!(from_file.info().code, "io");
+    assert_eq!(
+        from_file.info().message,
+        "failed to read dir/circuit.json: x"
+    );
+
+    let write = CliError::Write(std::io::Error::other("x"));
+    assert_eq!(write.info().code, "io");
+    assert_eq!(write.info().message, "failed to write output: x");
 }

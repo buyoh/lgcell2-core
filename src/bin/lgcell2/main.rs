@@ -6,6 +6,7 @@ use clap::Parser;
 use lgcell2_core::parser::json::{output_json_to_string, parse_circuit_json, simulate_to_output_json};
 
 mod error;
+mod output;
 mod view;
 
 use error::{format_error, CliError, ErrorFormat};
@@ -30,13 +31,26 @@ struct Cli {
     error_format: ErrorFormat,
 }
 
-fn read_input(file: Option<PathBuf>) -> Result<String, std::io::Error> {
-    if let Some(path) = file {
-        fs::read_to_string(path)
-    } else {
-        let mut buf = String::new();
-        io::stdin().read_to_string(&mut buf)?;
-        Ok(buf)
+/// 入力を読み込む。
+///
+/// Bug fix: 以前は io::Error をそのまま返しており、`No such file or directory (os error 2)`
+/// のように、どの入力の問題かが分からなかった。エラーに入力名（パスまたは standard input）を付ける。
+fn read_input(file: Option<PathBuf>) -> Result<String, CliError> {
+    match file {
+        Some(path) => fs::read_to_string(&path).map_err(|source| CliError::Read {
+            input: path.display().to_string(),
+            source,
+        }),
+        None => {
+            let mut buf = String::new();
+            io::stdin()
+                .read_to_string(&mut buf)
+                .map_err(|source| CliError::Read {
+                    input: "standard input".to_string(),
+                    source,
+                })?;
+            Ok(buf)
+        }
     }
 }
 
@@ -56,7 +70,7 @@ fn run(cli: Cli) -> Result<(), CliError> {
         let ticks = cli.ticks.unwrap_or(100);
         let output = simulate_to_output_json(circuit, ticks);
         let output_str = output_json_to_string(&output).map_err(CliError::Output)?;
-        println!("{}", output_str);
+        output::write_output(&mut io::stdout().lock(), &output_str)?;
     }
 
     Ok(())
