@@ -32,6 +32,17 @@ pub struct CircuitJson {
     #[serde(default, rename = "subs", deserialize_with = "reject_subs")]
     #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
     pub legacy_subs: Option<LegacyField>,
+    // 旧 WASM 型付き入力（WasmCircuitInput）と、さらに古い回路 JSON のフィールド。
+    // 未移行の呼び出し元が generator のない回路を黙って構築しないよう、同じく拒否する。
+    #[serde(default, rename = "generators", deserialize_with = "reject_generators")]
+    #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+    pub legacy_generators: Option<LegacyField>,
+    #[serde(default, rename = "testers", deserialize_with = "reject_testers")]
+    #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+    pub legacy_testers: Option<LegacyField>,
+    #[serde(default, rename = "sub_circuits", deserialize_with = "reject_sub_circuits")]
+    #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+    pub legacy_sub_circuits: Option<LegacyField>,
 }
 
 /// モジュール（定義を親に配置したもの）。
@@ -160,6 +171,9 @@ macro_rules! legacy_field_rejector {
 legacy_field_rejector!(reject_root_input, "input", "components");
 legacy_field_rejector!(reject_root_output, "output", "components");
 legacy_field_rejector!(reject_subs, "subs", "defs");
+legacy_field_rejector!(reject_generators, "generators", "components");
+legacy_field_rejector!(reject_testers, "testers", "components");
+legacy_field_rejector!(reject_sub_circuits, "sub_circuits", "defs");
 legacy_field_rejector!(reject_module_type, "type", "def");
 legacy_field_rejector!(reject_module_sub_circuit, "sub_circuit", "def");
 legacy_field_rejector!(reject_module_input, "input", "in");

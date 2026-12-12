@@ -138,7 +138,7 @@ sim.free();
 | `WasmSimulator.fromJson(circuitJson: string, limits?: WasmExpansionLimits)` | 回路 JSON 文字列（[回路 JSON 仕様](spec/circuit-json.md)）から構築する |
 
 - 2 つの構築方法は、同じ DTO（`CircuitJson`）・同じ変換・同じエラーコードを使います。違いは入力の形と、`json` エラーの `line` / `column` が `fromJson` だけで設定されることです
-- `limits` で展開サイズの上限（[回路 JSON 仕様の「展開サイズの上限」](spec/circuit-json.md#展開サイズの上限)）を引き下げられます。`{ cells?: number, wires?: number, instances?: number, depth?: number }` で、省略した項目と、ビルド時の上限を超える値はビルド時の上限になります（引き上げはできません）。値が負の数などで変換できなければ `json` エラーです
+- `limits` で展開サイズの上限（[回路 JSON 仕様の「展開サイズの上限」](spec/circuit-json.md#展開サイズの上限)）を引き下げられます。`{ cells?: number, wires?: number, instances?: number, depth?: number }` で、省略した項目と、ビルド時の上限を超える値はビルド時の上限になります（引き上げはできません）。値は 0 以上の安全な整数（`Number.MAX_SAFE_INTEGER` 以下。`depth` は 2^32 未満）で指定します。負の数・小数・`Infinity` などは `json` エラーです
 
 #### 実行・状態
 
@@ -161,7 +161,7 @@ sim.free();
 
 | 型 | フィールド |
 |---|---|
-| `CircuitJson` | `wires: WireJson[]`、`components?: ComponentJson[]`、`modules?: ModuleJson[]`、`defs?: Record<string, DefJson>`。旧スキーマのフィールド（`input` / `output` / `subs`）は `never` |
+| `CircuitJson` | `wires: WireJson[]`、`components?: ComponentJson[]`、`modules?: ModuleJson[]`、`defs?: Record<string, DefJson>`。旧スキーマのフィールド（`input` / `output` / `subs` / `generators` / `testers` / `sub_circuits`）は `never` で、値が `undefined` でもキーがあればエラーになる |
 | `WireJson` | `src: [number, number]`、`dst: [number, number]`、`kind: WireKindJson`（`"positive" \| "negative"`） |
 | `ComponentJson` | `{ type: "generator"; target: [number, number]; pattern: string; loop?: boolean }` または `{ type: "tester"; target: [number, number]; expected: string; loop?: boolean }` |
 | `ModuleJson` | `def: string`、`in: [number, number][]`、`out: [number, number][]` |

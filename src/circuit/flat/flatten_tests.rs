@@ -69,12 +69,12 @@ fn double_inverter_is_flattened_as_documented() {
     assert_eq!(flat.root_index(Pos::new(9, 9)), None);
 }
 
-/// 定義内の逆方向ワイヤ（出力ポート → 内部セル）は、定義のローカル座標で遅延になる。
-/// 展開セル数は、ルートのセル数と各インスタンスの内部セル数の合計になる。
+/// 定義内の逆方向ワイヤ（出力ポート → 内部セル）は遅延ワイヤになり、内部セルは
+/// 出力列の直前に差し込まれる。展開セル数は、ルートのセル数と内部セル数の合計になる。
 #[test]
-fn delay_is_decided_in_local_coordinates() {
+fn backward_wire_in_def_is_delayed() {
     // latch: in=(0,0)・out=(3,0)。内部 (1,0)・(2,0)。(3,0) → (2,0) が遅延ワイヤ。
-    // ルートでは in=(5,5)・out=(9,5) に置く。ルートの座標では (9,5) → (5,5)+α の関係は現れない。
+    // ルートでは in=(5,5)・out=(9,5) に置く。
     let circuit = parse_circuit_json(
         r#"{
           "wires": [{ "src": [0, 5], "dst": [5, 5], "kind": "positive" }],

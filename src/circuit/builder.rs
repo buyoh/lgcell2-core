@@ -67,6 +67,10 @@ impl CircuitBuilder {
 
     /// 定義の本体を構築する。コンポーネントは使わない（定義はコンポーネントを持たない）。
     pub fn build_body(self) -> Result<CircuitBody, CircuitError> {
+        debug_assert!(
+            self.inputs.is_empty() && self.outputs.is_empty(),
+            "build_body() discards components; use build() for a root circuit"
+        );
         CircuitBody::new(self.cells, self.wires, self.modules)
     }
 }

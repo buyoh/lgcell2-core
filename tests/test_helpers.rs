@@ -6,14 +6,19 @@ use lgcell2_core::parser::schema::{CircuitJson, ComponentJson};
 use lgcell2_core::simulation::{Simulator, SimulatorSimple};
 
 /// simulation 型テストの `check.json` 全体。既定の tick 数とケース一覧を持つ。
+/// 打ち間違えたキーや旧形式のキーを黙って無視しないよう、未知のキーを拒否する。
 #[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct CheckFile {
     ticks: usize,
     cases: Vec<TestCase>,
 }
 
 /// `check.json` の 1 ケース。初期値、ケース固有のコンポーネント、期待値を持つ。
+/// 打ち間違えたキー（`component` など）や旧形式のキー（`input` / `output`）でケースの一部が
+/// 黙って捨てられないよう、未知のキーを拒否する。
 #[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct TestCase {
     name: String,
     #[serde(default)]
@@ -25,11 +30,9 @@ struct TestCase {
     components: Vec<ComponentJson>,
     #[serde(default)]
     expected: BTreeMap<String, bool>,
-    /// 旧形式（スキーマ v1）のケースのキー。黙って無視しないよう、残っていたら失敗させる。
-    #[serde(default)]
-    input: Option<serde::de::IgnoredAny>,
-    #[serde(default)]
-    output: Option<serde::de::IgnoredAny>,
+    /// ケースの説明（テストでは使わない）。
+    #[serde(default, rename = "comment")]
+    _comment: Option<String>,
 }
 
 /// シミュレーション型テストケースを実行する
@@ -62,12 +65,6 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
                 case_name, test_dir
             )
         });
-
-    assert!(
-        test_case.input.is_none() && test_case.output.is_none(),
-        "case {} uses legacy keys input/output; use components",
-        case_name
-    );
 
     // 3. ケースのコンポーネントをマージし、本番と同じ経路（Circuit::try_from）で構築する
     //

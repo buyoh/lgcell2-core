@@ -206,6 +206,16 @@ const inverterCircuit = {
     },
     "legacy field in typed input",
   );
+  // 旧 WASM 型付き入力（WasmCircuitInput）の形も黙って受け付けない
+  assert.throws(
+    () => new WasmSimulator({ wires: [], generators: [{ target: [0, 0], pattern: "1" }] }),
+    (e) => {
+      assert.equal(e.code, "json");
+      assert.match(e.message, /legacy schema field 'generators'/);
+      return true;
+    },
+    "legacy WasmCircuitInput shape",
+  );
   assert.throws(
     () => new WasmSimulator({ wires: [], modules: [{ def: "missing", in: [[0, 0]], out: [[1, 0]] }] }),
     (e) => {

@@ -120,7 +120,6 @@
 
 - すべてのオブジェクトで、表にないフィールドは無視されます（エラーになりません）。ただし、次の「旧スキーマのフィールド」は例外です
 - **注意**: フィールド名を打ち間違えた場合も無視されます。省略可能なフィールド（`components`、`loop` など）を打ち間違えると、既定値が使われ、エラーにならないまま意図と違う動作になります
-- **注意**: さらに古い形式の `generators` / `testers` は無視され、入力・出力のない回路として動きます。`components` に移行してください
 - 定義（`defs.<name>`）に `components` を書いても無視されます
 
 ### 旧スキーマ（v1）のフィールド
@@ -131,6 +130,8 @@
 |---|---|---|
 | ルート | `input`、`output` | `components` |
 | ルート | `subs` | `defs` |
+| ルート | `generators`、`testers`（さらに古い回路 JSON と、旧 WASM 型付き入力） | `components` |
+| ルート | `sub_circuits`（旧 WASM 型付き入力） | `defs` |
 | `modules[]` | `type`、`sub_circuit` | `def` |
 | `modules[]` | `input`、`output` | `in`、`out` |
 | `defs.<name>` | `sub_input`、`sub_output` | `in`、`out` |

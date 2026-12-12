@@ -135,38 +135,24 @@ fn circuit_json_deserializes_without_components() {
     assert!(parsed.defs.is_empty());
 }
 
+/// 旧 WASM 型付き入力（`generators` / `sub_circuits`）とさらに古い回路 JSON（`generators` / `testers`）の
+/// フィールドは、黙って無視せず json エラーにする（未移行の呼び出し元が入力のない回路を作らないため）。
 #[test]
-fn legacy_generators_field_is_silently_ignored() {
-    let input = r#"
-    {
-      "wires": [
-        { "src": [0, 0], "dst": [1, 0], "kind": "positive" }
-      ],
-      "generators": [
-        { "target": [0, 0], "pattern": "10" }
-      ]
+fn legacy_component_and_wasm_fields_are_rejected() {
+    for (field, replacement) in [
+        ("generators", "components"),
+        ("testers", "components"),
+        ("sub_circuits", "defs"),
+    ] {
+        let input = format!(r#"{{ "wires": [], "{field}": [] }}"#);
+        let err = parse_circuit_json(&input).expect_err("legacy field must be rejected");
+        assert_eq!(err.code(), "json");
+        assert!(
+            err.to_string()
+                .contains(&format!("legacy schema field '{field}' is not supported; use '{replacement}'")),
+            "{err}"
+        );
     }
-    "#;
-
-    let circuit = parse_circuit_json(input).expect("json must parse");
-    assert!(circuit.inputs().is_empty(), "legacy generators must be ignored");
-}
-
-#[test]
-fn legacy_testers_field_is_silently_ignored() {
-    let input = r#"
-    {
-      "wires": [
-        { "src": [0, 0], "dst": [1, 0], "kind": "positive" }
-      ],
-      "testers": [
-        { "target": [1, 0], "expected": "0" }
-      ]
-    }
-    "#;
-
-    let circuit = parse_circuit_json(input).expect("json must parse");
-    assert!(circuit.outputs().is_empty(), "legacy testers must be ignored");
 }
 
 #[test]
