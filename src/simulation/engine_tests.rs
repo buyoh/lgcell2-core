@@ -712,3 +712,21 @@ fn module_empty_modules_backward_compat() {
 
     assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(true));
 }
+
+/// 01-empty-circuit-step-panic: セル数 0 の回路で step() が index out of bounds で panic していた。
+/// 何も変化しない tick として進み、tick 番号とスナップショットが通常どおり更新されることを確認する。
+#[test]
+fn empty_circuit_advances_ticks_without_panic() {
+    let mut sim = SimulatorSimple::new(make_circuit(&[], vec![]));
+
+    assert_eq!(sim.step(), StepResult::TickComplete);
+    assert_eq!(sim.current_tick(), 1);
+    assert!(!sim.is_updating());
+
+    let snapshots = sim.run_with_snapshots(2);
+    assert_eq!(snapshots.len(), 2);
+    assert_eq!(snapshots[1].tick, Some(2));
+    assert!(snapshots[1].cells.is_empty());
+    assert_eq!(sim.current_tick(), 3);
+    assert!(sim.run_with_verification(2).is_empty());
+}

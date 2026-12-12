@@ -51,6 +51,7 @@ impl WasmSimulator {
     /// tick が完了すれば `completed: true` を返す。
     /// 完了しなければ `completed: false` を返し、JS 側で
     /// `setTimeout` 後に再呼び出しすることで UI フリーズを防ぐ。
+    /// セル数 0 の回路では 1 ステップで tick が完了する（`steps_executed: 1`）。
     #[wasm_bindgen(js_name = "runSteps")]
     pub fn run_steps(&mut self, max_steps: u32) -> WasmStepRunResult {
         let mut steps_executed = 0u32;
@@ -346,6 +347,19 @@ mod tests {
         assert!(!result.completed);
         assert_eq!(result.steps_executed, 0);
         assert_eq!(result.ticks_completed, 0);
+    }
+
+    /// 01-empty-circuit-step-panic: 空キャンバス相当の回路で runSteps が panic（WASM ではトラップ）していた。
+    #[test]
+    fn empty_circuit_from_json_runs_steps() {
+        let mut sim = WasmSimulator::from_json(r#"{"wires":[]}"#).unwrap();
+        let result = sim.run_steps(10);
+        assert!(result.completed);
+        assert_eq!(result.steps_executed, 1);
+        assert_eq!(result.ticks_completed, 1);
+        assert_eq!(sim.current_tick(), 1);
+        assert!(!sim.is_updating());
+        assert_eq!(sim.run(2).tick, 3);
     }
 
     #[test]

@@ -1,0 +1,6 @@
+{
+  "ticks": 3,
+  "cases": [
+    { "name": "no_cells", "expected": {} }
+  ]
+}

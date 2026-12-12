@@ -46,6 +46,11 @@ tests:
     path: simulation/boundary/negative_coordinates
     comment: "全負座標の回路"
 
+  - name: empty_circuit
+    type: simulation
+    path: simulation/boundary/empty_circuit
+    comment: "セル数 0 の回路で tick を進めても panic しない"
+
   # === 解析エラー検知テスト ===
   - name: validation_self_loop
     type: parse_error

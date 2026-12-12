@@ -181,6 +181,16 @@ impl Simulator for SimulatorSimple {
             self.apply_inputs();
         }
 
+        // Bug fix: セル数 0 の回路（例: `{"wires":[]}` や Web UI の空キャンバス）は
+        // パーサ・Circuit ともに正しい値として受理されるが、以前は下の
+        // `sorted_cells()[cell_idx]` が index out of bounds で panic していた
+        // （WASM ではトラップし、wasm-bindgen の借用フラグが残ってオブジェクトがリークする）。
+        // 評価するセルが無いので、何も変化しない tick として即座に完了させる。
+        if self.circuit.sorted_cells().is_empty() {
+            self.complete_tick();
+            return StepResult::TickComplete;
+        }
+
         let cell_idx = self.cell_index;
         let cell = self.circuit.sorted_cells()[cell_idx];
 

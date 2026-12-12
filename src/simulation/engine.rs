@@ -43,6 +43,7 @@ pub struct TickOutput {
 /// シミュレーションエンジンの公開インターフェース。
 pub trait Simulator {
     /// 1 セル分だけ進める。中断ポイント。
+    /// セル数 0 の回路では、1 回の呼び出しで何も変化しない tick を完了し `TickComplete` を返す。
     fn step(&mut self) -> StepResult;
 
     /// 直近で完了した tick のテスター検証を行い、不一致を返す。
