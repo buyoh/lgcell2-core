@@ -1,5 +1,5 @@
 {
-  "error_contains": "sub_input",
+  "error_contains": "definition input port (0, 0) must not have incoming wires",
   "code": "sub-input-has-incoming-wires",
   "sub_circuit_path": [
     "bad_sub"

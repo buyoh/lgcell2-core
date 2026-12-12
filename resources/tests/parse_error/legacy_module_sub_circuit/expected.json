@@ -1,0 +1,4 @@
+{
+  "error_contains": "legacy schema field 'sub_circuit' is not supported; use 'def'",
+  "code": "json"
+}

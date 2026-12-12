@@ -1,6 +1,6 @@
 use serde::{Serialize, Serializer};
 
-use crate::base::{ParseError, Pos, SimulationError};
+use crate::base::{JsonError, ParseError, Pos, SimulationError};
 
 /// エラーを CLI / WASM の利用者へ返すための構造化された情報。
 ///
@@ -16,7 +16,7 @@ pub struct ErrorInfo {
     /// 最も内側のサブ回路定義の座標系での値。
     #[serde(serialize_with = "serialize_pos")]
     pub pos: Option<Pos>,
-    /// `json` エラーの位置（1 始まりの行）。
+    /// `json` エラーの位置（1 始まりの行）。JSON 文字列の入力のときだけ持つ（JS の値の入力では None）。
     pub line: Option<usize>,
     /// `json` エラーの位置（serde_json の値。行頭からのバイト数で、EOF では 0 もありうる）。
     pub column: Option<usize>,
@@ -60,7 +60,7 @@ impl ParseError {
         match current {
             ParseError::Circuit(e) => info.pos = e.pos(),
             // serde_json は位置と結び付かないエラー（I/O 等）で line = 0 を返す
-            ParseError::Json(e) if e.line() > 0 => {
+            ParseError::Json(JsonError::Text(e)) if e.line() > 0 => {
                 info.line = Some(e.line());
                 info.column = Some(e.column());
             }

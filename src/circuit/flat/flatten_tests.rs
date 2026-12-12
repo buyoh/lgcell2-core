@@ -13,17 +13,17 @@ fn double_inverter_is_flattened_as_documented() {
     let circuit = parse_circuit_json(
         r#"{
           "wires": [],
-          "modules": [{ "type": "sub", "sub_circuit": "double_inverter", "input": [[0, 0]], "output": [[1, 0]] }],
-          "subs": {
+          "modules": [{ "def": "double_inverter", "in": [[0, 0]], "out": [[1, 0]] }],
+          "defs": {
             "inverter": {
               "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
-              "sub_input": [[0, 0]], "sub_output": [[1, 0]]
+              "in": [[0, 0]], "out": [[1, 0]]
             },
             "double_inverter": {
-              "wires": [], "sub_input": [[0, 0]], "sub_output": [[3, 0]],
+              "wires": [], "in": [[0, 0]], "out": [[3, 0]],
               "modules": [
-                { "type": "sub", "sub_circuit": "inverter", "input": [[0, 0]], "output": [[1, 0]] },
-                { "type": "sub", "sub_circuit": "inverter", "input": [[1, 0]], "output": [[3, 0]] }
+                { "def": "inverter", "in": [[0, 0]], "out": [[1, 0]] },
+                { "def": "inverter", "in": [[1, 0]], "out": [[3, 0]] }
               ]
             }
           }
@@ -78,9 +78,9 @@ fn delay_is_decided_in_local_coordinates() {
     let circuit = parse_circuit_json(
         r#"{
           "wires": [{ "src": [0, 5], "dst": [5, 5], "kind": "positive" }],
-          "input": [{ "type": "generator", "target": [0, 5], "pattern": "10" }],
-          "modules": [{ "type": "sub", "sub_circuit": "latch", "input": [[5, 5]], "output": [[9, 5]] }],
-          "subs": {
+          "components": [{ "type": "generator", "target": [0, 5], "pattern": "10" }],
+          "modules": [{ "def": "latch", "in": [[5, 5]], "out": [[9, 5]] }],
+          "defs": {
             "latch": {
               "wires": [
                 { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
@@ -88,7 +88,7 @@ fn delay_is_decided_in_local_coordinates() {
                 { "src": [2, 0], "dst": [3, 0], "kind": "positive" },
                 { "src": [3, 0], "dst": [2, 0], "kind": "positive" }
               ],
-              "sub_input": [[0, 0]], "sub_output": [[3, 0]]
+              "in": [[0, 0]], "out": [[3, 0]]
             }
           }
         }"#,

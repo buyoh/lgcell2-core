@@ -1,12 +1,1 @@
-{
-  "wires": [],
-  "modules": [
-    {
-      "type": "sub",
-      "sub_circuit": "nonexistent",
-      "input": [[0, 0]],
-      "output": [[1, 0]]
-    }
-  ],
-  "subs": {}
-}
+{ "wires": [], "modules": [{ "def": "nonexistent", "in": [[0, 0]], "out": [[1, 0]] }], "defs": {} }

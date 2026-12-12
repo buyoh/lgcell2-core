@@ -55,27 +55,29 @@ pub enum CircuitError {
     )]
     InvalidPortColumn(crate::base::Pos),
 
-    #[error("sub_input count mismatch: expected {expected}, got {actual}")]
+    #[error("module input port count mismatch: definition has {expected}, module has {actual}")]
     SubInputCountMismatch { expected: usize, actual: usize },
 
-    #[error("sub_output count mismatch: expected {expected}, got {actual}")]
+    #[error("module output port count mismatch: definition has {expected}, module has {actual}")]
     SubOutputCountMismatch { expected: usize, actual: usize },
 
-    #[error("sub_output column x ({out_x}) must be greater than sub_input column x ({in_x})")]
+    #[error(
+        "definition output column x ({out_x}) must be greater than definition input column x ({in_x})"
+    )]
     SubOutputBeforeSubInput { in_x: i32, out_x: i32 },
 
-    #[error("sub_input {0} must not have incoming wires within sub-circuit")]
+    #[error("definition input port {0} must not have incoming wires within the definition")]
     SubInputHasIncomingWires(crate::base::Pos),
 
     #[error(
-        "cell {0} in sub-circuit must lie after all sub_input ports and before all sub_output ports (lexicographic order)"
+        "cell {0} in definition must lie after all input ports and before all output ports (lexicographic order)"
     )]
     SubCellOutsideBand(crate::base::Pos),
 
     #[error("module input and output ports must both be non-empty")]
     ModulePortEmpty,
 
-    #[error("port cell {0} does not exist in the sub-circuit body")]
+    #[error("port cell {0} does not exist in the definition body")]
     PortCellNotFound(crate::base::Pos),
 
     #[error("expanded {kind} count {actual} exceeds limit {limit}")]
@@ -107,12 +109,9 @@ impl std::fmt::Display for ExpansionKind {
     }
 }
 
-/// Errors that occur during format conversion (wire kind, pattern, etc.).
+/// Errors that occur during format conversion (pattern strings).
 #[derive(Debug, thiserror::Error)]
 pub enum FormatError {
-    #[error("wire kind must be positive or negative: {0}")]
-    InvalidWireKind(String),
-
     #[error("invalid pattern character: '{0}' (expected '0' or '1')")]
     InvalidPatternChar(char),
 
@@ -126,25 +125,20 @@ pub enum ParseError {
     #[error(transparent)]
     Format(#[from] FormatError),
 
+    /// JSON の構文・スキーマのエラー（コード `json`）。
     #[error(transparent)]
-    Json(#[from] serde_json::Error),
+    Json(JsonError),
 
     #[error(transparent)]
     Circuit(#[from] CircuitError),
 
-    #[error("sub-circuit not found: {0}")]
+    #[error("definition not found: {0}")]
     SubCircuitNotFound(String),
 
-    #[error("circular dependency detected in sub-circuits: {0}")]
+    #[error("circular dependency detected in definitions: {0}")]
     CircularDependency(String),
 
-    #[error("unknown module type: {0} (expected \"sub\")")]
-    UnknownModuleType(String),
-
-    #[error("module of type \"sub\" requires sub_circuit field")]
-    MissingSubCircuitField,
-
-    /// サブ回路定義 `subs.<name>` の中で見つかったエラー。
+    /// サブ回路定義 `defs.<name>` の中で見つかったエラー。
     /// `CircularDependency` と `Json` は包まない。
     #[error("in sub-circuit '{name}': {source}")]
     InSubCircuit {
@@ -162,12 +156,31 @@ impl ParseError {
         }
     }
 
-    /// `subs.<name>` の中で見つかったエラーを `InSubCircuit` で包む。
+    /// `defs.<name>` の中で見つかったエラーを `InSubCircuit` で包む。
     pub(crate) fn in_sub_circuit(name: &str, source: ParseError) -> ParseError {
         ParseError::InSubCircuit {
             name: name.to_string(),
             source: Box::new(source),
         }
+    }
+}
+
+/// JSON の構文・スキーマのエラーの中身。入力の形によって元のエラーが異なる。
+#[derive(Debug, thiserror::Error)]
+pub enum JsonError {
+    /// JSON 文字列のパースのエラー。行・列番号を持つ。
+    #[error(transparent)]
+    Text(serde_json::Error),
+
+    /// JS の値（WASM の型付き入力）のデシリアライズのエラーのメッセージ。行・列番号はない。
+    /// base 層が serde-wasm-bindgen に依存しないよう、メッセージだけを持つ。
+    #[error("{0}")]
+    Value(String),
+}
+
+impl From<serde_json::Error> for ParseError {
+    fn from(e: serde_json::Error) -> Self {
+        ParseError::Json(JsonError::Text(e))
     }
 }
 
@@ -255,7 +268,6 @@ impl FormatError {
     /// 安定したエラーコードを返す。
     pub fn code(&self) -> &'static str {
         match self {
-            FormatError::InvalidWireKind(_) => "invalid-wire-kind",
             FormatError::InvalidPatternChar(_) => "invalid-pattern-char",
             FormatError::InvalidExpectedPatternChar(_) => "invalid-expected-pattern-char",
         }
@@ -272,8 +284,6 @@ impl ParseError {
             ParseError::Circuit(e) => e.code(),
             ParseError::SubCircuitNotFound(_) => "sub-circuit-not-found",
             ParseError::CircularDependency(_) => "circular-dependency",
-            ParseError::UnknownModuleType(_) => "unknown-module-type",
-            ParseError::MissingSubCircuitField => "missing-sub-circuit-field",
             ParseError::InSubCircuit { source, .. } => source.code(),
         }
     }

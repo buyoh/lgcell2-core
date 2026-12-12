@@ -1,8 +1,4 @@
 {
-  "wires": [
-    { "src": [0, 0], "dst": [1, 0], "kind": "positive" }
-  ],
-  "output": [
-    { "type": "tester", "target": [1, 0], "expected": "1a" }
-  ]
+  "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+  "components": [{ "type": "tester", "target": [1, 0], "expected": "1a" }]
 }

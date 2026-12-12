@@ -4,15 +4,8 @@
     { "src": [0, 1], "dst": [1, 1], "kind": "positive" },
     { "src": [2, 0], "dst": [3, 0], "kind": "positive" }
   ],
-  "modules": [
-    {
-      "type": "sub",
-      "sub_circuit": "half_adder",
-      "input": [[1, 0], [1, 1]],
-      "output": [[2, 0], [2, 1]]
-    }
-  ],
-  "subs": {
+  "modules": [{ "def": "half_adder", "in": [[1, 0], [1, 1]], "out": [[2, 0], [2, 1]] }],
+  "defs": {
     "half_adder": {
       "wires": [
         { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
@@ -26,8 +19,8 @@
         { "src": [0, 1], "dst": [2, 1], "kind": "negative" },
         { "src": [2, 1], "dst": [3, 1], "kind": "negative" }
       ],
-      "sub_input": [[0, 0], [0, 1]],
-      "sub_output": [[3, 0], [3, 1]],
+      "in": [[0, 0], [0, 1]],
+      "out": [[3, 0], [3, 1]],
       "modules": []
     }
   }

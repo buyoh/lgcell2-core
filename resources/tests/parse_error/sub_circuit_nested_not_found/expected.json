@@ -1,5 +1,5 @@
 {
-  "error_contains": "in sub-circuit 'a': sub-circuit not found: b",
+  "error_contains": "in sub-circuit 'a': definition not found: b",
   "code": "sub-circuit-not-found",
   "sub_circuit_path": [
     "a"

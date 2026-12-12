@@ -1,20 +1,11 @@
 {
   "ticks": 4,
   "cases": [
-    {
-      "name": "each_instance_keeps_its_own_state",
-      "expected": {
-        "6,0": true,
-        "6,1": true
-      }
-    },
+    { "name": "each_instance_keeps_its_own_state", "expected": { "6,0": true, "6,1": true } },
     {
       "name": "setting_one_does_not_set_the_other",
       "ticks": 2,
-      "expected": {
-        "6,0": true,
-        "6,1": false
-      }
+      "expected": { "6,0": true, "6,1": false }
     }
   ]
 }

@@ -1,11 +1,8 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
-use lgcell2_core::base::ParseError;
-use lgcell2_core::circuit::{Circuit, Generator, Input, Output, Pos, Tester, Wire};
-use lgcell2_core::parser::json::{
-    parse_circuit_json, CircuitJson, InputJson, OutputJson, parse_expected_pattern, parse_pattern,
-    parse_wire_kind,
-};
+use lgcell2_core::circuit::{Circuit, Pos};
+use lgcell2_core::parser::json::parse_circuit_json;
+use lgcell2_core::parser::schema::{CircuitJson, ComponentJson};
 use lgcell2_core::simulation::{Simulator, SimulatorSimple};
 
 /// simulation 型テストの `check.json` 全体。既定の tick 数とケース一覧を持つ。
@@ -15,7 +12,7 @@ struct CheckFile {
     cases: Vec<TestCase>,
 }
 
-/// `check.json` の 1 ケース。初期値、ケース固有の Input/Output、期待値を持つ。
+/// `check.json` の 1 ケース。初期値、ケース固有のコンポーネント、期待値を持つ。
 #[derive(serde::Deserialize)]
 struct TestCase {
     name: String,
@@ -23,36 +20,16 @@ struct TestCase {
     ticks: Option<usize>,
     #[serde(default)]
     initial: BTreeMap<String, bool>,
+    /// ケース固有の generator / tester。circuit.json の components に、種類と target 単位で上書きマージする。
     #[serde(default)]
-    input: Vec<InputCaseJson>,
-    #[serde(default)]
-    output: Vec<OutputCaseJson>,
+    components: Vec<ComponentJson>,
     #[serde(default)]
     expected: BTreeMap<String, bool>,
-}
-
-/// ケース固有の Input コンポーネント。circuit.json の input と target 単位でマージする。
-#[derive(serde::Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-enum InputCaseJson {
-    Generator {
-        target: [i32; 2],
-        pattern: String,
-        #[serde(default, rename = "loop")]
-        is_loop: bool,
-    },
-}
-
-/// ケース固有の Output コンポーネント。circuit.json の output と target 単位でマージする。
-#[derive(serde::Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-enum OutputCaseJson {
-    Tester {
-        target: [i32; 2],
-        expected: String,
-        #[serde(default, rename = "loop")]
-        is_loop: bool,
-    },
+    /// 旧形式（スキーマ v1）のケースのキー。黙って無視しないよう、残っていたら失敗させる。
+    #[serde(default)]
+    input: Option<serde::de::IgnoredAny>,
+    #[serde(default)]
+    output: Option<serde::de::IgnoredAny>,
 }
 
 /// シミュレーション型テストケースを実行する
@@ -62,7 +39,7 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
     let circuit_content = std::fs::read_to_string(&circuit_path)
         .unwrap_or_else(|e| panic!("Failed to read {}: {}", circuit_path, e));
 
-    let circuit_json: CircuitJson = serde_json::from_str(&circuit_content)
+    let mut circuit_json: CircuitJson = serde_json::from_str(&circuit_content)
         .unwrap_or_else(|e| panic!("Failed to parse {}: {}", circuit_path, e));
 
     // 2. check.json を読み込みテストケースを取得
@@ -72,11 +49,12 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
 
     let check: CheckFile = serde_json::from_str(&check_content)
         .unwrap_or_else(|e| panic!("Failed to parse {}: {}", check_path, e));
+    let default_ticks = check.ticks;
 
     // ケース名に一致するテストケースを取得
     let test_case = check
         .cases
-        .iter()
+        .into_iter()
         .find(|c| c.name == case_name)
         .unwrap_or_else(|| {
             panic!(
@@ -85,19 +63,20 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
             )
         });
 
-    // 3. circuit.json の input と case.input を target 単位でマージ
-    // サブ回路モジュールを含む場合は parse_circuit_json 経由で構築
-    let circuit = if !circuit_json.modules.is_empty() || !circuit_json.subs.is_empty() {
-        parse_circuit_json(&circuit_content)
-            .unwrap_or_else(|e| panic!("Failed to parse circuit for test case {}: {}", case_name, e))
-    } else {
-        build_circuit_with_case_inputs(
-            &circuit_json,
-            &test_case.input,
-            &test_case.output,
-        )
-        .unwrap_or_else(|e| panic!("Failed to build circuit for test case {}: {}", case_name, e))
-    };
+    assert!(
+        test_case.input.is_none() && test_case.output.is_none(),
+        "case {} uses legacy keys input/output; use components",
+        case_name
+    );
+
+    // 3. ケースのコンポーネントをマージし、本番と同じ経路（Circuit::try_from）で構築する
+    //
+    // Bug fix (code-review 15): 以前はモジュールを含む回路を parse_circuit_json で構築し、
+    // ケースの input / output を黙って捨てていた。またモジュールのない回路は TryFrom を
+    // 再実装した独自の変換で構築していた。常にマージしてから Circuit::try_from を通す。
+    merge_case_components(&mut circuit_json, test_case.components);
+    let circuit = Circuit::try_from(circuit_json)
+        .unwrap_or_else(|e| panic!("Failed to build circuit for test case {}: {}", case_name, e));
 
     // 4. Simulator を作成して初期値を設定
     let mut sim = SimulatorSimple::new(circuit);
@@ -110,7 +89,7 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
     }
 
     // 5. ticks 回実行（case に指定があれば優先）
-    let ticks = test_case.ticks.unwrap_or(check.ticks) as u64;
+    let ticks = test_case.ticks.unwrap_or(default_ticks) as u64;
     let mismatches = sim.run_with_verification(ticks);
     assert!(
         mismatches.is_empty(),
@@ -137,98 +116,18 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
     }
 }
 
-fn build_circuit_with_case_inputs(
-    circuit_json: &CircuitJson,
-    case_inputs: &[InputCaseJson],
-    case_outputs: &[OutputCaseJson],
-) -> Result<Circuit, ParseError> {
-    let mut cells = BTreeSet::new();
-    let mut wires = Vec::with_capacity(circuit_json.wires.len());
-
-    for wire in &circuit_json.wires {
-        let src = Pos::new(wire.src[0], wire.src[1]);
-        let dst = Pos::new(wire.dst[0], wire.dst[1]);
-        let kind = parse_wire_kind(&wire.kind)?;
-
-        cells.insert(src);
-        cells.insert(dst);
-        wires.push(Wire::new(src, dst, kind));
+/// ケース固有のコンポーネントを、circuit.json の components に上書きマージする。
+/// 種類（generator / tester）と target が同じものは circuit.json 側を取り除き、ケース側を使う。
+/// ケース側で同じものを 2 回書いた場合は、`Circuit::try_from` が重複として拒否する。
+fn merge_case_components(circuit_json: &mut CircuitJson, case_components: Vec<ComponentJson>) {
+    fn key(c: &ComponentJson) -> (bool, [i32; 2]) {
+        (matches!(c, ComponentJson::Generator { .. }), c.target())
     }
-
-    let mut inputs_by_target: BTreeMap<Pos, Input> = BTreeMap::new();
-
-    for input in &circuit_json.input {
-        match input {
-            InputJson::Generator {
-                target,
-                pattern,
-                is_loop,
-            } => {
-                let target = Pos::new(target[0], target[1]);
-                let pattern = parse_pattern(pattern)?;
-                inputs_by_target.insert(
-                    target,
-                    Input::Generator(Generator::new(target, pattern, *is_loop)?),
-                );
-            }
-        }
-    }
-
-    for input in case_inputs {
-        match input {
-            InputCaseJson::Generator {
-                target,
-                pattern,
-                is_loop,
-            } => {
-                let target = Pos::new(target[0], target[1]);
-                let pattern = parse_pattern(pattern)?;
-                inputs_by_target.insert(
-                    target,
-                    Input::Generator(Generator::new(target, pattern, *is_loop)?),
-                );
-            }
-        }
-    }
-
-    let mut outputs_by_target: BTreeMap<Pos, Output> = BTreeMap::new();
-    for output in &circuit_json.output {
-        match output {
-            OutputJson::Tester {
-                target,
-                expected,
-                is_loop,
-            } => {
-                let target = Pos::new(target[0], target[1]);
-                let expected = parse_expected_pattern(expected)?;
-                outputs_by_target.insert(
-                    target,
-                    Output::Tester(Tester::new(target, expected, *is_loop)?),
-                );
-            }
-        }
-    }
-
-    for output in case_outputs {
-        match output {
-            OutputCaseJson::Tester {
-                target,
-                expected,
-                is_loop,
-            } => {
-                let target = Pos::new(target[0], target[1]);
-                let expected = parse_expected_pattern(expected)?;
-                outputs_by_target.insert(
-                    target,
-                    Output::Tester(Tester::new(target, expected, *is_loop)?),
-                );
-            }
-        }
-    }
-
-    let inputs = inputs_by_target.into_values().collect::<Vec<_>>();
-    let outputs = outputs_by_target.into_values().collect::<Vec<_>>();
-    Circuit::with_components(cells, wires, inputs, outputs).map_err(ParseError::from)
+    let overridden: Vec<_> = case_components.iter().map(key).collect();
+    circuit_json
+        .components
+        .retain(|c| !overridden.contains(&key(c)));
+    circuit_json.components.extend(case_components);
 }
 
 fn parse_pos(pos_str: &str) -> Pos {

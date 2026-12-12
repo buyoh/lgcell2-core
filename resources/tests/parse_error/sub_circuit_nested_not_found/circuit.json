@@ -1,38 +1,11 @@
 {
   "wires": [],
-  "subs": {
+  "defs": {
     "a": {
       "wires": [],
-      "sub_input": [
-        [
-          0,
-          0
-        ]
-      ],
-      "sub_output": [
-        [
-          1,
-          0
-        ]
-      ],
-      "modules": [
-        {
-          "type": "sub",
-          "sub_circuit": "b",
-          "input": [
-            [
-              0,
-              0
-            ]
-          ],
-          "output": [
-            [
-              1,
-              0
-            ]
-          ]
-        }
-      ]
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [{ "def": "b", "in": [[0, 0]], "out": [[1, 0]] }]
     }
   }
 }

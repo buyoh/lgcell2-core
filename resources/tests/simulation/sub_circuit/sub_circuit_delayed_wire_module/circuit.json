@@ -1,116 +1,20 @@
 {
   "wires": [
-    {
-      "src": [
-        0,
-        0
-      ],
-      "dst": [
-        2,
-        0
-      ],
-      "kind": "positive"
-    },
-    {
-      "src": [
-        6,
-        0
-      ],
-      "dst": [
-        7,
-        0
-      ],
-      "kind": "positive"
-    }
+    { "src": [0, 0], "dst": [2, 0], "kind": "positive" },
+    { "src": [6, 0], "dst": [7, 0], "kind": "positive" }
   ],
-  "input": [
-    {
-      "type": "generator",
-      "target": [
-        0,
-        0
-      ],
-      "pattern": "0100"
-    }
-  ],
-  "modules": [
-    {
-      "type": "sub",
-      "sub_circuit": "latch",
-      "input": [
-        [
-          2,
-          0
-        ]
-      ],
-      "output": [
-        [
-          6,
-          0
-        ]
-      ]
-    }
-  ],
-  "subs": {
+  "modules": [{ "def": "latch", "in": [[2, 0]], "out": [[6, 0]] }],
+  "components": [{ "type": "generator", "target": [0, 0], "pattern": "0100" }],
+  "defs": {
     "latch": {
       "wires": [
-        {
-          "src": [
-            0,
-            0
-          ],
-          "dst": [
-            1,
-            0
-          ],
-          "kind": "positive"
-        },
-        {
-          "src": [
-            1,
-            0
-          ],
-          "dst": [
-            3,
-            0
-          ],
-          "kind": "positive"
-        },
-        {
-          "src": [
-            2,
-            0
-          ],
-          "dst": [
-            3,
-            0
-          ],
-          "kind": "positive"
-        },
-        {
-          "src": [
-            3,
-            0
-          ],
-          "dst": [
-            2,
-            0
-          ],
-          "kind": "positive"
-        }
+        { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
+        { "src": [1, 0], "dst": [3, 0], "kind": "positive" },
+        { "src": [2, 0], "dst": [3, 0], "kind": "positive" },
+        { "src": [3, 0], "dst": [2, 0], "kind": "positive" }
       ],
-      "sub_input": [
-        [
-          0,
-          0
-        ]
-      ],
-      "sub_output": [
-        [
-          3,
-          0
-        ]
-      ]
+      "in": [[0, 0]],
+      "out": [[3, 0]]
     }
   }
 }

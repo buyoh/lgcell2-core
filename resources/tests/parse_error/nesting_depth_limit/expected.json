@@ -1,1 +1,5 @@
-{"error_contains": "module nesting depth exceeds limit 64", "code": "nesting-depth-limit-exceeded", "sub_circuit_path": ["c64"]}
+{
+  "error_contains": "module nesting depth exceeds limit 64",
+  "code": "nesting-depth-limit-exceeded",
+  "sub_circuit_path": ["c64"]
+}

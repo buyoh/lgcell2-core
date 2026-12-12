@@ -85,7 +85,7 @@ fn parse_generators_and_apply_default_loop_false() {
       "wires": [
         { "src": [0, 0], "dst": [1, 0], "kind": "positive" }
       ],
-      "input": [
+      "components": [
         { "type": "generator", "target": [0, 0], "pattern": "10" }
       ]
     }
@@ -109,7 +109,7 @@ fn parse_rejects_invalid_generator_pattern_char() {
       "wires": [
         { "src": [0, 0], "dst": [1, 0], "kind": "positive" }
       ],
-      "input": [
+      "components": [
         { "type": "generator", "target": [0, 0], "pattern": "10x" }
       ]
     }
@@ -123,7 +123,7 @@ fn parse_rejects_invalid_generator_pattern_char() {
 }
 
 #[test]
-fn circuit_json_deserializes_without_input() {
+fn circuit_json_deserializes_without_components() {
     let input = r#"
     {
       "wires": []
@@ -131,7 +131,8 @@ fn circuit_json_deserializes_without_input() {
     "#;
 
     let parsed: CircuitJson = serde_json::from_str(input).expect("must deserialize");
-    assert!(parsed.input.is_empty());
+    assert!(parsed.components.is_empty());
+    assert!(parsed.defs.is_empty());
 }
 
 #[test]
@@ -180,13 +181,6 @@ fn parse_expected_pattern_returns_invalid_expected_pattern_char_error() {
 }
 
 #[test]
-fn parse_wire_kind_returns_format_error() {
-    use crate::parser::json::parse_wire_kind;
-    let err = parse_wire_kind("bad").expect_err("must reject unknown kind");
-    assert!(matches!(err, crate::base::FormatError::InvalidWireKind(ref s) if s == "bad"));
-}
-
-#[test]
 fn parse_pattern_returns_invalid_pattern_char_error() {
     use crate::parser::json::parse_pattern;
     let err = parse_pattern("01a").expect_err("must reject invalid pattern char");
@@ -216,19 +210,18 @@ fn parse_sub_circuit_single_module() {
       "wires": [],
       "modules": [
         {
-          "type": "sub",
-          "sub_circuit": "inverter",
-          "input": [ [0, 0] ],
-          "output": [ [1, 0] ]
+          "def": "inverter",
+          "in": [ [0, 0] ],
+          "out": [ [1, 0] ]
         }
       ],
-      "subs": {
+      "defs": {
         "inverter": {
           "wires": [
             { "src": [0, 0], "dst": [1, 0], "kind": "negative" }
           ],
-          "sub_input": [ [0, 0] ],
-          "sub_output": [ [1, 0] ]
+          "in": [ [0, 0] ],
+          "out": [ [1, 0] ]
         }
       }
     }
@@ -262,17 +255,19 @@ fn unknown_fields_are_ignored_in_every_object() {
     let with_unknown = r#"
     {
       "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "positive", "note": "w" } ],
-      "input": [ { "type": "generator", "target": [0, 0], "pattern": "10", "lop": true, "note": 1 } ],
-      "output": [ { "type": "tester", "target": [3, 0], "expected": "01", "note": [] } ],
-      "modules": [
-        { "type": "sub", "sub_circuit": "inv", "input": [ [1, 0] ], "output": [ [3, 0] ], "note": {} }
+      "components": [
+        { "type": "generator", "target": [0, 0], "pattern": "10", "lop": true, "note": 1 },
+        { "type": "tester", "target": [3, 0], "expected": "01", "note": [] }
       ],
-      "subs": {
+      "modules": [
+        { "def": "inv", "in": [ [1, 0] ], "out": [ [3, 0] ], "note": {} }
+      ],
+      "defs": {
         "inv": {
           "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "negative", "note": "w" } ],
-          "sub_input": [ [0, 0] ],
-          "sub_output": [ [1, 0] ],
-          "input": [ { "type": "generator", "target": [0, 0], "pattern": "1" } ],
+          "in": [ [0, 0] ],
+          "out": [ [1, 0] ],
+          "components": [ { "type": "generator", "target": [0, 0], "pattern": "1" } ],
           "note": "s"
         }
       },
@@ -282,16 +277,18 @@ fn unknown_fields_are_ignored_in_every_object() {
     let without_unknown = r#"
     {
       "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "positive" } ],
-      "input": [ { "type": "generator", "target": [0, 0], "pattern": "10" } ],
-      "output": [ { "type": "tester", "target": [3, 0], "expected": "01" } ],
-      "modules": [
-        { "type": "sub", "sub_circuit": "inv", "input": [ [1, 0] ], "output": [ [3, 0] ] }
+      "components": [
+        { "type": "generator", "target": [0, 0], "pattern": "10" },
+        { "type": "tester", "target": [3, 0], "expected": "01" }
       ],
-      "subs": {
+      "modules": [
+        { "def": "inv", "in": [ [1, 0] ], "out": [ [3, 0] ] }
+      ],
+      "defs": {
         "inv": {
           "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "negative" } ],
-          "sub_input": [ [0, 0] ],
-          "sub_output": [ [1, 0] ]
+          "in": [ [0, 0] ],
+          "out": [ [1, 0] ]
         }
       }
     }
@@ -305,7 +302,7 @@ fn unknown_fields_are_ignored_in_every_object() {
     assert_eq!(a.outputs(), b.outputs());
     // 打ち間違えた `lop` は無視され、loop は既定値 false のまま
     assert!(matches!(&a.inputs()[0], crate::circuit::Input::Generator(g) if !g.is_loop()));
-    // subs.<name> の input は無視され、サブ回路の本体は同じになる
+    // defs.<name> の components（定義はコンポーネントを持たない）は無視され、定義の本体は同じになる
     assert_eq!(a.modules()[0].def().body().cells(), b.modules()[0].def().body().cells());
 
     let mut sim_a = SimulatorSimple::new(a);
@@ -320,13 +317,13 @@ fn nested_missing_sub_reports_not_found_not_cycle() {
     let input = r#"
     {
       "wires": [],
-      "subs": {
+      "defs": {
         "a": {
           "wires": [],
-          "sub_input": [ [0, 0] ],
-          "sub_output": [ [1, 0] ],
+          "in": [ [0, 0] ],
+          "out": [ [1, 0] ],
           "modules": [
-            { "type": "sub", "sub_circuit": "b", "input": [ [0, 0] ], "output": [ [1, 0] ] }
+            { "def": "b", "in": [ [0, 0] ], "out": [ [1, 0] ] }
           ]
         }
       }
@@ -339,7 +336,7 @@ fn nested_missing_sub_reports_not_found_not_cycle() {
         err.innermost(),
         crate::base::ParseError::SubCircuitNotFound(name) if name == "b"
     ));
-    assert_eq!(err.to_string(), "in sub-circuit 'a': sub-circuit not found: b");
+    assert_eq!(err.to_string(), "in sub-circuit 'a': definition not found: b");
 }
 
 fn sub_with_deps(deps: &[&str]) -> String {
@@ -347,13 +344,13 @@ fn sub_with_deps(deps: &[&str]) -> String {
         .iter()
         .map(|d| {
             format!(
-                r#"{{ "type": "sub", "sub_circuit": "{d}", "input": [ [0, 0] ], "output": [ [1, 0] ] }}"#
+                r#"{{ "def": "{d}", "in": [ [0, 0] ], "out": [ [1, 0] ] }}"#
             )
         })
         .collect::<Vec<_>>()
         .join(",");
     format!(
-        r#"{{ "wires": [], "sub_input": [ [0, 0] ], "sub_output": [ [1, 0] ], "modules": [ {modules} ] }}"#
+        r#"{{ "wires": [], "in": [ [0, 0] ], "out": [ [1, 0] ], "modules": [ {modules} ] }}"#
     )
 }
 
@@ -361,7 +358,7 @@ fn sub_with_deps(deps: &[&str]) -> String {
 fn circular_dependency_lists_only_cycle_path() {
     // a <-> b の循環と、a に依存する c（c は循環の当事者ではない）
     let input = format!(
-        r#"{{ "wires": [], "subs": {{ "a": {}, "b": {}, "c": {} }} }}"#,
+        r#"{{ "wires": [], "defs": {{ "a": {}, "b": {}, "c": {} }} }}"#,
         sub_with_deps(&["b"]),
         sub_with_deps(&["a"]),
         sub_with_deps(&["a"]),
@@ -378,7 +375,7 @@ fn circular_dependency_lists_only_cycle_path() {
 fn circular_dependency_starting_outside_cycle_is_trimmed() {
     // a は循環 b <-> c に依存するだけ。名前最小の a から辿っても、循環部分だけを報告する
     let input = format!(
-        r#"{{ "wires": [], "subs": {{ "a": {}, "b": {}, "c": {} }} }}"#,
+        r#"{{ "wires": [], "defs": {{ "a": {}, "b": {}, "c": {} }} }}"#,
         sub_with_deps(&["b"]),
         sub_with_deps(&["c"]),
         sub_with_deps(&["b"]),
@@ -393,7 +390,7 @@ fn circular_dependency_starting_outside_cycle_is_trimmed() {
 
 #[test]
 fn self_referencing_sub_reports_self_cycle() {
-    let input = format!(r#"{{ "wires": [], "subs": {{ "a": {} }} }}"#, sub_with_deps(&["a"]));
+    let input = format!(r#"{{ "wires": [], "defs": {{ "a": {} }} }}"#, sub_with_deps(&["a"]));
 
     let err = parse_circuit_json(&input).expect_err("must reject self reference");
     assert!(
@@ -403,43 +400,15 @@ fn self_referencing_sub_reports_self_cycle() {
 }
 
 #[test]
-fn unknown_module_type_is_reported() {
-    let input = r#"
-    {
-      "wires": [],
-      "modules": [ { "type": "foo", "sub_circuit": "inv", "input": [ [0, 0] ], "output": [ [1, 0] ] } ],
-      "subs": {}
-    }
-    "#;
-
-    let err = parse_circuit_json(input).expect_err("must reject unknown module type");
-    assert!(matches!(err, crate::base::ParseError::UnknownModuleType(ref t) if t == "foo"));
-}
-
-#[test]
-fn missing_sub_circuit_field_is_reported() {
-    let input = r#"
-    {
-      "wires": [],
-      "modules": [ { "type": "sub", "sub_circut": "inv", "input": [ [0, 0] ], "output": [ [1, 0] ] } ],
-      "subs": {}
-    }
-    "#;
-
-    let err = parse_circuit_json(input).expect_err("must reject missing sub_circuit");
-    assert!(matches!(err, crate::base::ParseError::MissingSubCircuitField));
-}
-
-#[test]
 fn error_in_unused_sub_is_wrapped_with_its_name() {
     let input = r#"
     {
       "wires": [],
-      "subs": {
+      "defs": {
         "bad": {
           "wires": [ { "src": [0, 0], "dst": [0, 0], "kind": "positive" } ],
-          "sub_input": [],
-          "sub_output": []
+          "in": [],
+          "out": []
         }
       }
     }
@@ -458,8 +427,8 @@ fn sub_output_before_sub_input_reports_columns() {
     let input = r#"
     {
       "wires": [],
-      "subs": {
-        "bad": { "wires": [], "sub_input": [ [2, 0] ], "sub_output": [ [1, 0] ] }
+      "defs": {
+        "bad": { "wires": [], "in": [ [2, 0] ], "out": [ [1, 0] ] }
       }
     }
     "#;
@@ -468,7 +437,7 @@ fn sub_output_before_sub_input_reports_columns() {
     assert!(matches!(err, crate::base::ParseError::InSubCircuit { ref name, .. } if name == "bad"));
     assert_eq!(
         err.to_string(),
-        "in sub-circuit 'bad': sub_output column x (1) must be greater than sub_input column x (2)"
+        "in sub-circuit 'bad': definition output column x (1) must be greater than definition input column x (2)"
     );
     assert!(matches!(
         err.innermost(),
@@ -487,10 +456,8 @@ fn documented_generator_tester_example_passes_verification() {
       "wires": [
         { "src": [0, 0], "dst": [1, 0], "kind": "negative" }
       ],
-      "input": [
-        { "type": "generator", "target": [0, 0], "pattern": "01" }
-      ],
-      "output": [
+      "components": [
+        { "type": "generator", "target": [0, 0], "pattern": "01" },
         { "type": "tester", "target": [1, 0], "expected": "10" }
       ]
     }
@@ -508,19 +475,19 @@ fn documented_generator_tester_example_passes_verification() {
 #[test]
 fn ref_errors_in_multiple_subs_report_smallest_name_first() {
     let input = format!(
-        r#"{{ "wires": [], "subs": {{ "b": {}, "a": {} }} }}"#,
+        r#"{{ "wires": [], "defs": {{ "b": {}, "a": {} }} }}"#,
         sub_with_deps(&["missing_b"]),
         sub_with_deps(&["missing_a"]),
     );
 
     let err = parse_circuit_json(&input).expect_err("must reject missing references");
-    assert_eq!(err.to_string(), "in sub-circuit 'a': sub-circuit not found: missing_a");
+    assert_eq!(err.to_string(), "in sub-circuit 'a': definition not found: missing_a");
 }
 
 #[test]
 fn build_errors_in_multiple_subs_report_smallest_name_first() {
-    let bad = r#"{ "wires": [ { "src": [0, 0], "dst": [0, 0], "kind": "positive" } ], "sub_input": [], "sub_output": [] }"#;
-    let input = format!(r#"{{ "wires": [], "subs": {{ "b": {bad}, "a": {bad} }} }}"#);
+    let bad = r#"{ "wires": [ { "src": [0, 0], "dst": [0, 0], "kind": "positive" } ], "in": [], "out": [] }"#;
+    let input = format!(r#"{{ "wires": [], "defs": {{ "b": {bad}, "a": {bad} }} }}"#);
 
     let err = parse_circuit_json(&input).expect_err("must reject self-loop");
     assert!(err.to_string().starts_with("in sub-circuit 'a': self-loop"), "{err}");
@@ -535,15 +502,15 @@ fn build_errors_in_multiple_subs_report_smallest_name_first() {
 #[test]
 fn ten_thousand_level_chain_reports_depth_limit_instead_of_overflow() {
     const LEVELS: usize = 10_000;
-    let mut subs = vec![r#""c0": { "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "negative" } ], "sub_input": [[0, 0]], "sub_output": [[1, 0]] }"#.to_string()];
+    let mut subs = vec![r#""c0": { "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "negative" } ], "in": [[0, 0]], "out": [[1, 0]] }"#.to_string()];
     for k in 1..LEVELS {
         subs.push(format!(
-            r#""c{k}": {{ "wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [ {{ "type": "sub", "sub_circuit": "c{}", "input": [[0, 0]], "output": [[1, 0]] }} ] }}"#,
+            r#""c{k}": {{ "wires": [], "in": [[0, 0]], "out": [[1, 0]], "modules": [ {{ "def": "c{}", "in": [[0, 0]], "out": [[1, 0]] }} ] }}"#,
             k - 1
         ));
     }
     let input = format!(
-        r#"{{ "wires": [], "modules": [ {{ "type": "sub", "sub_circuit": "c{}", "input": [[0, 0]], "output": [[1, 0]] }} ], "subs": {{ {} }} }}"#,
+        r#"{{ "wires": [], "modules": [ {{ "def": "c{}", "in": [[0, 0]], "out": [[1, 0]] }} ], "defs": {{ {} }} }}"#,
         LEVELS - 1,
         subs.join(", ")
     );

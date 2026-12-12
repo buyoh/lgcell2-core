@@ -3,10 +3,7 @@
   "cases": [
     {
       "name": "definitions_with_one_side_ports_are_accepted",
-      "expected": {
-        "0,0": false,
-        "1,0": true
-      }
+      "expected": { "0,0": false, "1,0": true }
     }
   ]
 }

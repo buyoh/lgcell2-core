@@ -1,0 +1,207 @@
+//! 回路 JSON（スキーマ v2）の入力モデル（DTO）。WASM の型付き入力も兼ねる。
+//!
+//! wasm feature のときは Tsify を derive し、TS の型定義を出力する（型定義のためだけで、
+//! `from_wasm_abi` は付けない。WASM 側は `JsValue` で受け取り、自分で変換する）。
+//! スキーマは docs/spec/circuit-json.md を参照。
+
+use std::collections::HashMap;
+
+use serde::{Deserialize, Deserializer};
+
+/// 回路 JSON（スキーマ v2）のルート。WASM の型付き入力も兼ねる。
+#[derive(Debug, Default, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(tsify_next::Tsify), tsify(hashmap_as_object))]
+pub struct CircuitJson {
+    pub wires: Vec<WireJson>,
+    /// generator / tester。
+    #[serde(default)]
+    pub components: Vec<ComponentJson>,
+    #[serde(default)]
+    pub modules: Vec<ModuleJson>,
+    /// 定義のマップ。キーの重複はエラー（コード `json`）。
+    #[serde(default, deserialize_with = "deserialize_defs")]
+    pub defs: HashMap<String, DefJson>,
+
+    // 旧スキーマのフィールド。現れた時点でデシリアライズエラーにする。
+    #[serde(default, rename = "input", deserialize_with = "reject_root_input")]
+    #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+    pub legacy_input: Option<LegacyField>,
+    #[serde(default, rename = "output", deserialize_with = "reject_root_output")]
+    #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+    pub legacy_output: Option<LegacyField>,
+    #[serde(default, rename = "subs", deserialize_with = "reject_subs")]
+    #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+    pub legacy_subs: Option<LegacyField>,
+}
+
+/// モジュール（定義を親に配置したもの）。
+#[derive(Debug, Default, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
+pub struct ModuleJson {
+    /// 参照する定義名（`defs` のキー）。
+    pub def: String,
+    /// モジュールの入力ポート（親座標）。
+    #[serde(rename = "in")]
+    pub input: Vec<[i32; 2]>,
+    /// モジュールの出力ポート（親座標）。
+    #[serde(rename = "out")]
+    pub output: Vec<[i32; 2]>,
+
+    // 旧スキーマのフィールド。
+    #[serde(default, rename = "type", deserialize_with = "reject_module_type")]
+    #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+    pub legacy_type: Option<LegacyField>,
+    #[serde(default, rename = "sub_circuit", deserialize_with = "reject_module_sub_circuit")]
+    #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+    pub legacy_sub_circuit: Option<LegacyField>,
+    #[serde(default, rename = "input", deserialize_with = "reject_module_input")]
+    #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+    pub legacy_input: Option<LegacyField>,
+    #[serde(default, rename = "output", deserialize_with = "reject_module_output")]
+    #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+    pub legacy_output: Option<LegacyField>,
+}
+
+/// 定義（`defs.<name>`）。
+#[derive(Debug, Default, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
+pub struct DefJson {
+    pub wires: Vec<WireJson>,
+    /// 定義の入力ポート（定義ローカル座標）。
+    #[serde(rename = "in")]
+    pub input: Vec<[i32; 2]>,
+    /// 定義の出力ポート（定義ローカル座標）。
+    #[serde(rename = "out")]
+    pub output: Vec<[i32; 2]>,
+    /// ネストしたモジュール。
+    #[serde(default)]
+    pub modules: Vec<ModuleJson>,
+
+    // 旧スキーマのフィールド。
+    #[serde(default, rename = "sub_input", deserialize_with = "reject_sub_input")]
+    #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+    pub legacy_sub_input: Option<LegacyField>,
+    #[serde(default, rename = "sub_output", deserialize_with = "reject_sub_output")]
+    #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+    pub legacy_sub_output: Option<LegacyField>,
+}
+
+/// ワイヤ。
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
+pub struct WireJson {
+    pub src: [i32; 2],
+    pub dst: [i32; 2],
+    pub kind: WireKindJson,
+}
+
+/// ワイヤの極性。未知の値は serde のエラー（コード `json`）になる。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
+pub enum WireKindJson {
+    Positive,
+    Negative,
+}
+
+/// コンポーネント（`type` で区別する）。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+#[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
+pub enum ComponentJson {
+    Generator {
+        target: [i32; 2],
+        pattern: String,
+        #[serde(default, rename = "loop")]
+        is_loop: bool,
+    },
+    Tester {
+        target: [i32; 2],
+        expected: String,
+        #[serde(default, rename = "loop")]
+        is_loop: bool,
+    },
+}
+
+impl ComponentJson {
+    /// 対象セルの座標。
+    pub fn target(&self) -> [i32; 2] {
+        match self {
+            ComponentJson::Generator { target, .. } | ComponentJson::Tester { target, .. } => {
+                *target
+            }
+        }
+    }
+}
+
+/// 旧スキーマのフィールドの型。値を持たない（`Option<LegacyField>` は常に None）。
+#[derive(Debug)]
+pub enum LegacyField {}
+
+/// 旧スキーマのフィールドを拒否する関数を定義する。値は読まずにエラーを返す。
+///
+/// serde の構造体の Visitor は、キーを読んだ時点でそのフィールドをデシリアライズし、
+/// 必須フィールドの欠落はマップを読み終えてから判定する。そのため、旧スキーマのオブジェクト
+/// （`def` がなく `sub_circuit` がある、など）でも、`missing field` より先にこのエラーになる。
+macro_rules! legacy_field_rejector {
+    ($name:ident, $old:literal, $new:literal) => {
+        fn $name<'de, D: Deserializer<'de>>(_: D) -> Result<Option<LegacyField>, D::Error> {
+            Err(serde::de::Error::custom(concat!(
+                "legacy schema field '",
+                $old,
+                "' is not supported; use '",
+                $new,
+                "'"
+            )))
+        }
+    };
+}
+
+legacy_field_rejector!(reject_root_input, "input", "components");
+legacy_field_rejector!(reject_root_output, "output", "components");
+legacy_field_rejector!(reject_subs, "subs", "defs");
+legacy_field_rejector!(reject_module_type, "type", "def");
+legacy_field_rejector!(reject_module_sub_circuit, "sub_circuit", "def");
+legacy_field_rejector!(reject_module_input, "input", "in");
+legacy_field_rejector!(reject_module_output, "output", "out");
+legacy_field_rejector!(reject_sub_input, "sub_input", "in");
+legacy_field_rejector!(reject_sub_output, "sub_output", "out");
+
+/// `defs` を、キーの重複を拒否してデシリアライズする。
+///
+/// Bug fix (code-review 14): serde の既定の HashMap は重複キーを後勝ちで上書きするため、
+/// 同名の定義を黙って受理していた。重複キーを serde のエラー（コード `json`）にする。
+fn deserialize_defs<'de, D>(deserializer: D) -> Result<HashMap<String, DefJson>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    /// `defs` のマップを読み、キーの重複を検出する Visitor。
+    struct DefsVisitor;
+
+    impl<'de> serde::de::Visitor<'de> for DefsVisitor {
+        type Value = HashMap<String, DefJson>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("a map of definitions")
+        }
+
+        fn visit_map<A: serde::de::MapAccess<'de>>(
+            self,
+            mut map: A,
+        ) -> Result<Self::Value, A::Error> {
+            let mut defs = HashMap::new();
+            // キーを読んだ直後に重複を確かめる。next_entry で値まで読むと、
+            // serde_json が付ける位置が値の末尾になり、重複したキーから離れる。
+            while let Some(name) = map.next_key::<String>()? {
+                if defs.contains_key(&name) {
+                    return Err(serde::de::Error::custom(format!("duplicate def name: {name}")));
+                }
+                let def = map.next_value::<DefJson>()?;
+                defs.insert(name, def);
+            }
+            Ok(defs)
+        }
+    }
+
+    deserializer.deserialize_map(DefsVisitor)
+}

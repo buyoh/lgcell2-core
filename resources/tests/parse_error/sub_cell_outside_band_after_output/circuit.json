@@ -1,54 +1,14 @@
 {
   "wires": [],
-  "subs": {
+  "defs": {
     "tail": {
       "wires": [
-        {
-          "src": [
-            0,
-            0
-          ],
-          "dst": [
-            1,
-            0
-          ],
-          "kind": "positive"
-        },
-        {
-          "src": [
-            1,
-            0
-          ],
-          "dst": [
-            2,
-            0
-          ],
-          "kind": "positive"
-        },
-        {
-          "src": [
-            1,
-            0
-          ],
-          "dst": [
-            2,
-            1
-          ],
-          "kind": "negative"
-        }
+        { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
+        { "src": [1, 0], "dst": [2, 0], "kind": "positive" },
+        { "src": [1, 0], "dst": [2, 1], "kind": "negative" }
       ],
-      "sub_input": [
-        [
-          0,
-          0
-        ]
-      ],
-      "sub_output": [
-        [
-          2,
-          0
-        ]
-      ]
+      "in": [[0, 0]],
+      "out": [[2, 0]]
     }
   }
 }

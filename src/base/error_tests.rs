@@ -1,7 +1,8 @@
 use std::collections::HashSet;
 
 use crate::base::{
-    CircuitError, ErrorInfo, ExpansionKind, FormatError, ParseError, Pos, SimulationError,
+    CircuitError, ErrorInfo, ExpansionKind, FormatError, JsonError, ParseError, Pos,
+    SimulationError,
 };
 
 fn p() -> Pos {
@@ -40,17 +41,14 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
         (CircuitError::NestingDepthLimitExceeded { limit: 1 }, "nesting-depth-limit-exceeded"),
     ];
     let format = [
-        (FormatError::InvalidWireKind("x".into()), "invalid-wire-kind"),
         (FormatError::InvalidPatternChar('x'), "invalid-pattern-char"),
         (FormatError::InvalidExpectedPatternChar('y'), "invalid-expected-pattern-char"),
     ];
     let json_err = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
     let parse = [
-        (ParseError::Json(json_err), "json"),
+        (ParseError::from(json_err), "json"),
         (ParseError::SubCircuitNotFound("a".into()), "sub-circuit-not-found"),
         (ParseError::CircularDependency("a -> a".into()), "circular-dependency"),
-        (ParseError::UnknownModuleType("x".into()), "unknown-module-type"),
-        (ParseError::MissingSubCircuitField, "missing-sub-circuit-field"),
     ];
     let simulation = [(SimulationError::UnknownCell(p()), "unknown-cell")];
     let other = [(ErrorInfo::output("x").code, "output")];
@@ -94,11 +92,19 @@ fn info_unwraps_nested_sub_circuits() {
 #[test]
 fn info_of_json_error_has_line_and_column() {
     let json_err = serde_json::from_str::<serde_json::Value>("{\n  \"a\": }").unwrap_err();
-    let info = ParseError::Json(json_err).info();
+    let info = ParseError::from(json_err).info();
     assert_eq!(info.code, "json");
     assert_eq!(info.line, Some(2));
     assert!(info.column.is_some());
     assert_eq!(info.pos, None);
+}
+
+#[test]
+fn info_of_js_value_error_has_code_json_without_position() {
+    let info = ParseError::Json(JsonError::Value("missing field `wires`".into())).info();
+    assert_eq!(info.code, "json");
+    assert_eq!(info.message, "missing field `wires`");
+    assert_eq!((info.line, info.column), (None, None));
 }
 
 #[test]

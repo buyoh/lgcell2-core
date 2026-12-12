@@ -1,1 +1,181 @@
-{"wires": [], "subs": {"i00": {"wires": [{"src": [0, 0], "dst": [1, 0], "kind": "negative"}], "sub_input": [[0, 0]], "sub_output": [[1, 0]]}, "i01": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i00", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i00", "input": [[0, 0]], "output": [[1, -1]]}]}, "i02": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i01", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i01", "input": [[0, 0]], "output": [[1, -1]]}]}, "i03": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i02", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i02", "input": [[0, 0]], "output": [[1, -1]]}]}, "i04": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i03", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i03", "input": [[0, 0]], "output": [[1, -1]]}]}, "i05": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i04", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i04", "input": [[0, 0]], "output": [[1, -1]]}]}, "i06": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i05", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i05", "input": [[0, 0]], "output": [[1, -1]]}]}, "i07": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i06", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i06", "input": [[0, 0]], "output": [[1, -1]]}]}, "i08": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i07", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i07", "input": [[0, 0]], "output": [[1, -1]]}]}, "i09": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i08", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i08", "input": [[0, 0]], "output": [[1, -1]]}]}, "i10": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i09", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i09", "input": [[0, 0]], "output": [[1, -1]]}]}, "i11": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i10", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i10", "input": [[0, 0]], "output": [[1, -1]]}]}, "i12": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i11", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i11", "input": [[0, 0]], "output": [[1, -1]]}]}, "i13": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i12", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i12", "input": [[0, 0]], "output": [[1, -1]]}]}, "i14": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i13", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i13", "input": [[0, 0]], "output": [[1, -1]]}]}, "i15": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i14", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i14", "input": [[0, 0]], "output": [[1, -1]]}]}, "i16": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i15", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i15", "input": [[0, 0]], "output": [[1, -1]]}]}, "i17": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i16", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i16", "input": [[0, 0]], "output": [[1, -1]]}]}, "i18": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i17", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i17", "input": [[0, 0]], "output": [[1, -1]]}]}, "i19": {"wires": [], "sub_input": [[0, 0]], "sub_output": [[1, 0]], "modules": [{"type": "sub", "sub_circuit": "i18", "input": [[0, 0]], "output": [[1, 0]]}, {"type": "sub", "sub_circuit": "i18", "input": [[0, 0]], "output": [[1, -1]]}]}}}
+{
+  "wires": [],
+  "defs": {
+    "i00": {
+      "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+      "in": [[0, 0]],
+      "out": [[1, 0]]
+    },
+    "i01": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i00", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i00", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i02": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i01", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i01", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i03": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i02", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i02", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i04": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i03", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i03", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i05": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i04", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i04", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i06": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i05", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i05", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i07": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i06", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i06", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i08": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i07", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i07", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i09": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i08", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i08", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i10": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i09", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i09", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i11": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i10", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i10", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i12": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i11", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i11", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i13": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i12", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i12", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i14": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i13", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i13", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i15": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i14", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i14", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i16": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i15", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i15", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i17": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i16", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i16", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i18": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i17", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i17", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    },
+    "i19": {
+      "wires": [],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [
+        { "def": "i18", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "i18", "in": [[0, 0]], "out": [[1, -1]] }
+      ]
+    }
+  }
+}

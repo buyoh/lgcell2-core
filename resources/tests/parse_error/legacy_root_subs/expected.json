@@ -1,0 +1,4 @@
+{
+  "error_contains": "legacy schema field 'subs' is not supported; use 'defs'",
+  "code": "json"
+}

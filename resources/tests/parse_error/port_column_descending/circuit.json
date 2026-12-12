@@ -1,69 +1,14 @@
 {
   "wires": [],
-  "modules": [
-    {
-      "type": "sub",
-      "sub_circuit": "inv2",
-      "input": [
-        [
-          0,
-          1
-        ],
-        [
-          0,
-          0
-        ]
-      ],
-      "output": [
-        [
-          1,
-          0
-        ]
-      ]
-    }
-  ],
-  "subs": {
+  "modules": [{ "def": "inv2", "in": [[0, 1], [0, 0]], "out": [[1, 0]] }],
+  "defs": {
     "inv2": {
       "wires": [
-        {
-          "src": [
-            0,
-            0
-          ],
-          "dst": [
-            1,
-            0
-          ],
-          "kind": "negative"
-        },
-        {
-          "src": [
-            0,
-            1
-          ],
-          "dst": [
-            1,
-            0
-          ],
-          "kind": "negative"
-        }
+        { "src": [0, 0], "dst": [1, 0], "kind": "negative" },
+        { "src": [0, 1], "dst": [1, 0], "kind": "negative" }
       ],
-      "sub_input": [
-        [
-          0,
-          0
-        ],
-        [
-          0,
-          1
-        ]
-      ],
-      "sub_output": [
-        [
-          1,
-          0
-        ]
-      ]
+      "in": [[0, 0], [0, 1]],
+      "out": [[1, 0]]
     }
   }
 }

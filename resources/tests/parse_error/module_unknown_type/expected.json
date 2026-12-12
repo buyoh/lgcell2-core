@@ -1,4 +1,0 @@
-{
-  "error_contains": "unknown module type: foo",
-  "code": "unknown-module-type"
-}

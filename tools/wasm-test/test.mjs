@@ -93,7 +93,9 @@ const { simulate, WasmSimulator } = bg;
   assert.throws(
     () => simulate(circuit, 1n),
     (e) => {
-      assert.equal(e.code, "invalid-wire-kind");
+      // スキーマ v2 では kind は enum で、未知の値は serde のエラー（コード json）
+      assert.equal(e.code, "json");
+      assert.equal(e.line, 1);
       return true;
     },
     "should throw on invalid wire kind",
@@ -106,11 +108,11 @@ const { simulate, WasmSimulator } = bg;
 {
   const circuit = JSON.stringify({
     wires: [],
-    subs: {
+    defs: {
       bad: {
         wires: [{ src: [0, 0], dst: [0, 0], kind: "positive" }],
-        sub_input: [],
-        sub_output: [],
+        in: [],
+        out: [],
       },
     },
   });
@@ -137,7 +139,7 @@ const { simulate, WasmSimulator } = bg;
     if (e instanceof assert.AssertionError) throw e;
     assert.ok(e instanceof Error, "thrown value is an Error");
     assert.equal(typeof e.stack, "string");
-    assert.equal(e.code, "invalid-wire-kind");
+    assert.equal(e.code, "json");
   }
 
   console.log("PASS: fromJson error info");
@@ -158,6 +160,61 @@ const { simulate, WasmSimulator } = bg;
   }
 
   console.log("PASS: setCell error info");
+}
+
+// 型付きコンストラクタ: fromJson と同じ形のオブジェクト（CircuitJson）を受け取る
+const inverterCircuit = {
+  wires: [{ src: [0, 0], dst: [2, 0], kind: "positive" }],
+  components: [
+    { type: "generator", target: [0, 0], pattern: "01", loop: true },
+    { type: "tester", target: [3, 0], expected: "10", loop: true },
+  ],
+  modules: [{ def: "inverter", in: [[2, 0]], out: [[3, 0]] }],
+  defs: {
+    inverter: {
+      wires: [{ src: [0, 0], dst: [1, 0], kind: "negative" }],
+      in: [[0, 0]],
+      out: [[1, 0]],
+    },
+  },
+};
+
+{
+  const typed = new WasmSimulator(inverterCircuit);
+  const fromJson = WasmSimulator.fromJson(JSON.stringify(inverterCircuit));
+  for (let i = 0; i < 4; i++) {
+    assert.deepEqual(typed.run(1n), fromJson.run(1n), `tick ${i}: typed input equals fromJson`);
+  }
+  // tick 3 の入力は 1 なので、インバータの出力は 0
+  assert.equal(typed.getCell(3, 0), false, "inverter output at tick 3");
+  typed.free();
+  fromJson.free();
+  console.log("PASS: typed constructor equals fromJson");
+}
+
+// 型付きコンストラクタ: 変換の失敗もコード付きの構造化エラーになる
+{
+  assert.throws(
+    () => new WasmSimulator({ wires: [], subs: {} }),
+    (e) => {
+      assert.ok(e instanceof Error, "thrown value is an Error");
+      assert.equal(e.code, "json");
+      assert.match(e.message, /legacy schema field 'subs'/);
+      assert.equal(e.line, null);
+      assert.equal(e.column, null);
+      return true;
+    },
+    "legacy field in typed input",
+  );
+  assert.throws(
+    () => new WasmSimulator({ wires: [], modules: [{ def: "missing", in: [[0, 0]], out: [[1, 0]] }] }),
+    (e) => {
+      assert.equal(e.code, "sub-circuit-not-found");
+      return true;
+    },
+    "unknown definition in typed input",
+  );
+  console.log("PASS: typed constructor error info");
 }
 
 console.log("All WASM tests passed.");

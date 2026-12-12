@@ -1,0 +1,4 @@
+{
+  "error_contains": "legacy schema field 'input' is not supported; use 'components'",
+  "code": "json"
+}

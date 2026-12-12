@@ -1,0 +1,4 @@
+{
+  "error_contains": "legacy schema field 'sub_input' is not supported; use 'in'",
+  "code": "json"
+}

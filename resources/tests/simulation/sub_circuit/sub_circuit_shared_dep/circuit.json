@@ -1,56 +1,29 @@
 {
   "wires": [],
   "modules": [
-    {
-      "type": "sub",
-      "sub_circuit": "a_inv",
-      "input": [[0, 0]],
-      "output": [[1, 0]]
-    },
-    {
-      "type": "sub",
-      "sub_circuit": "b_buf",
-      "input": [[2, 0]],
-      "output": [[3, 0]]
-    }
+    { "def": "a_inv", "in": [[0, 0]], "out": [[1, 0]] },
+    { "def": "b_buf", "in": [[2, 0]], "out": [[3, 0]] }
   ],
-  "subs": {
+  "defs": {
     "c_not": {
       "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
-      "sub_input": [[0, 0]],
-      "sub_output": [[1, 0]],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
       "modules": []
     },
     "a_inv": {
       "wires": [],
-      "sub_input": [[0, 0]],
-      "sub_output": [[1, 0]],
-      "modules": [
-        {
-          "type": "sub",
-          "sub_circuit": "c_not",
-          "input": [[0, 0]],
-          "output": [[1, 0]]
-        }
-      ]
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "modules": [{ "def": "c_not", "in": [[0, 0]], "out": [[1, 0]] }]
     },
     "b_buf": {
       "wires": [],
-      "sub_input": [[0, 0]],
-      "sub_output": [[3, 0]],
+      "in": [[0, 0]],
+      "out": [[3, 0]],
       "modules": [
-        {
-          "type": "sub",
-          "sub_circuit": "c_not",
-          "input": [[0, 0]],
-          "output": [[1, 0]]
-        },
-        {
-          "type": "sub",
-          "sub_circuit": "c_not",
-          "input": [[1, 0]],
-          "output": [[3, 0]]
-        }
+        { "def": "c_not", "in": [[0, 0]], "out": [[1, 0]] },
+        { "def": "c_not", "in": [[1, 0]], "out": [[3, 0]] }
       ]
     }
   }

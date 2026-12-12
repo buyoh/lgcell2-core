@@ -236,18 +236,12 @@ fn run_view_loop_wrapper_is_used() {
 fn run_view_mode_rejects_circuit_with_modules() {
     let json = r#"{
         "wires":[],
-        "modules":[{
-            "type":"sub",
-            "sub_circuit":"inverter",
-            "input":[[2,0]],
-            "output":[[3,0]]
-        }],
-        "subs":{
+        "modules":[{ "def":"inverter", "in":[[2,0]], "out":[[3,0]] }],
+        "defs":{
             "inverter":{
                 "wires":[{"src":[0,0],"dst":[1,0],"kind":"negative"}],
-                "sub_input":[[0,0]],
-                "sub_output":[[1,0]],
-                "modules":[]
+                "in":[[0,0]],
+                "out":[[1,0]]
             }
         }
     }"#;

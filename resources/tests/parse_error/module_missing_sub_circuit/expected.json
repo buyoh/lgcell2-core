@@ -1,4 +1,0 @@
-{
-  "error_contains": "requires sub_circuit field",
-  "code": "missing-sub-circuit-field"
-}

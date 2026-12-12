@@ -1,83 +1,15 @@
 {
-  "wires": [
-    {
-      "src": [
-        0,
-        0
-      ],
-      "dst": [
-        1,
-        0
-      ],
-      "kind": "positive"
-    }
-  ],
-  "input": [
-    {
-      "type": "generator",
-      "target": [
-        0,
-        0
-      ],
-      "pattern": "1100"
-    }
-  ],
-  "modules": [
-    {
-      "type": "sub",
-      "sub_circuit": "probe",
-      "input": [
-        [
-          1,
-          0
-        ]
-      ],
-      "output": [
-        [
-          2,
-          0
-        ]
-      ]
-    }
-  ],
-  "subs": {
+  "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+  "modules": [{ "def": "probe", "in": [[1, 0]], "out": [[2, 0]] }],
+  "components": [{ "type": "generator", "target": [0, 0], "pattern": "1100" }],
+  "defs": {
     "probe": {
       "wires": [
-        {
-          "src": [
-            2,
-            0
-          ],
-          "dst": [
-            1,
-            0
-          ],
-          "kind": "positive"
-        },
-        {
-          "src": [
-            1,
-            0
-          ],
-          "dst": [
-            3,
-            0
-          ],
-          "kind": "positive"
-        }
+        { "src": [2, 0], "dst": [1, 0], "kind": "positive" },
+        { "src": [1, 0], "dst": [3, 0], "kind": "positive" }
       ],
-      "sub_input": [
-        [
-          2,
-          0
-        ]
-      ],
-      "sub_output": [
-        [
-          3,
-          0
-        ]
-      ]
+      "in": [[2, 0]],
+      "out": [[3, 0]]
     }
   }
 }

@@ -1,4 +1,4 @@
 {
-  "error_contains": "wire kind must be positive or negative: invalid",
-  "code": "invalid-wire-kind"
+  "error_contains": "unknown variant `invalid`, expected `positive` or `negative`",
+  "code": "json"
 }

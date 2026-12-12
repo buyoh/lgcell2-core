@@ -1,4 +1,4 @@
 {
-  "error_contains": "sub_input count mismatch: expected 1, got 2",
+  "error_contains": "module input port count mismatch: definition has 1, module has 2",
   "code": "sub-input-count-mismatch"
 }

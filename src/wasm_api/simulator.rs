@@ -1,17 +1,13 @@
 use wasm_bindgen::prelude::*;
 
-use crate::base::SimulationError;
+use crate::base::{JsonError, ParseError, SimulationError};
 use crate::circuit::{Circuit, Pos};
-use crate::parser::json::{
-    parse_circuit_json, CircuitJson, InputJson, ModuleJson, SubCircuitJson, WireJson,
-};
+use crate::parser::json::parse_circuit_json;
+use crate::parser::schema::CircuitJson;
 use crate::simulation::{SimulatorSimple, Simulator, StepResult};
 
 use super::error::to_js_error;
-use super::types::{
-    WasmCellState, WasmCircuitInput, WasmModuleInput, WasmStepRunResult, WasmSubCircuitInput,
-    WasmTickResult, WasmWireKind,
-};
+use super::types::{WasmCellState, WasmStepRunResult, WasmTickResult};
 
 /// JavaScript から利用可能なステートフルシミュレータ。
 /// 内部に `SimulatorSimple` を保持するオパーク型。
@@ -22,16 +18,19 @@ pub struct WasmSimulator {
 
 #[wasm_bindgen]
 impl WasmSimulator {
-    /// 型付き回路データから SimulatorSimple を構築する。
+    /// 回路 JSON と同じ形の JS オブジェクト（`CircuitJson`）から SimulatorSimple を構築する。
+    ///
+    /// tsify の `from_wasm_abi` は変換に失敗するとコードのないエラーを throw するため、
+    /// `JsValue` で受け取って自分で変換し、`fromJson` と同じ構造化エラー（コード `json` など）にする。
     #[wasm_bindgen(constructor)]
-    pub fn new(input: WasmCircuitInput) -> Result<WasmSimulator, JsValue> {
-        let circuit = build_circuit_from_input(input).map_err(|e| to_js_error(e.info()))?;
-        Ok(WasmSimulator {
-            simulator: SimulatorSimple::new(circuit),
-        })
+    pub fn new(
+        #[wasm_bindgen(unchecked_param_type = "CircuitJson")] input: JsValue,
+    ) -> Result<WasmSimulator, JsValue> {
+        let json = circuit_json_from_js(input).map_err(|e| to_js_error(e.info()))?;
+        Self::from_circuit_json(json).map_err(|e| to_js_error(e.info()))
     }
 
-    /// JSON 文字列から SimulatorSimple を構築する（後方互換）。
+    /// JSON 文字列から SimulatorSimple を構築する。
     #[wasm_bindgen(js_name = "fromJson")]
     pub fn from_json(circuit_json: &str) -> Result<WasmSimulator, JsValue> {
         let circuit = parse_circuit_json(circuit_json).map_err(|e| to_js_error(e.info()))?;
@@ -47,7 +46,8 @@ impl WasmSimulator {
         self.build_tick_result()
     }
 
-    /// 最大 max_steps セル分だけ処理を進める。
+    /// 最大 max_steps セル分だけ処理を進める。1 ステップはサブ回路を展開した後のセル 1 個
+    /// （モジュールの内部セルも 1 個ずつ数える）なので、1 回の呼び出しのコストは max_steps に比例する。
     /// tick が完了すれば `completed: true` を返す。
     /// 完了しなければ `completed: false` を返し、JS 側で
     /// `setTimeout` 後に再呼び出しすることで UI フリーズを防ぐ。
@@ -136,160 +136,65 @@ impl WasmSimulator {
     }
 }
 
-/// `WasmCircuitInput` から内部 `Circuit` を構築する。
-fn build_circuit_from_input(input: WasmCircuitInput) -> Result<Circuit, crate::base::ParseError> {
-    let circuit_json = convert_to_circuit_json(input);
-    Circuit::try_from(circuit_json)
-}
-
-fn convert_to_circuit_json(input: WasmCircuitInput) -> CircuitJson {
-    let wires = input
-        .wires
-        .into_iter()
-        .map(|wire| WireJson {
-            src: wire.src,
-            dst: wire.dst,
-            kind: match wire.kind {
-                WasmWireKind::Positive => "positive".to_string(),
-                WasmWireKind::Negative => "negative".to_string(),
-            },
+impl WasmSimulator {
+    /// 回路 JSON モデルからシミュレータを構築する（型付きコンストラクタの本体）。
+    fn from_circuit_json(json: CircuitJson) -> Result<WasmSimulator, ParseError> {
+        let circuit = Circuit::try_from(json)?;
+        Ok(WasmSimulator {
+            simulator: SimulatorSimple::new(circuit),
         })
-        .collect();
-
-    let input_components = input
-        .generators
-        .into_iter()
-        .map(|generator| InputJson::Generator {
-            target: generator.target,
-            pattern: generator.pattern,
-            is_loop: generator.is_loop,
-        })
-        .collect();
-
-    let modules = input
-        .modules
-        .into_iter()
-        .map(convert_module)
-        .collect();
-
-    let subs = input
-        .sub_circuits
-        .into_iter()
-        .map(|(name, sub)| (name, convert_sub_circuit(sub)))
-        .collect();
-
-    // Bug fix: CircuitJson から generators / testers を削除した際（7a12363）、
-    // ここでの初期化が残ったため wasm feature のビルドが E0560 で失敗していた。
-    // 既定の cargo test は wasm feature をビルドしないため検知できなかった。
-    // 削除済みフィールドの初期化を除去する。
-    CircuitJson {
-        wires,
-        input: input_components,
-        output: Vec::new(),
-        modules,
-        subs,
     }
 }
 
-fn convert_module(module: WasmModuleInput) -> ModuleJson {
-    ModuleJson {
-        module_type: module.module_type,
-        sub_circuit: module.sub_circuit,
-        input: module.input,
-        output: module.output,
-    }
-}
-
-fn convert_sub_circuit(sub: WasmSubCircuitInput) -> SubCircuitJson {
-    SubCircuitJson {
-        wires: sub
-            .wires
-            .into_iter()
-            .map(|wire| WireJson {
-                src: wire.src,
-                dst: wire.dst,
-                kind: match wire.kind {
-                    WasmWireKind::Positive => "positive".to_string(),
-                    WasmWireKind::Negative => "negative".to_string(),
-                },
-            })
-            .collect(),
-        sub_input: sub.sub_input,
-        sub_output: sub.sub_output,
-        modules: sub.modules.into_iter().map(convert_module).collect(),
-    }
+/// JS の値を回路 JSON モデルに変換する。失敗はコード `json`（行・列番号なし）のエラーにする。
+fn circuit_json_from_js(input: JsValue) -> Result<CircuitJson, ParseError> {
+    serde_wasm_bindgen::from_value(input)
+        .map_err(|e| ParseError::Json(JsonError::Value(e.to_string())))
 }
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
+    use serde_json::json;
 
     use super::*;
-    use crate::wasm_api::types::{
-        WasmGeneratorInput, WasmModuleInput, WasmSubCircuitInput, WasmWireInput, WasmWireKind,
-    };
 
-    fn make_simple_input() -> WasmCircuitInput {
-        WasmCircuitInput {
-            wires: vec![WasmWireInput {
-                src: [0, 0],
-                dst: [1, 0],
-                kind: WasmWireKind::Positive,
-            }],
-            generators: vec![],
-            modules: vec![],
-            sub_circuits: HashMap::new(),
-        }
+    /// 型付きコンストラクタと同じ入力（JS オブジェクトの代わりに serde_json の値）から構築する。
+    fn typed(value: serde_json::Value) -> Result<WasmSimulator, ParseError> {
+        let json: CircuitJson = serde_json::from_value(value).expect("valid CircuitJson");
+        WasmSimulator::from_circuit_json(json)
     }
 
-    fn make_inverter_sub_input() -> WasmCircuitInput {
-        let mut sub_circuits = HashMap::new();
-        sub_circuits.insert(
-            "inverter".to_string(),
-            WasmSubCircuitInput {
-                wires: vec![WasmWireInput {
-                    src: [0, 0],
-                    dst: [1, 0],
-                    kind: WasmWireKind::Negative,
-                }],
-                sub_input: vec![[0, 0]],
-                sub_output: vec![[1, 0]],
-                modules: vec![],
-            },
-        );
-
-        WasmCircuitInput {
-            wires: vec![],
-            generators: vec![],
-            modules: vec![WasmModuleInput {
-                module_type: "sub".to_string(),
-                sub_circuit: Some("inverter".to_string()),
-                input: vec![[2, 0]],
-                output: vec![[3, 0]],
-            }],
-            sub_circuits,
-        }
+    fn simple_circuit() -> serde_json::Value {
+        json!({ "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }] })
     }
 
-    /// 型付き入力の generators が CircuitJson の input（InputJson::Generator）へ正しく変換されることを確認する。
-    /// 03-wasm-build-broken: generators/testers の構造変更に convert_to_circuit_json が追従していなかったため追加。
+    fn inverter_module_circuit() -> serde_json::Value {
+        json!({
+            "wires": [],
+            "modules": [{ "def": "inverter", "in": [[2, 0]], "out": [[3, 0]] }],
+            "defs": {
+                "inverter": {
+                    "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+                    "in": [[0, 0]],
+                    "out": [[1, 0]]
+                }
+            }
+        })
+    }
+
+    fn make_simple() -> WasmSimulator {
+        typed(simple_circuit()).unwrap()
+    }
+
+    /// 03-wasm-build-broken: 型付き入力の generator が target に反映されることを確認する。
+    /// 型付き入力は回路 JSON と同じ DTO になり、components で generator を渡す。
     #[test]
     fn typed_generator_drives_target_cell() {
-        let input = WasmCircuitInput {
-            wires: vec![WasmWireInput {
-                src: [0, 0],
-                dst: [1, 0],
-                kind: WasmWireKind::Positive,
-            }],
-            generators: vec![WasmGeneratorInput {
-                target: [0, 0],
-                pattern: "110".to_string(),
-                is_loop: true,
-            }],
-            modules: vec![],
-            sub_circuits: HashMap::new(),
-        };
-        let mut sim = WasmSimulator::new(input).unwrap();
+        let mut sim = typed(json!({
+            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+            "components": [{ "type": "generator", "target": [0, 0], "pattern": "110", "loop": true }]
+        }))
+        .unwrap();
         let mut observed = Vec::new();
         for _ in 0..6 {
             sim.run(1);
@@ -298,11 +203,32 @@ mod tests {
         assert_eq!(observed, vec![true, true, false, true, true, false]);
     }
 
+    /// 型付き入力と fromJson は、同じ回路から同じ結果になる（同じ DTO・同じ変換）。
     #[test]
-    fn new_creates_simulator_from_typed_input() {
-        let input = make_simple_input();
-        let result = WasmSimulator::new(input);
-        assert!(result.is_ok());
+    fn typed_input_and_from_json_give_same_result() {
+        let value = json!({
+            "wires": [{ "src": [0, 0], "dst": [2, 0], "kind": "positive" }],
+            "components": [
+                { "type": "generator", "target": [0, 0], "pattern": "0110" },
+                { "type": "tester", "target": [3, 0], "expected": "1001" }
+            ],
+            "modules": [{ "def": "inverter", "in": [[2, 0]], "out": [[3, 0]] }],
+            "defs": {
+                "inverter": {
+                    "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+                    "in": [[0, 0]],
+                    "out": [[1, 0]]
+                }
+            }
+        });
+        let mut a = typed(value.clone()).unwrap();
+        let mut b = WasmSimulator::from_json(&value.to_string()).unwrap();
+        for _ in 0..4 {
+            let (ra, rb) = (a.run(1), b.run(1));
+            let cells = |r: &WasmTickResult| r.cells.iter().map(|c| (c.x, c.y, c.value)).collect::<Vec<_>>();
+            assert_eq!(cells(&ra), cells(&rb));
+        }
+        assert!(a.simulator.verify_testers().is_empty());
     }
 
     #[test]
@@ -321,8 +247,7 @@ mod tests {
 
     #[test]
     fn run_returns_tick_result() {
-        let input = make_simple_input();
-        let mut sim = WasmSimulator::new(input).unwrap();
+        let mut sim = make_simple();
         let result = sim.run(3);
         assert_eq!(result.tick, 3);
         assert!(!result.cells.is_empty());
@@ -330,8 +255,7 @@ mod tests {
 
     #[test]
     fn run_steps_completes_a_tick() {
-        let input = make_simple_input();
-        let mut sim = WasmSimulator::new(input).unwrap();
+        let mut sim = make_simple();
         // 十分なステップ数を与えれば 1 tick が完了する
         let result = sim.run_steps(1000);
         assert!(result.completed);
@@ -341,12 +265,35 @@ mod tests {
 
     #[test]
     fn run_steps_with_zero_max_returns_no_progress() {
-        let input = make_simple_input();
-        let mut sim = WasmSimulator::new(input).unwrap();
+        let mut sim = make_simple();
         let result = sim.run_steps(0);
         assert!(!result.completed);
         assert_eq!(result.steps_executed, 0);
         assert_eq!(result.ticks_completed, 0);
+    }
+
+    /// 1 ステップは展開後のセル 1 個で、モジュールの内部セルも数える。
+    #[test]
+    fn run_steps_counts_expanded_cells() {
+        let mut sim = typed(json!({
+            "wires": [],
+            "modules": [{ "def": "inv2", "in": [[0, 0]], "out": [[1, 0]] }],
+            "defs": {
+                "inv2": {
+                    "wires": [
+                        { "src": [0, 0], "dst": [1, 0], "kind": "negative" },
+                        { "src": [1, 0], "dst": [2, 0], "kind": "negative" }
+                    ],
+                    "in": [[0, 0]],
+                    "out": [[2, 0]]
+                }
+            }
+        }))
+        .unwrap();
+        // ルート 2 セル + 内部 1 セル
+        let result = sim.run_steps(1000);
+        assert_eq!(result.steps_executed, 3);
+        assert!(result.completed);
     }
 
     /// 01-empty-circuit-step-panic: 空キャンバス相当の回路で runSteps が panic（WASM ではトラップ）していた。
@@ -364,8 +311,7 @@ mod tests {
 
     #[test]
     fn current_tick_increments_after_run() {
-        let input = make_simple_input();
-        let mut sim = WasmSimulator::new(input).unwrap();
+        let mut sim = make_simple();
         assert_eq!(sim.current_tick(), 0);
         sim.run(2);
         assert_eq!(sim.current_tick(), 2);
@@ -375,8 +321,7 @@ mod tests {
     fn current_tick_returns_u64_matching_tick_result() {
         // 回帰テスト: current_tick は以前 `as u32` で切り捨てていた。
         // 戻り値を u64 で受けることで、型が u32 に戻るとコンパイルエラーになる。
-        let input = make_simple_input();
-        let mut sim = WasmSimulator::new(input).unwrap();
+        let mut sim = make_simple();
         let result = sim.run(3);
         let tick: u64 = sim.current_tick();
         assert_eq!(tick, 3);
@@ -386,8 +331,7 @@ mod tests {
 
     #[test]
     fn get_state_returns_all_cells() {
-        let input = make_simple_input();
-        let sim = WasmSimulator::new(input).unwrap();
+        let sim = make_simple();
         let state = sim.get_state();
         // ワイヤの src/dst から 2 セル
         assert_eq!(state.len(), 2);
@@ -395,130 +339,56 @@ mod tests {
 
     #[test]
     fn get_cell_returns_value() {
-        let input = make_simple_input();
-        let sim = WasmSimulator::new(input).unwrap();
+        let sim = make_simple();
         assert_eq!(sim.get_cell(0, 0), Some(false));
         assert_eq!(sim.get_cell(1, 0), Some(false));
     }
 
     #[test]
     fn get_cell_returns_none_for_unknown() {
-        let input = make_simple_input();
-        let sim = WasmSimulator::new(input).unwrap();
+        let sim = make_simple();
         assert_eq!(sim.get_cell(99, 99), None);
     }
 
     #[test]
     fn set_cell_updates_value() {
-        let input = make_simple_input();
-        let mut sim = WasmSimulator::new(input).unwrap();
+        let mut sim = make_simple();
         sim.set_cell(0, 0, true).unwrap();
         assert_eq!(sim.get_cell(0, 0), Some(true));
     }
 
     #[test]
-    fn new_supports_sub_circuit_modules() {
-        let input = make_inverter_sub_input();
-        let result = WasmSimulator::new(input);
-        assert!(result.is_ok());
-    }
-
-    #[test]
-    fn from_json_supports_sub_circuit_modules() {
-        let json = r#"{
-            "wires":[],
-            "modules":[{
-                "type":"sub",
-                "sub_circuit":"inverter",
-                "input":[[2,0]],
-                "output":[[3,0]]
-            }],
-            "subs":{
-                "inverter":{
-                    "wires":[{"src":[0,0],"dst":[1,0],"kind":"negative"}],
-                    "sub_input":[[0,0]],
-                    "sub_output":[[1,0]],
-                    "modules":[]
-                }
-            }
-        }"#;
-        let result = WasmSimulator::from_json(json);
-        assert!(result.is_ok());
-    }
-
-    #[test]
     fn run_with_sub_module_reflects_output_cell() {
-        let input = make_inverter_sub_input();
-        let mut sim = WasmSimulator::new(input).unwrap();
+        let mut sim = typed(inverter_module_circuit()).unwrap();
         sim.set_cell(2, 0, false).unwrap();
         sim.run(1);
         assert_eq!(sim.get_cell(3, 0), Some(true));
     }
 
     #[test]
-    fn new_rejects_unknown_sub_circuit() {
-        let input = WasmCircuitInput {
-            wires: vec![],
-            generators: vec![],
-            modules: vec![WasmModuleInput {
-                module_type: "sub".to_string(),
-                sub_circuit: Some("missing_sub".to_string()),
-                input: vec![[0, 0]],
-                output: vec![[1, 0]],
-            }],
-            sub_circuits: HashMap::new(),
-        };
-
-        let result = build_circuit_from_input(input);
-        assert!(matches!(
-            result,
-            Err(crate::base::ParseError::SubCircuitNotFound(_))
-        ));
+    fn typed_input_rejects_unknown_definition() {
+        let result = typed(json!({
+            "wires": [],
+            "modules": [{ "def": "missing_def", "in": [[0, 0]], "out": [[1, 0]] }]
+        }));
+        assert!(matches!(result, Err(ParseError::SubCircuitNotFound(_))));
     }
 
     #[test]
-    fn new_rejects_sub_input_count_mismatch() {
-        let mut sub_circuits = HashMap::new();
-        sub_circuits.insert(
-            "inverter".to_string(),
-            WasmSubCircuitInput {
-                wires: vec![WasmWireInput {
-                    src: [0, 0],
-                    dst: [1, 0],
-                    kind: WasmWireKind::Negative,
-                }],
-                sub_input: vec![[0, 0]],
-                sub_output: vec![[1, 0]],
-                modules: vec![],
-            },
-        );
-
-        let input = WasmCircuitInput {
-            wires: vec![],
-            generators: vec![],
-            modules: vec![WasmModuleInput {
-                module_type: "sub".to_string(),
-                sub_circuit: Some("inverter".to_string()),
-                input: vec![[2, 0], [2, 1]],
-                output: vec![[3, 0]],
-            }],
-            sub_circuits,
-        };
-
-        let result = build_circuit_from_input(input);
+    fn typed_input_rejects_port_count_mismatch() {
+        let mut value = inverter_module_circuit();
+        value["modules"][0]["in"] = json!([[2, 0], [2, 1]]);
+        let result = typed(value);
         assert!(matches!(
             result,
-            Err(crate::base::ParseError::Circuit(
-                crate::base::CircuitError::SubInputCountMismatch { .. }
-            ))
+            Err(ParseError::Circuit(crate::base::CircuitError::SubInputCountMismatch { .. }))
         ));
     }
 
     #[cfg(target_arch = "wasm32")]
     #[test]
     fn set_cell_fails_for_unknown_cell() {
-        let input = make_simple_input();
-        let mut sim = WasmSimulator::new(input).unwrap();
+        let mut sim = make_simple();
         let result = sim.set_cell(99, 99, true);
         assert!(result.is_err());
     }

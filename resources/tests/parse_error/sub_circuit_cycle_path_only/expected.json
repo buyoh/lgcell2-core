@@ -1,4 +1,4 @@
 {
-  "error_contains": "circular dependency detected in sub-circuits: a -> b -> a",
+  "error_contains": "circular dependency detected in definitions: a -> b -> a",
   "code": "circular-dependency"
 }

@@ -1,0 +1,16 @@
+{
+  "wires": [],
+  "modules": [{ "def": "s", "in": [[0, 0]], "out": [[1, 0]] }],
+  "defs": {
+    "s": {
+      "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+      "in": [[0, 0]],
+      "out": [[1, 0]]
+    },
+    "s": {
+      "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+      "in": [[0, 0]],
+      "out": [[1, 0]]
+    }
+  }
+}

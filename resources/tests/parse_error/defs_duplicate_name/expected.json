@@ -1,0 +1,4 @@
+{
+  "error_contains": "duplicate def name: s",
+  "code": "json"
+}

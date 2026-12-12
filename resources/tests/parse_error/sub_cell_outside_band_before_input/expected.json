@@ -1,11 +1,6 @@
 {
   "error_contains": "must lie after all",
   "code": "sub-cell-outside-band",
-  "sub_circuit_path": [
-    "probe"
-  ],
-  "pos": [
-    1,
-    0
-  ]
+  "sub_circuit_path": ["probe"],
+  "pos": [1, 0]
 }

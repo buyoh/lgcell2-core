@@ -75,7 +75,7 @@ tests:
   - name: validation_unknown_wire_kind
     type: parse_error
     path: parse_error/unknown_wire_kind
-    comment: "不正な kind 文字列を拒否"
+    comment: "不正な kind 文字列を serde のエラー（コード json）で拒否"
 
   - name: validation_generator_incoming
     type: parse_error
@@ -196,15 +196,15 @@ tests:
     path: parse_error/sub_circuit_cycle_path_only
     comment: "循環エラーには循環経路だけを列挙する"
 
-  - name: validation_module_unknown_type
+  - name: validation_legacy_module_v1_fields
     type: parse_error
-    path: parse_error/module_unknown_type
-    comment: "モジュールの type が sub 以外"
+    path: parse_error/legacy_module_v1_fields
+    comment: "旧スキーマのままのモジュール（type / sub_circuit / input / output）を拒否"
 
-  - name: validation_module_missing_sub_circuit
+  - name: validation_legacy_module_sub_circuit
     type: parse_error
-    path: parse_error/module_missing_sub_circuit
-    comment: "モジュールに sub_circuit がない"
+    path: parse_error/legacy_module_sub_circuit
+    comment: "def がなく sub_circuit があるモジュールは、必須フィールドの欠落より先に旧フィールドのエラーになる"
 
   - name: validation_module_output_is_generator_target
     type: parse_error
@@ -323,3 +323,29 @@ tests:
     type: simulation
     path: simulation/sub_circuit/nesting_depth_at_limit
     comment: "深さちょうど 64 の連鎖は受理され、シミュレーションできる"
+
+  # === スキーマ v2（sub-circuit-flatten Step 3） ===
+  - name: validation_legacy_root_input
+    type: parse_error
+    path: parse_error/legacy_root_input
+    comment: "ルートの旧フィールド input を拒否（components を使う）"
+
+  - name: validation_legacy_root_subs
+    type: parse_error
+    path: parse_error/legacy_root_subs
+    comment: "ルートの旧フィールド subs を拒否（defs を使う）"
+
+  - name: validation_legacy_def_fields
+    type: parse_error
+    path: parse_error/legacy_def_fields
+    comment: "定義の旧フィールド sub_input / sub_output を拒否（in / out を使う）"
+
+  - name: validation_legacy_field_null
+    type: parse_error
+    path: parse_error/legacy_field_null
+    comment: "値が null の旧フィールドも拒否"
+
+  - name: validation_defs_duplicate_name
+    type: parse_error
+    path: parse_error/defs_duplicate_name
+    comment: "defs の重複キーを後勝ちで受理せず、Json エラーにする（code-review 14）"
