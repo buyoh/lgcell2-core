@@ -1,13 +1,13 @@
 use wasm_bindgen::prelude::*;
 
 use crate::base::{JsonError, ParseError, SimulationError};
-use crate::circuit::{Circuit, Pos};
-use crate::parser::json::parse_circuit_json;
+use crate::circuit::{ExpansionLimits, Pos};
+use crate::parser::json::{circuit_from_json, parse_circuit_json_with_limits};
 use crate::parser::schema::CircuitJson;
 use crate::simulation::{SimulatorSimple, Simulator, StepResult};
 
 use super::error::to_js_error;
-use super::types::{WasmCellState, WasmStepRunResult, WasmTickResult};
+use super::types::{WasmCellState, WasmExpansionLimits, WasmStepRunResult, WasmTickResult};
 
 /// JavaScript から利用可能なステートフルシミュレータ。
 /// 内部に `SimulatorSimple` を保持するオパーク型。
@@ -19,24 +19,39 @@ pub struct WasmSimulator {
 #[wasm_bindgen]
 impl WasmSimulator {
     /// 回路 JSON と同じ形の JS オブジェクト（`CircuitJson`）から SimulatorSimple を構築する。
+    /// `limits` で展開サイズの上限を引き下げられる（省略時はビルド定数の上限）。
     ///
     /// tsify の `from_wasm_abi` は変換に失敗するとコードのないエラーを throw するため、
     /// `JsValue` で受け取って自分で変換し、`fromJson` と同じ構造化エラー（コード `json` など）にする。
     #[wasm_bindgen(constructor)]
     pub fn new(
         #[wasm_bindgen(unchecked_param_type = "CircuitJson")] input: JsValue,
+        #[wasm_bindgen(unchecked_optional_param_type = "WasmExpansionLimits")] limits: Option<
+            JsValue,
+        >,
     ) -> Result<WasmSimulator, JsValue> {
-        let json = circuit_json_from_js(input).map_err(|e| to_js_error(e.info()))?;
-        Self::from_circuit_json(json).map_err(|e| to_js_error(e.info()))
+        let build = || {
+            let limits = limits_from_js(limits)?;
+            let json = circuit_json_from_js(input)?;
+            Self::from_circuit_json(json, &limits)
+        };
+        build().map_err(|e| to_js_error(e.info()))
     }
 
     /// JSON 文字列から SimulatorSimple を構築する。
+    /// `limits` で展開サイズの上限を引き下げられる（省略時はビルド定数の上限）。
     #[wasm_bindgen(js_name = "fromJson")]
-    pub fn from_json(circuit_json: &str) -> Result<WasmSimulator, JsValue> {
-        let circuit = parse_circuit_json(circuit_json).map_err(|e| to_js_error(e.info()))?;
-        Ok(WasmSimulator {
-            simulator: SimulatorSimple::new(circuit),
-        })
+    pub fn from_json(
+        circuit_json: &str,
+        #[wasm_bindgen(unchecked_optional_param_type = "WasmExpansionLimits")] limits: Option<
+            JsValue,
+        >,
+    ) -> Result<WasmSimulator, JsValue> {
+        let build = || {
+            let limits = limits_from_js(limits)?;
+            Self::from_json_str(circuit_json, &limits)
+        };
+        build().map_err(|e| to_js_error(e.info()))
     }
 
     /// 指定 tick 数を実行し、最終状態を返す。
@@ -88,10 +103,37 @@ impl WasmSimulator {
         self.simulator.is_updating()
     }
 
-    /// 全セルの状態を返す。
+    /// 全セルの状態を返す。毎フレーム取得する用途では `getValues()` を使う
+    /// （セルの数だけ JS オブジェクトを作らずに済む）。
     #[wasm_bindgen(js_name = "getState")]
     pub fn get_state(&self) -> Vec<WasmCellState> {
         self.build_cell_states()
+    }
+
+    /// ルート回路のセルの座標を `[x0, y0, x1, y1, ...]` で返す（`Int32Array`）。
+    /// 順序は処理順（座標の辞書順）で、`getValues()` と同じ。回路は不変なので、構築後に 1 回取得すればよい。
+    /// サブ回路の内部セルは含まない。
+    #[wasm_bindgen(js_name = "getCellPositions")]
+    pub fn get_cell_positions(&self) -> Vec<i32> {
+        self.simulator
+            .circuit()
+            .sorted_cells()
+            .iter()
+            .flat_map(|pos| [pos.x, pos.y])
+            .collect()
+    }
+
+    /// `getCellPositions()` と同じ順のセルの値を 0 / 1 で返す（`Uint8Array`）。
+    /// `getState()` と同じく、直近に完了した tick の値を返す。
+    #[wasm_bindgen(js_name = "getValues")]
+    pub fn get_values(&self) -> Vec<u8> {
+        let cells = &self.simulator.last_output().cells;
+        self.simulator
+            .circuit()
+            .sorted_cells()
+            .iter()
+            .map(|pos| u8::from(cells.get(pos).copied().unwrap_or(false)))
+            .collect()
     }
 
     /// 指定セルの値を取得する。
@@ -138,8 +180,19 @@ impl WasmSimulator {
 
 impl WasmSimulator {
     /// 回路 JSON モデルからシミュレータを構築する（型付きコンストラクタの本体）。
-    fn from_circuit_json(json: CircuitJson) -> Result<WasmSimulator, ParseError> {
-        let circuit = Circuit::try_from(json)?;
+    fn from_circuit_json(
+        json: CircuitJson,
+        limits: &ExpansionLimits,
+    ) -> Result<WasmSimulator, ParseError> {
+        let circuit = circuit_from_json(json, limits)?;
+        Ok(WasmSimulator {
+            simulator: SimulatorSimple::new(circuit),
+        })
+    }
+
+    /// JSON 文字列からシミュレータを構築する（`fromJson` の本体）。
+    fn from_json_str(text: &str, limits: &ExpansionLimits) -> Result<WasmSimulator, ParseError> {
+        let circuit = parse_circuit_json_with_limits(text, limits)?;
         Ok(WasmSimulator {
             simulator: SimulatorSimple::new(circuit),
         })
@@ -152,6 +205,19 @@ fn circuit_json_from_js(input: JsValue) -> Result<CircuitJson, ParseError> {
         .map_err(|e| ParseError::Json(JsonError::Value(e.to_string())))
 }
 
+/// `limits` 引数を上限に変換する。省略（`undefined` / `null`）ならビルド定数の上限。
+/// 失敗はコード `json`（行・列番号なし）のエラーにする。
+fn limits_from_js(limits: Option<JsValue>) -> Result<ExpansionLimits, ParseError> {
+    match limits {
+        Some(value) if !value.is_undefined() && !value.is_null() => {
+            serde_wasm_bindgen::from_value::<WasmExpansionLimits>(value)
+                .map(ExpansionLimits::from)
+                .map_err(|e| ParseError::Json(JsonError::Value(e.to_string())))
+        }
+        _ => Ok(ExpansionLimits::DEFAULT),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -161,7 +227,7 @@ mod tests {
     /// 型付きコンストラクタと同じ入力（JS オブジェクトの代わりに serde_json の値）から構築する。
     fn typed(value: serde_json::Value) -> Result<WasmSimulator, ParseError> {
         let json: CircuitJson = serde_json::from_value(value).expect("valid CircuitJson");
-        WasmSimulator::from_circuit_json(json)
+        WasmSimulator::from_circuit_json(json, &ExpansionLimits::DEFAULT)
     }
 
     fn simple_circuit() -> serde_json::Value {
@@ -222,7 +288,7 @@ mod tests {
             }
         });
         let mut a = typed(value.clone()).unwrap();
-        let mut b = WasmSimulator::from_json(&value.to_string()).unwrap();
+        let mut b = WasmSimulator::from_json(&value.to_string(), None).unwrap();
         for _ in 0..4 {
             let (ra, rb) = (a.run(1), b.run(1));
             let cells = |r: &WasmTickResult| r.cells.iter().map(|c| (c.x, c.y, c.value)).collect::<Vec<_>>();
@@ -234,14 +300,14 @@ mod tests {
     #[test]
     fn from_json_creates_simulator() {
         let json = r#"{"wires":[{"src":[0,0],"dst":[1,0],"kind":"positive"}]}"#;
-        let result = WasmSimulator::from_json(json);
+        let result = WasmSimulator::from_json(json, None);
         assert!(result.is_ok());
     }
 
     #[cfg(target_arch = "wasm32")]
     #[test]
     fn from_json_rejects_invalid_json() {
-        let result = WasmSimulator::from_json("not json");
+        let result = WasmSimulator::from_json("not json", None);
         assert!(result.is_err());
     }
 
@@ -299,7 +365,7 @@ mod tests {
     /// 01-empty-circuit-step-panic: 空キャンバス相当の回路で runSteps が panic（WASM ではトラップ）していた。
     #[test]
     fn empty_circuit_from_json_runs_steps() {
-        let mut sim = WasmSimulator::from_json(r#"{"wires":[]}"#).unwrap();
+        let mut sim = WasmSimulator::from_json(r#"{"wires":[]}"#, None).unwrap();
         let result = sim.run_steps(10);
         assert!(result.completed);
         assert_eq!(result.steps_executed, 1);
@@ -391,5 +457,71 @@ mod tests {
         let mut sim = make_simple();
         let result = sim.set_cell(99, 99, true);
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn cell_positions_and_values_follow_sorted_cells() {
+        let mut sim = typed(json!({
+            "wires": [
+                { "src": [1, -1], "dst": [0, 2], "kind": "negative" },
+                { "src": [0, 2], "dst": [3, 0], "kind": "negative" }
+            ]
+        }))
+        .unwrap();
+        // sorted_cells の順（辞書順）: (0,2), (1,-1), (3,0)
+        assert_eq!(sim.get_cell_positions(), vec![0, 2, 1, -1, 3, 0]);
+        assert_eq!(sim.get_values(), vec![0, 0, 0]);
+
+        sim.run(1);
+        let from_state: Vec<u8> = sim.get_state().iter().map(|c| u8::from(c.value)).collect();
+        assert_eq!(sim.get_values(), from_state);
+        assert_eq!(sim.get_values(), vec![1, 0, 0]);
+    }
+
+    /// 内部セルは含まず、ルートのセルだけを返す。
+    #[test]
+    fn cell_positions_exclude_module_internal_cells() {
+        let sim = typed(inverter_module_circuit()).unwrap();
+        assert_eq!(sim.get_cell_positions(), vec![2, 0, 3, 0]);
+    }
+
+    #[test]
+    fn lowered_limits_reject_circuit_accepted_by_default() {
+        let value = inverter_module_circuit();
+        assert!(typed(value.clone()).is_ok());
+
+        let limits = ExpansionLimits::from(WasmExpansionLimits {
+            cells: Some(1),
+            ..Default::default()
+        });
+        let json: CircuitJson = serde_json::from_value(value.clone()).unwrap();
+        let err = WasmSimulator::from_circuit_json(json, &limits).err().expect("must reject");
+        assert_eq!(err.info().code, "expansion-limit-exceeded");
+
+        let err = WasmSimulator::from_json_str(&value.to_string(), &limits).err().expect("must reject");
+        assert_eq!(err.info().code, "expansion-limit-exceeded");
+
+        // 定義の深さ 1 は、深さの上限 0 で拒否される（sub_circuit_path は定義名）
+        let limits = ExpansionLimits::from(WasmExpansionLimits {
+            depth: Some(0),
+            ..Default::default()
+        });
+        let err = WasmSimulator::from_json_str(&value.to_string(), &limits).err().expect("must reject");
+        let info = err.info();
+        assert_eq!(info.code, "nesting-depth-limit-exceeded");
+        assert_eq!(info.sub_circuit_path, vec!["inverter".to_string()]);
+    }
+
+    /// 上限は引き下げだけができる。DEFAULT を超える値は DEFAULT に切り詰める。
+    #[test]
+    fn limits_above_default_are_clamped_to_default() {
+        let limits = ExpansionLimits::from(WasmExpansionLimits {
+            cells: Some(u64::MAX),
+            wires: Some(u64::MAX),
+            instances: Some(u64::MAX),
+            depth: Some(u32::MAX),
+        });
+        assert_eq!(limits, ExpansionLimits::DEFAULT);
+        assert_eq!(ExpansionLimits::from(WasmExpansionLimits::default()), ExpansionLimits::DEFAULT);
     }
 }

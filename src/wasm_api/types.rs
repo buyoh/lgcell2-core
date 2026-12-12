@@ -1,5 +1,41 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
+
+/// 展開サイズの上限の指定（`fromJson` / コンストラクタの `limits` 引数）。
+///
+/// 上限は引き下げだけができる。省略した項目と、ビルド定数の上限（`ExpansionLimits::DEFAULT`）を
+/// 超える値は、ビルド定数の上限になる。
+#[derive(Debug, Default, Deserialize, Tsify)]
+pub struct WasmExpansionLimits {
+    /// 展開セル数の上限。
+    #[serde(default)]
+    #[tsify(optional)]
+    pub cells: Option<u64>,
+    /// 展開後のワイヤ数の上限。
+    #[serde(default)]
+    #[tsify(optional)]
+    pub wires: Option<u64>,
+    /// インスタンス数の上限。
+    #[serde(default)]
+    #[tsify(optional)]
+    pub instances: Option<u64>,
+    /// モジュールのネストの深さの上限。
+    #[serde(default)]
+    #[tsify(optional)]
+    pub depth: Option<u32>,
+}
+
+impl From<WasmExpansionLimits> for crate::circuit::ExpansionLimits {
+    fn from(limits: WasmExpansionLimits) -> Self {
+        let d = Self::DEFAULT;
+        Self::lowered(
+            limits.cells.unwrap_or(d.cells),
+            limits.wires.unwrap_or(d.wires),
+            limits.instances.unwrap_or(d.instances),
+            limits.depth.unwrap_or(d.depth),
+        )
+    }
+}
 
 /// 単一セルの状態。
 #[derive(Debug, Serialize, Tsify)]

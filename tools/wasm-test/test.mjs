@@ -217,4 +217,62 @@ const inverterCircuit = {
   console.log("PASS: typed constructor error info");
 }
 
+// getCellPositions / getValues: 型付き配列で、getState と同じ順・同じ値
+{
+  const sim = new WasmSimulator(inverterCircuit);
+  const positions = sim.getCellPositions();
+  assert.ok(positions instanceof Int32Array, "getCellPositions returns Int32Array");
+  // ルートのセル (0,0), (2,0), (3,0)。内部セルは含まない
+  assert.deepEqual(Array.from(positions), [0, 0, 2, 0, 3, 0]);
+
+  sim.run(2n);
+  const values = sim.getValues();
+  assert.ok(values instanceof Uint8Array, "getValues returns Uint8Array");
+  const state = sim.getState();
+  assert.deepEqual(Array.from(values), state.map((c) => (c.value ? 1 : 0)));
+  assert.deepEqual(
+    state.map((c) => [c.x, c.y]),
+    [[0, 0], [2, 0], [3, 0]],
+    "getState has the same order as getCellPositions",
+  );
+  sim.free();
+  console.log("PASS: getCellPositions / getValues");
+}
+
+// limits: 引き下げだけができる。省略時と DEFAULT 超えはビルド定数の上限
+{
+  const text = JSON.stringify(inverterCircuit);
+  WasmSimulator.fromJson(text).free();
+  WasmSimulator.fromJson(text, undefined).free();
+  WasmSimulator.fromJson(text, { cells: 1e15, depth: 1000 }).free();
+  new WasmSimulator(inverterCircuit, {}).free();
+
+  for (const build of [
+    () => WasmSimulator.fromJson(text, { cells: 2 }),
+    () => new WasmSimulator(inverterCircuit, { cells: 2 }),
+  ]) {
+    assert.throws(build, (e) => {
+      assert.equal(e.code, "expansion-limit-exceeded");
+      return true;
+    });
+  }
+  assert.throws(
+    () => WasmSimulator.fromJson(text, { depth: 0 }),
+    (e) => {
+      assert.equal(e.code, "nesting-depth-limit-exceeded");
+      assert.deepEqual(e.sub_circuit_path, ["inverter"]);
+      return true;
+    },
+  );
+  assert.throws(
+    () => WasmSimulator.fromJson(text, { cells: -1 }),
+    (e) => {
+      assert.equal(e.code, "json");
+      return true;
+    },
+    "invalid limits value",
+  );
+  console.log("PASS: expansion limits");
+}
+
 console.log("All WASM tests passed.");
