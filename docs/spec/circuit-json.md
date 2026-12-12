@@ -4,16 +4,28 @@
 
 ## 概要
 
-回路 JSON は、ワイヤ・入出力コンポーネント（generator / tester）・モジュールインスタンス・サブ回路定義で構成されます。
+回路 JSON（スキーマ v2）は、ワイヤ・コンポーネント（generator / tester）・モジュール・定義で構成されます。WASM の型付きコンストラクタ（`new WasmSimulator(input)`）も、同じ形の JS オブジェクトを受け取ります（[wasm-build.md](../wasm-build.md)）。
 
 セルは明示的に定義しません。次の座標から自動的に登録されます。
 
 - ワイヤの端点（`src` / `dst`）
 - generator / tester の `target`
-- モジュールの `input` / `output` ポート
-- サブ回路定義の中では、`sub_input` / `sub_output`
+- モジュールのポート（`modules[].in` / `out`）
+- 定義の中では、定義のポート（`defs.<name>.in` / `out`）
 
 サブ回路の概念と動作は [sub-circuit.md](sub-circuit.md) を参照してください。
+
+### 用語
+
+| 概念 | 呼び方 | 回路 JSON | Rust の型 |
+|---|---|---|---|
+| 再利用できる回路テンプレート | **定義**（サブ回路定義） | `defs.<name>` | `SubCircuitDef` |
+| 定義を親回路に配置したもの | **モジュール**（インスタンス） | `modules[]` | `ModuleInstance` |
+| 定義側のポート（定義のローカル座標） | **定義ポート** | `defs.<name>.in` / `out` | `SubCircuitDef::input()` / `output()` |
+| 親側のポート（親回路の座標） | **モジュールポート** | `modules[].in` / `out` | `ModuleInstance::input()` / `output()` |
+| generator / tester | **コンポーネント** | `components[]` | `Input` / `Output` |
+
+エラーコードは互換性の対象なので、v1 の名前のまま残っています。`sub-input-*` / `sub-output-*` の `sub-input` / `sub-output` は、定義ポート（`defs.<name>.in` / `out`）を指します。`sub-circuit-not-found` の `sub-circuit` は定義を指します。
 
 ## スキーマ
 
@@ -22,12 +34,9 @@
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
 | `wires` | `Wire[]` | はい | ワイヤ定義の配列 |
-| `input` | `Input[]` | いいえ | 入力コンポーネント（generator）の配列。既定値 `[]` |
-| `output` | `Output[]` | いいえ | 出力コンポーネント（tester）の配列。既定値 `[]` |
-| `modules` | `Module[]` | いいえ | モジュールインスタンスの配列。既定値 `[]` |
-| `subs` | `{ [name: string]: SubCircuit }` | いいえ | サブ回路定義のマップ（キー: サブ回路名）。既定値 `{}` |
-
-注記: ルートの `input` / `output` はコンポーネントの配列、`modules[].input` / `output` はポート座標の配列です。同じ名前ですが意味が異なります。
+| `components` | `Component[]` | いいえ | コンポーネント（generator / tester）の配列。既定値 `[]` |
+| `modules` | `Module[]` | いいえ | モジュールの配列。既定値 `[]` |
+| `defs` | `{ [name: string]: Def }` | いいえ | 定義のマップ（キー: 定義名）。既定値 `{}`。キーの重複はエラー |
 
 ### Wire オブジェクト
 
@@ -37,7 +46,11 @@
 | `dst` | `[i32, i32]` | はい | 出力先セルの座標 `[x, y]` |
 | `kind` | `string` | はい | ワイヤの極性。`"positive"` または `"negative"` |
 
-### Input オブジェクト（generator）
+### Component オブジェクト
+
+`type` で種類を区別します。
+
+#### generator
 
 ```json
 { "type": "generator", "target": [0, 0], "pattern": "0110", "loop": false }
@@ -56,7 +69,7 @@
 - `loop: false` で `t ≥ len` のときは、パターンの最後の値を出し続けます
 - target は外部駆動セルです（[index.md](../index.md#セル値の合成)）
 
-### Output オブジェクト（tester）
+#### tester
 
 ```json
 { "type": "tester", "target": [3, 0], "expected": "01x0", "loop": false }
@@ -77,25 +90,24 @@
 
 ### Module オブジェクト
 
-サブ回路定義を親回路に配置したもの（モジュールインスタンス）です。
+定義を親回路に配置したもの（モジュール）です。
 
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
-| `type` | `string` | はい | 現在は `"sub"` のみ |
-| `sub_circuit` | `string` | はい | 参照するサブ回路名（`subs` のキー） |
-| `input` | `[i32, i32][]` | はい | 親回路側の入力ポート座標 |
-| `output` | `[i32, i32][]` | はい | 親回路側の出力ポート座標 |
+| `def` | `string` | はい | 参照する定義名（`defs` のキー） |
+| `in` | `[i32, i32][]` | はい | モジュールの入力ポート（親回路の座標） |
+| `out` | `[i32, i32][]` | はい | モジュールの出力ポート（親回路の座標） |
 
-### SubCircuit オブジェクト（`subs.<name>`）
+### Def オブジェクト（`defs.<name>`）
 
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
-| `wires` | `Wire[]` | はい | サブ回路内部のワイヤ |
-| `sub_input` | `[i32, i32][]` | はい | サブ回路内部の入力ポート座標 |
-| `sub_output` | `[i32, i32][]` | はい | サブ回路内部の出力ポート座標 |
-| `modules` | `Module[]` | いいえ | ネストされたモジュールインスタンス。既定値 `[]` |
+| `wires` | `Wire[]` | はい | 定義の中のワイヤ |
+| `in` | `[i32, i32][]` | はい | 定義の入力ポート（定義のローカル座標） |
+| `out` | `[i32, i32][]` | はい | 定義の出力ポート（定義のローカル座標） |
+| `modules` | `Module[]` | いいえ | ネストしたモジュール。既定値 `[]` |
 
-サブ回路定義は `input` / `output`（generator / tester）を持てません。
+定義はコンポーネント（generator / tester）を持てません。
 
 ### kind の値
 
@@ -106,10 +118,36 @@
 
 ### 未知のフィールド
 
-- すべてのオブジェクトで、表にないフィールドは無視されます（エラーになりません）
-- **注意**: フィールド名を打ち間違えた場合も無視されます。省略可能なフィールド（`input`、`loop` など）を打ち間違えると、既定値が使われ、エラーにならないまま意図と違う動作になります
-- **注意**: 旧形式の `generators` / `testers` は無視され、入力・出力のない回路として動きます。`input` / `output` に移行してください
-- サブ回路定義（`subs.<name>`）に `input` / `output` を書いても無視されます
+- すべてのオブジェクトで、表にないフィールドは無視されます（エラーになりません）。ただし、次の「旧スキーマのフィールド」は例外です
+- **注意**: フィールド名を打ち間違えた場合も無視されます。省略可能なフィールド（`components`、`loop` など）を打ち間違えると、既定値が使われ、エラーにならないまま意図と違う動作になります
+- **注意**: さらに古い形式の `generators` / `testers` は無視され、入力・出力のない回路として動きます。`components` に移行してください
+- 定義（`defs.<name>`）に `components` を書いても無視されます
+
+### 旧スキーマ（v1）のフィールド
+
+旧スキーマの JSON を黙って空の回路として受け付けないよう、次のフィールドはエラー（コード `json`）にします。値が `null` でもエラーです。必須フィールドの欠落（`` missing field `def` `` など）より先に報告されます。
+
+| 場所 | 旧フィールド | 代わりのフィールド |
+|---|---|---|
+| ルート | `input`、`output` | `components` |
+| ルート | `subs` | `defs` |
+| `modules[]` | `type`、`sub_circuit` | `def` |
+| `modules[]` | `input`、`output` | `in`、`out` |
+| `defs.<name>` | `sub_input`、`sub_output` | `in`、`out` |
+
+メッセージは `legacy schema field '<旧名>' is not supported; use '<新名>'` で、serde_json が行・列番号を付けます。
+
+#### v1 からの移行
+
+| v1 | v2 |
+|---|---|
+| ルートの `input: [...]`、`output: [...]` | `components: [...]`（2 つの配列を連結する。要素の形は変わらない） |
+| `subs` | `defs` |
+| `modules[].type` | 削除 |
+| `modules[].sub_circuit` | `modules[].def` |
+| `modules[].input` / `output` | `modules[].in` / `out` |
+| `subs.<name>.sub_input` / `sub_output` | `defs.<name>.in` / `out` |
+| WASM: `new WasmSimulator({ wires, generators, modules, sub_circuits })` | `new WasmSimulator(circuitJson)`（`fromJson` と同じ形のオブジェクト。`generators` は `components` に `type: "generator"` を付けて入れる） |
 
 ## 制約とエラー
 
@@ -118,7 +156,7 @@
 - **コード**は、エラーを判別するための安定した文字列です（kebab-case）。互換性の対象で、variant 名やメッセージが変わっても変えません。Rust では `code()`、CLI では `error[<code>]`（[cli.md](../cli.md#エラー)）、WASM では throw される値の `code` プロパティ（[wasm-build.md](../wasm-build.md#エラー)）で得られます
 - **エラー種別**は Rust の variant 名です（`ParseError::` / `CircuitError::` / `FormatError::` を省略）。コードと違い、互換性の対象ではありません
 - **メッセージ形式**の `<pos>` は `(x, y)` 形式の座標、`<name>` などはその他の可変部分です
-- `subs.<name>` の中で見つかったエラーは、`CircularDependency` と JSON の構文・スキーマエラー（`Json`）を除き、すべて `InSubCircuit { name, source }` に包まれ、メッセージの先頭に `in sub-circuit '<name>': ` が付きます。表のエラー種別は、包まれる前（`source` 側）の種別です。Rust からは `ParseError::innermost()` で取り出せます。コードも内側のエラーのものになり、定義名は構造化されたエラー情報の `sub_circuit_path` に入ります
+- `defs.<name>` の中で見つかったエラーは、`CircularDependency` と JSON の構文・スキーマエラー（`Json`）を除き、すべて `InSubCircuit { name, source }` に包まれ、メッセージの先頭に `in sub-circuit '<name>': ` が付きます。表のエラー種別は、包まれる前（`source` 側）の種別です。Rust からは `ParseError::innermost()` で取り出せます。コードも内側のエラーのものになり、定義名は構造化されたエラー情報の `sub_circuit_path` に入ります
 
 ### 構造化されたエラー情報
 
@@ -128,9 +166,9 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 |---|---|---|
 | `code` | 文字列 | コード（下表） |
 | `message` | 文字列 | メッセージ（`Display` と同じ。文言は互換性の対象外） |
-| `sub_circuit_path` | 文字列の配列 | エラーが見つかったサブ回路定義名を外側から並べたもの。トップレベルなら空配列 |
+| `sub_circuit_path` | 文字列の配列 | エラーが見つかった定義名を外側から並べたもの。トップレベルなら空配列 |
 | `pos` | `[x, y]` または `null` | 関係するセル。下表のメッセージ形式に `<pos>` を含むエラーで設定され、ワイヤのエラーは `src` です。`sub_circuit_path` が空でなければ、最も内側の定義の座標系の値です |
-| `line` / `column` | 数値または `null` | `json` エラーの位置（serde_json の値）。`line` は 1 始まりの行、`column` は行頭からの**バイト数**で、ファイル末尾のエラーでは 0 になることがあります |
+| `line` / `column` | 数値または `null` | `json` エラーの位置（serde_json の値）。`line` は 1 始まりの行、`column` は行頭からの**バイト数**で、ファイル末尾のエラーでは 0 になることがあります。JSON 文字列を入力したときだけ設定され、WASM の型付きコンストラクタ（JS オブジェクトの入力）では `null` です |
 
 シミュレーション中のエラーとして、存在しないセルを指定した場合の `unknown-cell`（`SimulationError::UnknownCell`。`pos` はそのセル）があります。
 
@@ -138,13 +176,13 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 
 | 制約 | コード | エラー種別 | メッセージ形式 |
 |---|---|---|---|
-| JSON として不正、必須フィールドの欠落、型の不一致 | `json` | `Json` | serde_json のメッセージ |
-| `input[].type` / `output[].type` が未知の値、または `type` がない | `json` | `Json` | `` unknown variant `<type>`, expected ... `` / `` missing field `type` `` |
-| `kind` が `positive` / `negative` 以外 | `invalid-wire-kind` | `InvalidWireKind` | `wire kind must be positive or negative: <kind>` |
+| JSON として不正、必須フィールド（`modules[].def` など）の欠落、型の不一致 | `json` | `Json` | serde_json のメッセージ |
+| `components[].type` が未知の値、または `type` がない | `json` | `Json` | `` unknown variant `<type>`, expected ... `` / `` missing field `type` `` |
+| `kind` が `positive` / `negative` 以外 | `json` | `Json` | `` unknown variant `<kind>`, expected `positive` or `negative` `` |
+| 旧スキーマ（v1）のフィールドがある | `json` | `Json` | `legacy schema field '<旧名>' is not supported; use '<新名>'` |
+| `defs` に同じ名前のキーが複数 | `json` | `Json` | `duplicate def name: <name>` |
 
-未知のフィールドはエラーになりません（[未知のフィールド](#未知のフィールド)）。
-
-`input` / `output` の `type` は serde のタグ付き enum で判定するため `Json` エラーになります。`modules[].type` だけが専用のエラー（`UnknownModuleType`）を持つのは、WASM の型付き入力（`WasmModuleInput`）が `type` を文字列で受け取り、serde を通らずに検証するためです。
+serde_json が行・列番号をメッセージに付けます。未知のフィールドはエラーになりません（[未知のフィールド](#未知のフィールド)）。
 
 ### ワイヤ
 
@@ -165,28 +203,25 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | tester `expected` が空 | `empty-tester-pattern` | `EmptyTesterPattern` | `tester expected pattern must not be empty: <pos>` |
 | tester `expected` に `0` / `1` / `x` 以外 | `invalid-expected-pattern-char` | `InvalidExpectedPatternChar` | `invalid expected pattern character: '<c>' (expected '0', '1', or 'x')` |
 
-### サブ回路の参照
+### 定義の参照
 
 | 制約 | コード | エラー種別 | メッセージ形式 |
 |---|---|---|---|
-| `modules[].type` が `"sub"` 以外 | `unknown-module-type` | `UnknownModuleType` | `unknown module type: <type> (expected "sub")` |
-| `modules[].sub_circuit` がない | `missing-sub-circuit-field` | `MissingSubCircuitField` | `module of type "sub" requires sub_circuit field` |
-| `sub_circuit` が `subs` にない | `sub-circuit-not-found` | `SubCircuitNotFound` | `sub-circuit not found: <name>` |
-| `subs` 間の参照が循環する | `circular-dependency` | `CircularDependency` | `circular dependency detected in sub-circuits: <a> -> <b> -> <a>` |
-| `modules[].input` の要素数 ≠ `sub_input` の要素数 | `sub-input-count-mismatch` | `SubInputCountMismatch` | `sub_input count mismatch: expected <n>, got <m>` |
-| `modules[].output` の要素数 ≠ `sub_output` の要素数 | `sub-output-count-mismatch` | `SubOutputCountMismatch` | `sub_output count mismatch: expected <n>, got <m>` |
+| `modules[].def` が `defs` にない | `sub-circuit-not-found` | `SubCircuitNotFound` | `definition not found: <name>` |
+| `defs` 間の参照が循環する | `circular-dependency` | `CircularDependency` | `circular dependency detected in definitions: <a> -> <b> -> <a>` |
+| `modules[].in` の要素数 ≠ 定義の `in` の要素数 | `sub-input-count-mismatch` | `SubInputCountMismatch` | `module input port count mismatch: definition has <n>, module has <m>` |
+| `modules[].out` の要素数 ≠ 定義の `out` の要素数 | `sub-output-count-mismatch` | `SubOutputCountMismatch` | `module output port count mismatch: definition has <n>, module has <m>` |
 
-`modules[].sub_circuit` を打ち間違えた場合（`sub_circut` など）は、未知のフィールドとして無視されるため `MissingSubCircuitField` になります。循環エラーには、循環している経路だけが列挙されます。
+`modules[].def` を打ち間違えた場合（`dfe` など）は、必須フィールドの欠落（`json`）になります。循環エラーには、循環している経路だけが列挙されます。
 
 ### ポート配置
 
 | 制約 | コード | エラー種別 | メッセージ形式 |
 |---|---|---|---|
-| `modules[].input` / `output`、`sub_input` / `sub_output` のそれぞれが「全要素が同一 x、かつ配列順に y が 1 ずつ増加する」列でない（降順や重複も違反。空配列は違反しない） | `port-column-invalid` | `InvalidPortColumn` | `port column constraint violated at <pos>: ports must share same x and have y ascending by 1 in array order` |
-| input・output がどちらも空でなく、モジュールの output 列の x ≤ input 列の x | `module-output-before-input` | `ModuleOutputBeforeInput` | `module output column x (<out_x>) must be greater than module input column x (<in_x>)` |
-| sub_input・sub_output がどちらも空でなく、`sub_output` 列の x ≤ `sub_input` 列の x | `sub-output-before-sub-input` | `SubOutputBeforeSubInput` | `sub_output column x (<out_x>) must be greater than sub_input column x (<in_x>)` |
-
-| サブ回路定義の中のセル（定義自身の `sub_input` / `sub_output` 以外。ワイヤの端点と、定義の中に置いたモジュールのポートセルを含む）が、辞書順で「すべての `sub_input` より後ろ、すべての `sub_output` より前」にない（帯制約。ポート配列が空の側の境界は課さない） | `sub-cell-outside-band` | `SubCellOutsideBand` | `cell <pos> in sub-circuit must lie after all sub_input ports and before all sub_output ports (lexicographic order)` |
+| `modules[].in` / `out`、`defs.<name>.in` / `out` のそれぞれが「全要素が同一 x、かつ配列順に y が 1 ずつ増加する」列でない（降順や重複も違反。空配列は違反しない） | `port-column-invalid` | `InvalidPortColumn` | `port column constraint violated at <pos>: ports must share same x and have y ascending by 1 in array order` |
+| モジュールの `out` 列の x ≤ `in` 列の x | `module-output-before-input` | `ModuleOutputBeforeInput` | `module output column x (<out_x>) must be greater than module input column x (<in_x>)` |
+| 定義の `in`・`out` がどちらも空でなく、`out` 列の x ≤ `in` 列の x | `sub-output-before-sub-input` | `SubOutputBeforeSubInput` | `definition output column x (<out_x>) must be greater than definition input column x (<in_x>)` |
+| 定義の中のセル（定義自身のポート以外。ワイヤの端点と、定義の中に置いたモジュールのポートセルを含む）が、辞書順で「すべての `in` より後ろ、すべての `out` より前」にない（帯制約。ポート配列が空の側の境界は課さない） | `sub-cell-outside-band` | `SubCellOutsideBand` | `cell <pos> in definition must lie after all input ports and before all output ports (lexicographic order)` |
 
 `InvalidPortColumn` の `<pos>` は、最初に規則を破ったポートです。`SubCellOutsideBand` の `<pos>` は、違反したセルのうち辞書順で最小のもの（定義のローカル座標）です。帯制約の理由は [sub-circuit.md の「帯制約」](sub-circuit.md#帯制約band-constraint) を参照してください。
 
@@ -197,8 +232,8 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | モジュール出力セルに入力ワイヤがある | `module-output-has-incoming-wires` | `ModuleOutputHasIncomingWires` | `module output <pos> must not have incoming wires` |
 | モジュール出力セルが generator target と重なる | `module-output-is-input-target` | `ModuleOutputIsInputTarget` | `module output <pos> must not be an input component target` |
 | モジュール出力セルが複数モジュール間で重複 | `duplicate-module-output` | `DuplicateModuleOutput` | `duplicate module output: <pos>` |
-| `sub_input` にサブ回路内から入力ワイヤがある | `sub-input-has-incoming-wires` | `SubInputHasIncomingWires` | `sub_input <pos> must not have incoming wires within sub-circuit` |
-| モジュールの `input` または `output` が空（ポート配列が空の定義をインスタンス化した）。定義だけなら空でもよい | `module-port-empty` | `ModulePortEmpty` | `module input and output ports must both be non-empty` |
+| 定義の `in` に定義の中から入力ワイヤがある | `sub-input-has-incoming-wires` | `SubInputHasIncomingWires` | `definition input port <pos> must not have incoming wires within the definition` |
+| モジュールの `in` または `out` が空（ポート配列が空の定義をインスタンス化した）。定義だけなら空でもよい | `module-port-empty` | `ModulePortEmpty` | `module input and output ports must both be non-empty` |
 
 `WireSrcNotFound` / `WireDstNotFound` と `PortCellNotFound`（コード `port-cell-not-found`、定義ポートのセルが定義の本体にない）は内部 API（`Circuit::new`、`SubCircuitDef::new` 等）専用です。回路 JSON ではセルがワイヤ端点とポートから推論されるため発生しません。
 
@@ -223,7 +258,7 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 
 ### 検証の規則
 
-- `subs` のすべての定義を、参照されているかどうかに関わらず検証します。未使用の定義に誤りがあっても全体がエラーになります。展開サイズの上限も、未使用の定義に課します
+- `defs` のすべての定義を、参照されているかどうかに関わらず検証します。未使用の定義に誤りがあっても全体がエラーになります。展開サイズの上限も、未使用の定義に課します
 - 複数の違反がある場合に、どのエラーが報告されるかは規定しません（最初に見つかった 1 つだけを返します）
 - エラーメッセージの文言は互換性の対象外です。プログラムで判別する場合はコードを使ってください
 - `resources/tests/parse_error/*/expected.json` には、`code`（必須）、`sub_circuit_path`（省略時は空配列）、`pos`（`[x, y]`。省略時は検証しない）、`error_contains`（メッセージの固定部分、または具体値を含む部分文字列）を書きます
@@ -285,10 +320,8 @@ NOT ゲート（入力を反転する回路）:
   "wires": [
     { "src": [0, 0], "dst": [1, 0], "kind": "negative" }
   ],
-  "input": [
-    { "type": "generator", "target": [0, 0], "pattern": "01" }
-  ],
-  "output": [
+  "components": [
+    { "type": "generator", "target": [0, 0], "pattern": "01" },
     { "type": "tester", "target": [1, 0], "expected": "10" }
   ]
 }
@@ -304,21 +337,15 @@ NOT ゲートの入力に generator で `0, 1` を与え、出力が `1, 0` に�
     { "src": [0, 0], "dst": [2, 0], "kind": "positive" }
   ],
   "modules": [
-    {
-      "type": "sub",
-      "sub_circuit": "inverter",
-      "input": [[2, 0]],
-      "output": [[3, 0]]
-    }
+    { "def": "inverter", "in": [[2, 0]], "out": [[3, 0]] }
   ],
-  "subs": {
+  "defs": {
     "inverter": {
       "wires": [
         { "src": [0, 0], "dst": [1, 0], "kind": "negative" }
       ],
-      "sub_input": [[0, 0]],
-      "sub_output": [[1, 0]],
-      "modules": []
+      "in": [[0, 0]],
+      "out": [[1, 0]]
     }
   }
 }
@@ -342,5 +369,5 @@ CLI の通常モード（[cli.md](../cli.md)）と、WASM の旧 API `simulate`�
 | `cells` | `object` | キーが `"x,y"`、値が `0` または `1` のセル状態 |
 
 - 最初の tick 完了後の要素は `tick: 0` です
-- `cells` には回路の全セルが含まれます。サブ回路内部のセルは含まれません
+- `cells` にはルート回路の全セルが含まれます。モジュールの内部セル（定義の中のセル）は含まれません
 - tester の検証結果は含まれません

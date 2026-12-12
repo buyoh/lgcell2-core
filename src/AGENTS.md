@@ -16,21 +16,27 @@ src/
 ├── base/               # 共通の基本型（最下層・依存なし）
 │   ├── pos.rs          #   グリッド座標 Pos
 │   ├── rect.rs         #   矩形領域 Rect（ビューポート指定用）
-│   ├── error.rs        #   エラー型 CircuitError / FormatError / ParseError / SimulationError と code()
+│   ├── error.rs        #   エラー型 CircuitError / FormatError / ParseError（JsonError）/ SimulationError と code()
 │   └── error_info.rs   #   ErrorInfo（code・message・sub_circuit_path・pos 等の構造化エラー情報）
 ├── circuit/            # 回路データモデル（base に依存）
 │   ├── wire.rs         #   Wire, WireKind
-│   ├── circuit.rs      #   Circuit（構築時に制約を検証、構築後は不変）
-│   ├── builder.rs      #   CircuitBuilder（ワイヤ等からセルを推論して Circuit を組み立てる）
+│   ├── port.rs         #   PortColumn（ポート列の値オブジェクト）
+│   ├── body.rs         #   CircuitBody（セル・ワイヤ・モジュールの構造。ルートと定義で共通）
+│   ├── circuit.rs      #   Circuit（ルート回路 = CircuitBody + コンポーネント。構築後は不変）
+│   ├── def.rs          #   SubCircuitDef（定義。Arc で共有）
+│   ├── module.rs       #   ModuleInstance（定義を親に配置したモジュール）
+│   ├── limits.rs       #   ExpandedSize / ExpansionLimits（展開サイズと上限）
+│   ├── builder.rs      #   CircuitBuilder（ワイヤ等からセルを推論して Circuit / CircuitBody を組み立てる）
 │   ├── component.rs    #   Input / Output コンポーネントの enum と trait
 │   ├── input_com/      #   入力コンポーネント（generator.rs: Generator）
 │   ├── output_com/     #   出力コンポーネント（tester.rs: Tester）
-│   └── module.rs       #   ResolvedModule（サブ回路インスタンス）
+│   └── flat/           #   FlatCircuit（サブ回路をインライン展開した回路）と flatten
 ├── simulation/         # シミュレーションエンジン（base, circuit に依存）
 │   ├── engine.rs       #   Simulator trait, StepResult, TickOutput, TesterResult, OutputFormat
 │   └── engine_simple.rs#   SimulatorSimple（標準実装）
 ├── parser/             # 回路 JSON の入出力（base, circuit, simulation に依存）
-│   └── json.rs         #   CircuitJson → Circuit、サブ回路の解決、シミュレーション出力 JSON
+│   ├── schema.rs       #   回路 JSON（スキーマ v2）の DTO。WASM の型付き入力も兼ねる（wasm feature で Tsify）
+│   └── json.rs         #   CircuitJson → Circuit、定義の解決、シミュレーション出力 JSON
 ├── view/               # TUI 描画（circuit に依存。端末にもシミュレータにも依存しない）
 │   └── renderer.rs     #   ViewRenderer
 ├── platform/           # 端末入出力（cli feature のみ）
@@ -39,7 +45,7 @@ src/
 │   ├── simulator.rs    #   WasmSimulator（ステートフル API）
 │   ├── legacy.rs       #   simulate（JSON 文字列を返す旧 API）
 │   ├── error.rs        #   ErrorInfo → throw する Error オブジェクト
-│   └── types.rs        #   TS 型を生成する入出力型（tsify）
+│   └── types.rs        #   TS 型を生成する出力型・WasmExpansionLimits（tsify）
 └── bin/lgcell2/        # CLI（cli feature のみ）
     ├── main.rs         #   引数解析と通常モード（JSON 出力）
     ├── error.rs        #   CliError と標準エラー出力の形式（--error-format）
@@ -76,13 +82,15 @@ platform    ──→ (内部依存なし)
 
 ### `circuit/`
 
-- **`Circuit`**: セル（`BTreeSet<Pos>`）、ワイヤ、入出力コンポーネント、モジュールを持つ不変の回路定義。`incoming`（dst → ワイヤインデックス）と `sorted_cells` を事前計算する。構築時に self-loop・重複ワイヤ・コンポーネント・モジュールポートの制約を検証する
-- **`Input` / `Output`**: 入力コンポーネント（`Generator`）と出力コンポーネント（`Tester`）
-- **`ResolvedModule`**: サブ回路の `Circuit` と、親側・子側のポート座標
+- **`CircuitBody`**: セル（`BTreeSet<Pos>`）、ワイヤ、モジュールを持つ不変の構造。`incoming`（dst → ワイヤインデックス）・`sorted_cells`・展開サイズ（`ExpandedSize`）を事前計算する。構築時に self-loop・重複ワイヤ・モジュール出力の制約を検証する
+- **`Circuit`**: 実行できるルート回路。`CircuitBody` と入出力コンポーネントを持ち、コンポーネントの制約と展開サイズの上限を検証する
+- **`SubCircuitDef`** / **`ModuleInstance`** / **`PortColumn`**: 定義（`Arc` で共有）、定義の配置、ポート列。ドメインの不変条件は各コンストラクタで検証する（[data-model.md](../docs-ai/architecture/data-model.md#構築時検証の配置)）
+- **`Input` / `Output`**: 入力コンポーネント（`Generator`）と出力コンポーネント（`Tester`）。パターンは空でない
+- **`flat::FlatCircuit`** / **`flat::flatten`**: サブ回路を名前空間付きでインライン展開した回路。展開セル（`CellAddr`）を処理順に並べ、入力ワイヤを CSR で持つ
 
 ### `simulation/`
 
-- **`Simulator`** trait と **`SimulatorSimple`**: `prev_cell_values`（前 tick の値）と `cell_values`（現在の値）を `Vec<bool>` で持ち、セル 1 個ずつ（`step()`）処理する。`cell_index` で処理位置を保持し、Web 上での中断・再開に対応する
+- **`Simulator`** trait と **`SimulatorSimple`**: 構築時に `FlatCircuit` を作り、`prev_cell_values`（前 tick の値）と `cell_values`（現在の値）を展開セルごとの `Vec<bool>` で持ち、展開セル 1 個ずつ（`step()`）処理する。`cell_index` で処理位置を保持し、Web 上での中断・再開に対応する。外部 API はルートのセルだけを扱う
 - 伝搬ルールの詳細は [docs/index.md](../docs/index.md#回路の動作原理) と [docs-ai/architecture/simulation-model.md](../docs-ai/architecture/simulation-model.md) を参照
 - tick の値（用語は [docs/index.md](../docs/index.md#tick-の数え方)）:
   - tick 番号 = `TickOutput.tick`（`Option<u64>`。tick を 1 つも完了していない初期状態は `None`）、`TesterResult.tick`
@@ -91,8 +99,8 @@ platform    ──→ (内部依存なし)
 
 ### `parser/`
 
-- **`CircuitJson`** などの入力モデル ↔ `Circuit` を `TryFrom` で変換し、スキーマと内部モデルを隔離する。未知のフィールドは無視する
-- サブ回路は、参照の事前検証（`validate_module_refs`）→ トポロジカルソート → 依存順に構築、の順で解決する
+- **`schema::CircuitJson`** などの DTO ↔ `Circuit` を `TryFrom`（上限は `ExpansionLimits::DEFAULT`）または `circuit_from_json`（引き下げた上限）で変換し、スキーマと内部モデルを隔離する。未知のフィールドは無視するが、旧スキーマ（v1）のフィールドは serde の段階でエラーにする
+- 定義は、参照の事前検証（`validate_module_refs`）→ トポロジカルソート → 依存順に `SubCircuitDef::new` で構築、の順で解決する。検証は各型のコンストラクタが行い、parser は変換と名前の解決だけを行う
 - **`simulate_to_output_json()`** / **`output_json_to_string()`**: シミュレーション出力 JSON
 
 ### `view/`、`platform/`、`bin/lgcell2/`
@@ -102,7 +110,8 @@ platform    ──→ (内部依存なし)
 
 ### `wasm_api/`
 
-- `WasmSimulator.fromJson()` と旧 API は `parser::json::parse_circuit_json` を使う。型付きコンストラクタは `WasmCircuitInput` を `CircuitJson` に変換してから同じ `TryFrom` を通す
+- `WasmSimulator.fromJson()` と旧 API は回路 JSON 文字列をパースする。型付きコンストラクタは `JsValue` を `serde_wasm_bindgen` で同じ `CircuitJson` に変換し、同じ変換を通す（tsify の `from_wasm_abi` は使わない。変換の失敗もコード `json` の構造化エラーにするため）
+- `limits` 引数（`WasmExpansionLimits`）で展開サイズの上限を引き下げられる。`getCellPositions()` / `getValues()` は状態を型付き配列で返す
 
 ## 主要な設計パターン
 

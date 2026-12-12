@@ -77,5 +77,5 @@ tick:42 | running | (0,0)-(19,4)          (q:quit space:pause arrows:scroll)
   view mode does not support circuits with sub-circuit modules
   ```
 
-- `subs`（サブ回路定義）があっても、`modules` が空なら起動できます
+- `defs`（定義）があっても、`modules` が空なら起動できます
 - サブ回路を含む回路への対応は、サブ回路のフラット展開（spec-review 04 の Phase 2）で行う予定です

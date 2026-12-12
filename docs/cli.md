@@ -63,7 +63,7 @@ lgcell2 [FILE] [-t <N> | --ticks <N>] [-v | --view] [--error-format <human|json>
 ```json
 {
   "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
-  "input": [{ "type": "generator", "target": [0, 0], "pattern": "01" }]
+  "components": [{ "type": "generator", "target": [0, 0], "pattern": "01" }]
 }
 ```
 
