@@ -75,7 +75,9 @@ impl SimulationError {
     pub fn info(&self) -> ErrorInfo {
         let mut info = ErrorInfo::new(self.code(), self.to_string());
         match self {
-            SimulationError::UnknownCell(pos) => info.pos = Some(*pos),
+            SimulationError::UnknownCell(pos) | SimulationError::SetCellWhileUpdating(pos) => {
+                info.pos = Some(*pos)
+            }
         }
         info
     }

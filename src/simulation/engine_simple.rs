@@ -207,6 +207,13 @@ impl Simulator for SimulatorSimple {
             .flat
             .root_index(pos)
             .ok_or(SimulationError::UnknownCell(pos))?;
+        // Bug fix (code-review-2026-12-12/05): 以前は tick の途中でも受け付け、
+        // replay_tick() が途中まで計算した値から出力を作り直していた。tick 番号は前の tick の
+        // まま、どの tick にも存在しない組み合わせのセル値を出力していた。
+        // tick の途中の書き込みは、その tick のどこまでに効くかも決まらないため拒否する。
+        if self.is_updating() {
+            return Err(SimulationError::SetCellWhileUpdating(pos));
+        }
         self.cell_values[index] = value;
         self.prev_cell_values[index] = value;
 

@@ -117,7 +117,13 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             "circular-dependency",
         ),
     ];
-    let simulation = [(SimulationError::UnknownCell(p()), "unknown-cell")];
+    let simulation = [
+        (SimulationError::UnknownCell(p()), "unknown-cell"),
+        (
+            SimulationError::SetCellWhileUpdating(p()),
+            "set-cell-while-updating",
+        ),
+    ];
     let other = [(ErrorInfo::output("x").code, "output")];
 
     let mut result = Vec::new();

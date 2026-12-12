@@ -53,7 +53,14 @@ pub trait Simulator {
     /// 回路定義を取得する。
     fn circuit(&self) -> &Circuit;
 
-    /// 指定セルの値を更新する。
+    /// 指定セルの値を更新する。更新完了状態（`is_updating() == false`）でだけ呼べる。
+    ///
+    /// 現在の値と前 tick の値の両方を設定し、出力キャッシュにもすぐ反映する。
+    /// ワイヤやモジュールで駆動されるセルの値は、次の tick でそのセルを計算したときに
+    /// 上書きされる。ただし前 tick の値も設定するので、そのセルを入力元とする遅延ワイヤは
+    /// 設定した値を読む（順序回路の初期状態を与えるのに使える）。
+    ///
+    /// 存在しないセルなら `UnknownCell`、tick の途中なら `SetCellWhileUpdating` を返す。
     fn set_cell(&mut self, pos: Pos, value: bool) -> Result<(), SimulationError>;
 
     /// 現在の出力キャッシュを返す。
@@ -76,22 +83,21 @@ pub trait Simulator {
     /// tick 内の更新処理中かどうかを返す。
     fn is_updating(&self) -> bool;
 
-    /// 1 tick 完了まで進める。
-    /// 呼び出し前後で更新完了状態が保証される。
+    /// 1 tick 完了まで進める。呼び出し後は更新完了状態になる。
+    /// 更新中に呼ぶと、現在の tick の残りのセルを処理して完了させる（それを 1 tick と数える）。
     fn tick(&mut self) {
         while self.step() != StepResult::TickComplete {}
     }
 
-    /// 指定 tick 数だけ進める。
-    /// 呼び出し前後で更新完了状態が保証される。
+    /// 指定 tick 数だけ進める。`ticks > 0` なら呼び出し後は更新完了状態になる。
+    /// 更新中に呼ぶと、最初の 1 tick は現在の tick の残りだけを処理する（`tick()` と同じ）。
     fn run(&mut self, ticks: u64) {
         for _ in 0..ticks {
             self.tick();
         }
     }
 
-    /// 指定 tick 数だけ進め、各 tick の状態を収集して返す。
-    /// 呼び出し前後で更新完了状態が保証される。
+    /// 指定 tick 数だけ進め、各 tick の状態を収集して返す。更新中の扱いは `run()` と同じ。
     fn run_with_snapshots(&mut self, ticks: u64) -> Vec<TickOutput> {
         // Bug fix: 以前は `Vec::with_capacity(ticks as usize)` で外部入力の tick 数のまま
         // 事前確保しており、巨大な値で capacity overflow の panic や確保失敗の abort が起きた
@@ -106,8 +112,7 @@ pub trait Simulator {
         snapshots
     }
 
-    /// 指定 tick 数だけ進め、各 tick のテスター検証結果を収集して返す。
-    /// 呼び出し前後で更新完了状態が保証される。
+    /// 指定 tick 数だけ進め、各 tick のテスター検証結果を収集して返す。更新中の扱いは `run()` と同じ。
     fn run_with_verification(&mut self, ticks: u64) -> Vec<TesterResult> {
         let mut mismatches = Vec::new();
         for _ in 0..ticks {

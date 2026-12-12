@@ -56,6 +56,7 @@ impl WasmSimulator {
 
     /// 指定 tick 数を実行し、最終状態を返す。
     /// `ticks` は `u64`（JavaScript `BigInt`）。
+    /// tick の途中（`isUpdating`）で呼ぶと、最初の 1 tick は残りのセルだけを処理して完了させる。
     pub fn run(&mut self, ticks: u64) -> WasmTickResult {
         self.simulator.run(ticks);
         self.build_tick_result()
@@ -144,6 +145,8 @@ impl WasmSimulator {
     }
 
     /// 指定セルの値を設定する（入力注入用）。
+    /// 存在しないセルなら `unknown-cell`、tick の途中（`isUpdating`）なら
+    /// `set-cell-while-updating` のエラーを throw する。
     #[wasm_bindgen(js_name = "setCell")]
     pub fn set_cell(&mut self, x: i32, y: i32, value: bool) -> Result<(), JsValue> {
         let pos = Pos::new(x, y);

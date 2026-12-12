@@ -755,3 +755,39 @@ fn empty_circuit_advances_ticks_without_panic() {
     assert_eq!(sim.current_tick(), 3);
     assert!(sim.run_with_verification(2).is_empty());
 }
+
+/// 修正前は tick の途中の `set_cell` が `replay_tick()` で途中の値から出力を作り直し、
+/// どの tick にも存在しない状態（generator → NOT → NOT で (0,0)=1, (1,0)=0, (2,0)=0）を
+/// tick 番号を変えずに出力していた（code-review-2026-12-12/05 の 5-1）。
+/// 更新中の `set_cell` はエラーにし、状態も出力も変えない。
+#[test]
+fn set_cell_while_updating_is_rejected_and_keeps_output() {
+    let circuit = make_circuit_with_generators(
+        &[Pos::new(0, 0), Pos::new(1, 0), Pos::new(2, 0), Pos::new(5, 5)],
+        vec![
+            Wire::new(Pos::new(0, 0), Pos::new(1, 0), WireKind::Negative),
+            Wire::new(Pos::new(1, 0), Pos::new(2, 0), WireKind::Negative),
+        ],
+        vec![Generator::new(Pos::new(0, 0), vec![false, true], false).expect("valid generator")],
+    );
+    let mut sim = SimulatorSimple::new(circuit);
+    sim.tick();
+    let before = sim.last_output().clone();
+
+    // 次の tick の途中（generator が (0,0) に 1 を書いた直後）
+    assert_eq!(sim.step(), StepResult::Continue);
+    assert!(sim.is_updating());
+
+    let err = sim
+        .set_cell(Pos::new(5, 5), true)
+        .expect_err("set_cell while updating must be rejected");
+    assert!(matches!(
+        err,
+        crate::base::SimulationError::SetCellWhileUpdating(pos) if pos == Pos::new(5, 5)
+    ));
+    assert_eq!(sim.last_output(), &before);
+
+    // 拒否した値は書き込まれていない
+    sim.tick();
+    assert_eq!(output_cell(&sim, Pos::new(5, 5)), Some(false));
+}

@@ -187,6 +187,10 @@ impl From<serde_json::Error> for ParseError {
 pub enum SimulationError {
     #[error("unknown cell at {0}")]
     UnknownCell(crate::base::Pos),
+
+    /// tick の途中（`is_updating()`）に `set_cell` を呼んだ。
+    #[error("cannot set cell {0} while a tick is in progress")]
+    SetCellWhileUpdating(crate::base::Pos),
 }
 
 // ---- エラーコード ----
@@ -291,6 +295,7 @@ impl SimulationError {
     pub fn code(&self) -> &'static str {
         match self {
             SimulationError::UnknownCell(_) => "unknown-cell",
+            SimulationError::SetCellWhileUpdating(_) => "set-cell-while-updating",
         }
     }
 }

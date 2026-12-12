@@ -144,7 +144,7 @@ sim.free();
 
 | API | 説明 |
 |---|---|
-| `run(ticks: bigint): WasmTickResult` | 指定 tick 数を実行し、最終状態を返す |
+| `run(ticks: bigint): WasmTickResult` | 指定 tick 数を実行し、最終状態を返す。`runSteps()` で tick の途中（`isUpdating`）なら、最初の 1 tick は残りのセルだけを処理して完了させる |
 | `runSteps(maxSteps: number): WasmStepRunResult` | 最大 `maxSteps` セル分だけ処理を進める。1 ステップはサブ回路を展開した後のセル 1 個（モジュールの内部セルも 1 個ずつ数える）なので、1 回の呼び出しのコストは `maxSteps` に比例する。tick が完了した時点で止まり `completed: true` を返す |
 | `currentTick: bigint`（読み取り専用） | 完了した tick 数 |
 | `isUpdating: boolean`（読み取り専用） | tick の途中かどうか。`true` の間、`getState()` / `getValues()` / `getCell()` は前 tick の値を含む |
@@ -152,7 +152,7 @@ sim.free();
 | `getCellPositions(): Int32Array` | ルート回路のセルの座標を `[x0, y0, x1, y1, ...]` で返す。順序は処理順（座標の辞書順）。回路は不変なので、構築後に 1 回取得すればよい |
 | `getValues(): Uint8Array` | `getCellPositions()` と同じ順のセルの値（0 / 1）。`getState()` と同じく、直近に完了した tick の値 |
 | `getCell(x: number, y: number): boolean \| undefined` | 指定セルの値を返す。セルがなければ `undefined` |
-| `setCell(x: number, y: number, value: boolean): void` | 指定セルの値を設定する（入力注入用）。存在しないセルなら例外 |
+| `setCell(x: number, y: number, value: boolean): void` | 指定セルの値を設定する（入力注入用）。現在の値と前 tick の値の両方を設定する。ワイヤで駆動されるセルの値は次の tick で再計算されるが、そのセルを入力元とする遅延ワイヤは設定した値を読む（順序回路の初期状態に使える）。存在しないセルなら例外（`unknown-cell`）、tick の途中（`isUpdating`）なら例外（`set-cell-while-updating`） |
 | `free(): void` | wasm 側のメモリを解放する |
 
 #### 入力型
@@ -204,7 +204,7 @@ try {
 }
 ```
 
-コードの一覧は [spec/circuit-json.md の「制約とエラー」](spec/circuit-json.md#制約とエラー) を参照してください。ほかに、シミュレーション出力 JSON の生成失敗（`output`）と `setCell()` で存在しないセルを指定した場合（`unknown-cell`）があります。
+コードの一覧は [spec/circuit-json.md の「制約とエラー」](spec/circuit-json.md#制約とエラー) を参照してください。ほかに、シミュレーション出力 JSON の生成失敗（`output`）、`setCell()` で存在しないセルを指定した場合（`unknown-cell`）、tick の途中に `setCell()` を呼んだ場合（`set-cell-while-updating`）があります。
 
 型付きコンストラクタ（`new WasmSimulator(input)`）で、`input` が型定義に合わない（必須フィールドの欠落など）場合も、コード `json` のエラーになります（`line` / `column` は `null`）。
 
