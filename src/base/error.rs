@@ -192,10 +192,9 @@ pub enum SimulationError {
     #[error("cannot set cell {0} while a tick is in progress")]
     SetCellWhileUpdating(crate::base::Pos),
 
-    /// 結果全体を返す実行（WASM の `simulate`）で、出力の大きさが上限を超える。
-    /// 大きさは tick 数 × ルートのセル数（セル数 0 なら tick 数）。
-    #[error("simulation output of {ticks} ticks x {cells} cells exceeds limit {limit}")]
-    OutputLimitExceeded { ticks: u64, cells: usize, limit: u64 },
+    /// 結果全体を返す実行（WASM の `simulate`）で、出力 JSON の大きさが上限を超える。
+    #[error("simulation output exceeds limit of {limit_bytes} bytes")]
+    OutputLimitExceeded { limit_bytes: u64 },
 }
 
 // ---- エラーコード ----

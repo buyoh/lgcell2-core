@@ -124,11 +124,7 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             "set-cell-while-updating",
         ),
         (
-            SimulationError::OutputLimitExceeded {
-                ticks: 1,
-                cells: 1,
-                limit: 0,
-            },
+            SimulationError::OutputLimitExceeded { limit_bytes: 0 },
             "output-limit-exceeded",
         ),
     ];

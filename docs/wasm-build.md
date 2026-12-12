@@ -97,7 +97,7 @@ tick 番号・tick 数を表す値（`simulate` の `ticks`、`run` の `ticks`�
 - `circuit_json` — 回路定義 JSON 文字列（[回路 JSON 仕様](spec/circuit-json.md) 参照）
 - `ticks` — シミュレーションする tick 数（`BigInt`）
 - 戻り値 — シミュレーション結果 JSON 文字列
-- 結果全体を文字列で返すため、出力の大きさ（`ticks` × ルートのセル数。セル数 0 なら `ticks`）が 10,000,000 を超える場合は、実行せずに例外（`output-limit-exceeded`）をスローします。出力 JSON は 1 セルあたり 20 バイト程度です。大きな tick 数を実行する場合は `WasmSimulator` を使います
+- 結果全体を文字列で返すため、出力 JSON が 256 MiB（268,435,456 バイト）を超える場合は例外（`output-limit-exceeded`）をスローします。明らかに超える tick 数は実行せずに拒否し、それ以外は書き出しながら数えて、超えた時点で止めます。出力 JSON は 1 tick あたり 50 バイト程度と、1 セルあたり 20 バイト程度です。大きな tick 数を実行する場合は `WasmSimulator` を使います
 - エラー時は例外をスローします
 
 ```javascript
