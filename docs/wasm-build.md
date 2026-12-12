@@ -153,6 +153,7 @@ sim.free();
 | `getCellPositions(): Int32Array` | ルート回路のセルの座標を `[x0, y0, x1, y1, ...]` で返す。順序は処理順（座標の辞書順）。回路は不変なので、構築後に 1 回取得すればよい |
 | `getValues(): Uint8Array` | `getCellPositions()` と同じ順のセルの値（0 / 1）。`getState()` と同じく、直近に完了した tick の値 |
 | `getCell(x: number, y: number): boolean \| undefined` | 指定セルの値を返す。セルがなければ `undefined` |
+| `getInstanceCell(path: string, x: number, y: number): boolean \| undefined` | インスタンスパス（例: `"adder0/ha1"`。空文字列はルート。[sub-circuit.md](spec/sub-circuit.md#インスタンス名とインスタンスパス)）が指すインスタンスの、定義のローカル座標のセルの値を返す。値は直近に完了した tick のもの。セルがなければ `undefined`、パスがどのインスタンスも指さないなら例外（`unknown-instance`） |
 | `setCell(x: number, y: number, value: boolean): void` | 指定セルの値を設定する（入力注入用）。現在の値と前 tick の値の両方を設定する。ワイヤで駆動されるセルの値は次の tick で再計算されるが、そのセルを入力元とする遅延ワイヤは設定した値を読む（順序回路の初期状態に使える）。存在しないセルなら例外（`unknown-cell`）、tick の途中（`isUpdating`）なら例外（`set-cell-while-updating`） |
 | `free(): void` | wasm 側のメモリを解放する |
 
@@ -164,8 +165,8 @@ sim.free();
 |---|---|
 | `CircuitJson` | `wires: WireJson[]`、`components?: ComponentJson[]`、`modules?: ModuleJson[]`、`defs?: Record<string, DefJson>`。旧スキーマのフィールド（`input` / `output` / `subs` / `generators` / `testers` / `sub_circuits`）は `never` で、値が `undefined` でもキーがあればエラーになる |
 | `WireJson` | `src: [number, number]`、`dst: [number, number]`、`kind: WireKindJson`（`"positive" \| "negative"`） |
-| `ComponentJson` | `{ type: "generator"; target: [number, number]; pattern: string; loop?: boolean }` または `{ type: "tester"; target: [number, number]; expected: string; loop?: boolean }` |
-| `ModuleJson` | `def: string`、`in: [number, number][]`、`out: [number, number][]` |
+| `ComponentJson` | `{ type: "generator"; target: [number, number]; pattern: string; loop?: boolean }` または `{ type: "tester"; target: [number, number]; expected: string; loop?: boolean; instance?: string }` |
+| `ModuleJson` | `name?: string`、`def: string`、`in: [number, number][]`、`out: [number, number][]` |
 | `DefJson` | `wires: WireJson[]`、`in: [number, number][]`、`out: [number, number][]`、`modules?: ModuleJson[]` |
 | `WasmExpansionLimits` | `cells?: number`、`wires?: number`、`instances?: number`、`depth?: number` |
 
@@ -181,7 +182,7 @@ tester（`type: "tester"`）も指定できますが、検証結果は WASM の�
 
 ## エラー
 
-`simulate`、`WasmSimulator` の `constructor` / `fromJson()` / `setCell()` は、失敗すると `Error` インスタンスを throw します。`message` に加えて、[構造化されたエラー情報](spec/circuit-json.md#構造化されたエラー情報) と同じプロパティを持ちます。TypeScript では、生成される `.d.ts` がエクスポートする `WasmErrorInfo` を使い、`Error & WasmErrorInfo` として扱えます。
+`simulate`、`WasmSimulator` の `constructor` / `fromJson()` / `setCell()` / `getInstanceCell()` は、失敗すると `Error` インスタンスを throw します。`message` に加えて、[構造化されたエラー情報](spec/circuit-json.md#構造化されたエラー情報) と同じプロパティを持ちます。TypeScript では、生成される `.d.ts` がエクスポートする `WasmErrorInfo` を使い、`Error & WasmErrorInfo` として扱えます。
 
 ```typescript
 // 生成される WasmErrorInfo
@@ -205,7 +206,7 @@ try {
 }
 ```
 
-コードの一覧は [spec/circuit-json.md の「制約とエラー」](spec/circuit-json.md#制約とエラー) を参照してください。ほかに、シミュレーション出力 JSON の生成失敗（`output`）、`setCell()` で存在しないセルを指定した場合（`unknown-cell`）、tick の途中に `setCell()` を呼んだ場合（`set-cell-while-updating`）、`simulate` の出力が大きすぎる場合（`output-limit-exceeded`）があります。
+コードの一覧は [spec/circuit-json.md の「制約とエラー」](spec/circuit-json.md#制約とエラー) を参照してください。ほかに、シミュレーション出力 JSON の生成失敗（`output`）、`setCell()` で存在しないセルを指定した場合（`unknown-cell`）、tick の途中に `setCell()` を呼んだ場合（`set-cell-while-updating`）、`simulate` の出力が大きすぎる場合（`output-limit-exceeded`）、`getInstanceCell()` のパスがどのインスタンスも指さない場合（`unknown-instance`）があります。
 
 型付きコンストラクタ（`new WasmSimulator(input)`）で、`input` が型定義に合わない（必須フィールドの欠落など）場合も、コード `json` のエラーになります（`line` / `column` は `null`）。
 

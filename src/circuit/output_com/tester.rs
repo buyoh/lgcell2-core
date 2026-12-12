@@ -2,8 +2,12 @@ use crate::base::CircuitError;
 use crate::circuit::{OutputComponent, Pos};
 
 /// tick ごとの期待パターンでセル値を検証するテスター。期待パターンは空でないことを保証する。
+///
+/// 観測対象は、インスタンスパス（空ならルート回路）と、そのインスタンスの定義のローカル座標で表す。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tester {
+    /// インスタンスパス（モジュール名を `/` でつないだもの）。空ならルート回路。
+    instance: String,
     target: Pos,
     expected: Vec<Option<bool>>,
     is_loop: bool,
@@ -24,13 +28,26 @@ impl Tester {
             return Err(CircuitError::EmptyTesterPattern(target));
         }
         Ok(Self {
+            instance: String::new(),
             target,
             expected,
             is_loop,
         })
     }
 
-    /// 観測対象セルを返す。
+    /// 観測対象をインスタンスの中のセルにする。`target` はそのインスタンスの定義のローカル座標になる。
+    /// パスの検証は回路の構築時（`Circuit::from_parts`）に行う。
+    pub fn with_instance(mut self, instance: String) -> Self {
+        self.instance = instance;
+        self
+    }
+
+    /// 観測対象のインスタンスパスを返す。空ならルート回路。
+    pub fn instance(&self) -> &str {
+        &self.instance
+    }
+
+    /// 観測対象セル（インスタンスの定義のローカル座標）を返す。
     pub fn target(&self) -> Pos {
         self.target
     }
@@ -60,6 +77,10 @@ impl Tester {
 }
 
 impl OutputComponent for Tester {
+    fn instance(&self) -> &str {
+        self.instance()
+    }
+
     fn target(&self) -> Pos {
         self.target()
     }

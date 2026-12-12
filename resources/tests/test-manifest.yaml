@@ -273,6 +273,11 @@ tests:
     path: simulation/sub_circuit/sub_circuit_delayed_wire_inline
     comment: "sub_circuit_delayed_wire_module を手でインライン展開した回路。同じ期待値で等価性を確認する"
 
+  - name: sub_circuit_instance_tester
+    type: simulation
+    path: simulation/sub_circuit/sub_circuit_instance_tester
+    comment: "tester の instance でインスタンスの中のセル（内部セル・定義ポート・ネストしたインスタンス）を検証する"
+
   - name: sub_circuit_latch_independent_state
     type: simulation
     path: simulation/sub_circuit/sub_circuit_latch_independent_state
@@ -349,3 +354,38 @@ tests:
     type: parse_error
     path: parse_error/defs_duplicate_name
     comment: "defs の重複キーを後勝ちで受理せず、Json エラーにする（code-review 14）"
+
+  - name: validation_module_duplicate_name
+    type: parse_error
+    path: parse_error/module_duplicate_name
+    comment: "同じ本体の中でモジュール名が重複する"
+
+  - name: validation_module_invalid_name
+    type: parse_error
+    path: parse_error/module_invalid_name
+    comment: "モジュール名に / を含む"
+
+  - name: validation_module_duplicate_name_in_def
+    type: parse_error
+    path: parse_error/module_duplicate_name_in_def
+    comment: "定義の中でモジュール名が重複する（sub_circuit_path に定義名）"
+
+  - name: validation_tester_unknown_instance
+    type: parse_error
+    path: parse_error/tester_unknown_instance
+    comment: "tester の instance がどのインスタンスも指さない"
+
+  - name: validation_tester_instance_unnamed_module
+    type: parse_error
+    path: parse_error/tester_instance_unnamed_module
+    comment: "名前のないモジュールはインスタンスパスで指せない（定義名では指せない）"
+
+  - name: validation_tester_instance_cell_not_found
+    type: parse_error
+    path: parse_error/tester_instance_cell_not_found
+    comment: "tester の target がインスタンスの定義のセルでない"
+
+  - name: validation_tester_instance_duplicate_target
+    type: parse_error
+    path: parse_error/tester_instance_duplicate_target
+    comment: "同じインスタンスの同じセルを対象にする tester の重複（ルートの同じ座標の tester とは別のセル）。pos は返さない"

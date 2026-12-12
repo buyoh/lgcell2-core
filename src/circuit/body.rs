@@ -1,7 +1,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::base::CircuitError;
-use crate::circuit::{ExpandedSize, ModuleInstance, Pos, Wire};
+use crate::circuit::{ExpandedSize, ModuleInstance, PATH_SEPARATOR, Pos, Wire};
 
 /// セル・ワイヤ・モジュールからなる回路の構造。ルート回路と定義が共通で持つ。構築後は不変。
 ///
@@ -62,6 +62,13 @@ impl CircuitBody {
             incoming.entry(wire.dst).or_default().push(idx);
         }
 
+        let mut names: HashSet<&str> = HashSet::new();
+        for name in modules.iter().filter_map(ModuleInstance::name) {
+            if !names.insert(name) {
+                return Err(CircuitError::DuplicateModuleName(name.to_string()));
+            }
+        }
+
         let mut all_module_outputs: HashSet<Pos> = HashSet::new();
         for module in &modules {
             for &pos in module.output().as_slice() {
@@ -115,6 +122,24 @@ impl CircuitBody {
     /// 展開後の規模を返す。
     pub fn expanded(&self) -> &ExpandedSize {
         &self.expanded
+    }
+
+    /// 名前でモジュールを探す。
+    pub fn module_by_name(&self, name: &str) -> Option<&ModuleInstance> {
+        self.modules.iter().find(|m| m.name() == Some(name))
+    }
+
+    /// インスタンスパス（モジュール名を `/` でつないだもの。空ならこの本体）が指す本体を返す。
+    /// 名前のないモジュールはパスで指せない。
+    pub fn resolve_path(&self, path: &str) -> Option<&CircuitBody> {
+        if path.is_empty() {
+            return Some(self);
+        }
+        let mut body = self;
+        for name in path.split(PATH_SEPARATOR) {
+            body = body.module_by_name(name)?.def().body();
+        }
+        Some(body)
     }
 }
 

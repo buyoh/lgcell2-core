@@ -1,0 +1,6 @@
+{
+  "ticks": 4,
+  "cases": [
+    { "name": "testers_observe_cells_inside_instances", "expected": { "6,0": true, "6,4": true } }
+  ]
+}

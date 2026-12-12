@@ -19,7 +19,7 @@ pub use component::{Input, InputComponent, Output, OutputComponent};
 pub use def::SubCircuitDef;
 pub use input_com::generator::Generator;
 pub use limits::{ExpandedSize, ExpansionLimits};
-pub use module::ModuleInstance;
+pub use module::{ModuleInstance, PATH_SEPARATOR};
 pub use output_com::tester::Tester;
 pub use port::PortColumn;
 pub use wire::{Wire, WireKind};

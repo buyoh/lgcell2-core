@@ -199,9 +199,13 @@ pub(super) fn build_module(
         .get(&module_json.def)
         .ok_or_else(|| ParseError::SubCircuitNotFound(module_json.def.clone()))?;
 
-    Ok(ModuleInstance::new(
+    let module = ModuleInstance::new(
         Arc::clone(def),
         to_positions(&module_json.input),
         to_positions(&module_json.output),
-    )?)
+    )?;
+    match &module_json.name {
+        Some(name) => Ok(module.with_name(name.clone())?),
+        None => Ok(module),
+    }
 }

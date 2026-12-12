@@ -1,0 +1,4 @@
+{
+  "error_contains": "duplicate module name: a",
+  "code": "duplicate-module-name"
+}

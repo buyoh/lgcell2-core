@@ -31,7 +31,13 @@ impl Circuit {
         modules: Vec<ModuleInstance>,
     ) -> Result<Self, CircuitError> {
         cells.extend(inputs.iter().map(|i| i.target()));
-        cells.extend(outputs.iter().map(|o| o.target()));
+        // インスタンスの中を観測する Output の target は、そのインスタンスの定義のセルなので加えない
+        cells.extend(
+            outputs
+                .iter()
+                .filter(|o| o.instance().is_empty())
+                .map(|o| o.target()),
+        );
         let body = CircuitBody::new(cells, wires, modules)?;
 
         let mut input_targets: HashSet<Pos> = HashSet::new();
@@ -45,11 +51,30 @@ impl Circuit {
             }
         }
 
-        let mut output_targets: HashSet<Pos> = HashSet::new();
+        let mut output_targets: HashSet<(&str, Pos)> = HashSet::new();
         for output in &outputs {
-            let target = output.target();
-            if !output_targets.insert(target) {
-                return Err(CircuitError::DuplicateOutputTarget(target));
+            let (instance, target) = (output.instance(), output.target());
+            if !instance.is_empty() {
+                let def_body = body
+                    .resolve_path(instance)
+                    .ok_or_else(|| CircuitError::InstanceNotFound(instance.to_string()))?;
+                if !def_body.contains_cell(target) {
+                    return Err(CircuitError::InstanceCellNotFound {
+                        instance: instance.to_string(),
+                        pos: target,
+                    });
+                }
+            }
+            if !output_targets.insert((instance, target)) {
+                return Err(if instance.is_empty() {
+                    CircuitError::DuplicateOutputTarget(target)
+                } else {
+                    // target はインスタンスのローカル座標なので、ルートの座標としては報告しない
+                    CircuitError::DuplicateInstanceOutputTarget {
+                        instance: instance.to_string(),
+                        pos: target,
+                    }
+                });
             }
         }
 

@@ -78,7 +78,7 @@ impl SimulationError {
             SimulationError::UnknownCell(pos) | SimulationError::SetCellWhileUpdating(pos) => {
                 info.pos = Some(*pos)
             }
-            SimulationError::OutputLimitExceeded { .. } => {}
+            SimulationError::OutputLimitExceeded { .. } | SimulationError::UnknownInstance(_) => {}
         }
         info
     }

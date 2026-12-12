@@ -97,6 +97,29 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             CircuitError::NestingDepthLimitExceeded { limit: 1 },
             "nesting-depth-limit-exceeded",
         ),
+        (
+            CircuitError::InvalidModuleName("a/b".into()),
+            "invalid-module-name",
+        ),
+        (
+            CircuitError::DuplicateModuleName("a".into()),
+            "duplicate-module-name",
+        ),
+        (CircuitError::InstanceNotFound("a".into()), "instance-not-found"),
+        (
+            CircuitError::DuplicateInstanceOutputTarget {
+                instance: "a".into(),
+                pos: p(),
+            },
+            "duplicate-instance-output-target",
+        ),
+        (
+            CircuitError::InstanceCellNotFound {
+                instance: "a".into(),
+                pos: p(),
+            },
+            "instance-cell-not-found",
+        ),
     ];
     let format = [
         (FormatError::InvalidPatternChar('x'), "invalid-pattern-char"),
@@ -127,6 +150,7 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             SimulationError::OutputLimitExceeded { limit_bytes: 0 },
             "output-limit-exceeded",
         ),
+        (SimulationError::UnknownInstance("a".into()), "unknown-instance"),
     ];
     let other = [(ErrorInfo::output("x").code, "output")];
 

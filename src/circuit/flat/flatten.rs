@@ -26,19 +26,31 @@ pub fn flatten(circuit: &Circuit) -> FlatCircuit {
             module_index: 0,
             def: None,
         }],
+        local: Vec::new(),
+        local_base: vec![0],
+        children: vec![Vec::new()],
         triggers: &mut triggers,
     };
     order.visit(InstanceId::ROOT, circuit.body(), &PortAlias::root());
     let OrderBuilder {
-        addrs, instances, ..
+        addrs,
+        instances,
+        local,
+        local_base,
+        mut children,
+        ..
     } = order;
+    for list in &mut children {
+        list.sort();
+    }
 
-    // 構築時だけ使う逆引き（FlatCircuit には残さない）
+    // 構築時だけ使う逆引き（FlatCircuit には残さない。外部 API 用の対応は local_index で持つ）
     let index: HashMap<CellAddr, u32> = addrs
         .iter()
         .enumerate()
         .map(|(i, &addr)| (addr, to_u32(i)))
         .collect();
+    let local_index: Vec<u32> = local.iter().map(|addr| index[addr]).collect();
 
     // パス 2: ワイヤ。1 回目で dst ごとの件数を数え、2 回目で CSR に詰める
     let cell_count = addrs.len();
@@ -104,17 +116,6 @@ pub fn flatten(circuit: &Circuit) -> FlatCircuit {
         kinds[i as usize] = FlatCellKind::External;
     }
 
-    let root_cells: Vec<u32> = circuit
-        .cells()
-        .iter()
-        .map(|&p| index[&CellAddr::new(InstanceId::ROOT, p)])
-        .collect();
-    let root_index: HashMap<Pos, u32> = circuit
-        .cells()
-        .iter()
-        .copied()
-        .zip(root_cells.iter().copied())
-        .collect();
 
     let flat = FlatCircuit {
         addrs,
@@ -122,8 +123,10 @@ pub fn flatten(circuit: &Circuit) -> FlatCircuit {
         incoming_start,
         incoming,
         instances,
-        root_cells,
-        root_index,
+        local_index,
+        local_base,
+        root_positions: circuit.cells().to_vec(),
+        children,
     };
     debug_assert_invariants(&flat);
     debug_assert_eq!(
@@ -223,10 +226,17 @@ impl<'a, T: Copy> PortAlias<'a, T> {
     }
 }
 
-/// パス 1: 展開セルを処理順に並べ、インスタンス表を作る。
+/// パス 1: 展開セルを処理順に並べ、インスタンス表と、インスタンスのローカル座標の対応表を作る。
 struct OrderBuilder<'t> {
     addrs: Vec<CellAddr>,
     instances: Vec<InstanceInfo>,
+    /// インスタンスごとのブロックを連結したもの。ブロックは本体の `cells()` の順で、
+    /// 各セルの正規アドレス（定義ポートは親側のセル）を持つ。
+    local: Vec<CellAddr>,
+    /// インスタンス → `local` のブロックの先頭。
+    local_base: Vec<u32>,
+    /// インスタンス → (モジュール名, 子インスタンス)。名前のあるモジュールだけ。
+    children: Vec<Vec<(Box<str>, InstanceId)>>,
     triggers: &'t mut TriggerCache,
 }
 
@@ -234,6 +244,8 @@ impl OrderBuilder<'_> {
     fn visit(&mut self, inst: InstanceId, body: &CircuitBody, alias: &PortAlias<CellAddr>) {
         let triggers = self.triggers.get(body);
         let mut next = 0;
+        // このインスタンスのブロック。子の訪問で local が伸びるので、最後にまとめて追加する
+        let mut block = Vec::with_capacity(body.cells().len());
         for &p in body.cells() {
             // p がモジュールの最初の出力ポートなら、そのモジュールの内部セルを直前に差し込む
             while next < triggers.len() && triggers[next].0 == p {
@@ -246,6 +258,11 @@ impl OrderBuilder<'_> {
                     module_index: to_u32(module_index),
                     def: Some(Arc::clone(def)),
                 });
+                self.local_base.push(0); // 子の訪問の最後に決まる
+                self.children.push(Vec::new());
+                if let Some(name) = module.name() {
+                    self.children[inst.index()].push((name.into(), child));
+                }
                 let canon = |q: &Pos| alias.lookup(*q).unwrap_or(CellAddr::new(inst, *q));
                 let child_alias = PortAlias {
                     input: Some(def.input()),
@@ -257,10 +274,17 @@ impl OrderBuilder<'_> {
                 next += 1;
             }
             // 定義ポートは親側のセルと同一視され、親の処理順の位置で処理される
-            if alias.lookup(p).is_none() {
-                self.addrs.push(CellAddr::new(inst, p));
+            match alias.lookup(p) {
+                Some(canonical) => block.push(canonical),
+                None => {
+                    let addr = CellAddr::new(inst, p);
+                    self.addrs.push(addr);
+                    block.push(addr);
+                }
             }
         }
+        self.local_base[inst.index()] = to_u32(self.local.len());
+        self.local.extend(block);
     }
 }
 

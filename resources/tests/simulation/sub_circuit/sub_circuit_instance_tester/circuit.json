@@ -1,0 +1,36 @@
+{
+  "wires": [
+    { "src": [0, 0], "dst": [2, 0], "kind": "positive" },
+    { "src": [0, 0], "dst": [2, 4], "kind": "positive" }
+  ],
+  "components": [
+    { "type": "generator", "target": [0, 0], "pattern": "0100" },
+    { "type": "tester", "target": [6, 0], "expected": "0111" },
+    { "type": "tester", "instance": "l0", "target": [2, 0], "expected": "0011" },
+    { "type": "tester", "instance": "l0", "target": [0, 0], "expected": "0100" },
+    { "type": "tester", "instance": "w/inner", "target": [2, 0], "expected": "0011" },
+    { "type": "tester", "instance": "w", "target": [3, 0], "expected": "0111" }
+  ],
+  "modules": [
+    { "name": "l0", "def": "latch", "in": [[2, 0]], "out": [[6, 0]] },
+    { "name": "w", "def": "wrap", "in": [[2, 4]], "out": [[6, 4]] }
+  ],
+  "defs": {
+    "latch": {
+      "wires": [
+        { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
+        { "src": [1, 0], "dst": [3, 0], "kind": "positive" },
+        { "src": [2, 0], "dst": [3, 0], "kind": "positive" },
+        { "src": [3, 0], "dst": [2, 0], "kind": "positive" }
+      ],
+      "in": [[0, 0]],
+      "out": [[3, 0]]
+    },
+    "wrap": {
+      "wires": [],
+      "modules": [{ "name": "inner", "def": "latch", "in": [[0, 0]], "out": [[3, 0]] }],
+      "in": [[0, 0]],
+      "out": [[3, 0]]
+    }
+  }
+}

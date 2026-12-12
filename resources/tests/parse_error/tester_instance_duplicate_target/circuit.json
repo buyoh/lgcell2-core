@@ -1,0 +1,78 @@
+{
+  "wires": [],
+  "modules": [
+    {
+      "name": "a",
+      "def": "inv",
+      "in": [
+        [
+          0,
+          0
+        ]
+      ],
+      "out": [
+        [
+          1,
+          0
+        ]
+      ]
+    }
+  ],
+  "defs": {
+    "inv": {
+      "wires": [
+        {
+          "src": [
+            0,
+            0
+          ],
+          "dst": [
+            1,
+            0
+          ],
+          "kind": "positive"
+        }
+      ],
+      "in": [
+        [
+          0,
+          0
+        ]
+      ],
+      "out": [
+        [
+          1,
+          0
+        ]
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "tester",
+      "instance": "a",
+      "target": [
+        1,
+        0
+      ],
+      "expected": "0"
+    },
+    {
+      "type": "tester",
+      "instance": "a",
+      "target": [
+        1,
+        0
+      ],
+      "expected": "1"
+    },
+    {
+      "type": "tester",
+      "target": [
+        1,
+        0
+      ],
+      "expected": "x"
+    }
+  ]
+}

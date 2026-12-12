@@ -53,6 +53,10 @@ pub struct CircuitJson {
 #[derive(Debug, Default, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
 pub struct ModuleJson {
+    /// インスタンス名（任意）。同じ本体の中で一意。インスタンスパス（例: `adder0/ha1`）で使う。
+    #[serde(default)]
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub name: Option<String>,
     /// 参照する定義名（`defs` のキー）。
     pub def: String,
     /// モジュールの入力ポート（親座標）。
@@ -139,6 +143,11 @@ pub enum ComponentJson {
         expected: String,
         #[serde(default, rename = "loop")]
         is_loop: bool,
+        /// 観測対象のインスタンスパス（例: `"adder0/ha1"`）。省略・空ならルート回路で、
+        /// 指定すると `target` はそのインスタンスの定義のローカル座標になる。
+        #[serde(default)]
+        #[cfg_attr(feature = "wasm", tsify(optional))]
+        instance: Option<String>,
     },
 }
 

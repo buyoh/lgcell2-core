@@ -78,9 +78,10 @@
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
 | `type` | `string` | はい | `"tester"` |
-| `target` | `[i32, i32]` | はい | 検証するセル |
+| `target` | `[i32, i32]` | はい | 検証するセル。`instance` を指定したときは、そのインスタンスの定義のローカル座標 |
 | `expected` | `string` | はい | `0` / `1` / `x` の並び。`x` は「その tick は検証しない」 |
 | `loop` | `bool` | いいえ | 既定値 `false` |
+| `instance` | `string` | いいえ | 検証するセルがあるインスタンスのパス（[sub-circuit.md の「インスタンス名とインスタンスパス」](sub-circuit.md#インスタンス名とインスタンスパス)）。省略・空文字列ならルート回路 |
 
 挙動:
 
@@ -94,6 +95,7 @@
 
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
+| `name` | `string` | いいえ | インスタンス名。同じ本体（ルート、または 1 つの定義）の中で一意で、空でなく `/` を含まない。インスタンスパスで内部セルを観測・指定するために使う（[sub-circuit.md](sub-circuit.md#インスタンス名とインスタンスパス)） |
 | `def` | `string` | はい | 参照する定義名（`defs` のキー） |
 | `in` | `[i32, i32][]` | はい | モジュールの入力ポート（親回路の座標） |
 | `out` | `[i32, i32][]` | はい | モジュールの出力ポート（親回路の座標） |
@@ -171,7 +173,7 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | `pos` | `[x, y]` または `null` | 関係するセル。下表のメッセージ形式に `<pos>` を含むエラーで設定され、ワイヤのエラーは `src` です。`sub_circuit_path` が空でなければ、最も内側の定義の座標系の値です |
 | `line` / `column` | 数値または `null` | `json` エラーの位置（serde_json の値）。`line` は 1 始まりの行、`column` は行頭からの**バイト数**で、ファイル末尾のエラーでは 0 になることがあります。JSON 文字列を入力したときだけ設定され、WASM の型付きコンストラクタ（JS オブジェクトの入力）では `null` です |
 
-シミュレーション中のエラーとして、存在しないセルを指定した場合の `unknown-cell`（`SimulationError::UnknownCell`。`pos` はそのセル）と、tick の途中（更新中）にセルの値を設定した場合の `set-cell-while-updating`（`SimulationError::SetCellWhileUpdating`。`pos` はそのセル）、WASM の `simulate` で出力が大きすぎる場合の `output-limit-exceeded`（`SimulationError::OutputLimitExceeded`。[wasm-build.md](../wasm-build.md)）があります。
+シミュレーション中のエラーとして、存在しないセルを指定した場合の `unknown-cell`（`SimulationError::UnknownCell`。`pos` はそのセル）と、tick の途中（更新中）にセルの値を設定した場合の `set-cell-while-updating`（`SimulationError::SetCellWhileUpdating`。`pos` はそのセル）、WASM の `simulate` で出力が大きすぎる場合の `output-limit-exceeded`（`SimulationError::OutputLimitExceeded`。[wasm-build.md](../wasm-build.md)）、インスタンスのセルの読み取り（`getInstanceCell`）でパスがどのインスタンスも指さない場合の `unknown-instance`（`SimulationError::UnknownInstance`）があります。
 
 ### JSON の構文・スキーマ
 
@@ -203,6 +205,11 @@ serde_json が行・列番号をメッセージに付けます。未知のフィ
 | tester target の重複 | `duplicate-output-target` | `DuplicateOutputTarget` | `duplicate output target is not allowed: <pos>` |
 | tester `expected` が空 | `empty-tester-pattern` | `EmptyTesterPattern` | `tester expected pattern must not be empty: <pos>` |
 | tester `expected` に `0` / `1` / `x` 以外 | `invalid-expected-pattern-char` | `InvalidExpectedPatternChar` | `invalid expected pattern character: '<c>' (expected '0', '1', or 'x')` |
+| tester `instance` がどのインスタンスも指さない（名前のないモジュールは指せない） | `instance-not-found` | `InstanceNotFound` | `unknown instance path: "<path>"` |
+| `instance` を指定した tester の、`instance` と `target` の組の重複 | `duplicate-instance-output-target` | `DuplicateInstanceOutputTarget` | `duplicate output target is not allowed: <pos> in instance "<path>"` |
+| tester `instance` のインスタンスの定義に、`target` のセルがない | `instance-cell-not-found` | `InstanceCellNotFound` | `cell <pos> does not exist in instance "<path>"` |
+
+tester の重複は、`instance` と `target` の組で判定します。定義ポートのセルは親側のセルと同じセルですが、別の組（例: ルートの `(2, 0)` と、そこに入力ポートを置いたモジュールの中の `(0, 0)`）として書いた tester は重複とみなしません。`DuplicateInstanceOutputTarget` と `InstanceCellNotFound` の `<pos>` は定義のローカル座標なので、構造化されたエラー情報の `pos` には入れません（`null`）。
 
 ### 定義の参照
 
@@ -212,6 +219,8 @@ serde_json が行・列番号をメッセージに付けます。未知のフィ
 | `defs` 間の参照が循環する | `circular-dependency` | `CircularDependency` | `circular dependency detected in definitions: <a> -> <b> -> <a>` |
 | `modules[].in` の要素数 ≠ 定義の `in` の要素数 | `sub-input-count-mismatch` | `SubInputCountMismatch` | `module input port count mismatch: definition has <n>, module has <m>` |
 | `modules[].out` の要素数 ≠ 定義の `out` の要素数 | `sub-output-count-mismatch` | `SubOutputCountMismatch` | `module output port count mismatch: definition has <n>, module has <m>` |
+| `modules[].name` が空、または `/` を含む | `invalid-module-name` | `InvalidModuleName` | `invalid module name "<name>": must be non-empty and must not contain '/'` |
+| 同じ本体（ルート、または 1 つの定義）の中で `modules[].name` が重複する | `duplicate-module-name` | `DuplicateModuleName` | `duplicate module name: <name>` |
 
 `modules[].def` を打ち間違えた場合（`dfe` など）は、必須フィールドの欠落（`json`）になります。循環エラーには、循環している経路だけが列挙されます。
 
@@ -236,7 +245,7 @@ serde_json が行・列番号をメッセージに付けます。未知のフィ
 | 定義の `in` に定義の中から入力ワイヤがある | `sub-input-has-incoming-wires` | `SubInputHasIncomingWires` | `definition input port <pos> must not have incoming wires within the definition` |
 | モジュールの `in` または `out` が空（ポート配列が空の定義をインスタンス化した）。定義だけなら空でもよい | `module-port-empty` | `ModulePortEmpty` | `module input and output ports must both be non-empty` |
 
-`WireSrcNotFound` / `WireDstNotFound` と `PortCellNotFound`（コード `port-cell-not-found`、定義ポートのセルが定義の本体にない）は内部 API（`Circuit::new`、`SubCircuitDef::new` 等）専用です。回路 JSON ではセルがワイヤ端点とポートから推論されるため発生しません。
+`WireSrcNotFound` / `WireDstNotFound` と `PortCellNotFound`（コード `port-cell-not-found`、定義ポートのセルが定義の本体にない）は内部 API（`Circuit::from_parts`、`SubCircuitDef::new` 等）専用です。回路 JSON ではセルがワイヤ端点とポートから推論されるため発生しません。
 
 ### 展開サイズの上限
 

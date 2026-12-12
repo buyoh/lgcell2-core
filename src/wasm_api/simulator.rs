@@ -144,6 +144,16 @@ impl WasmSimulator {
         self.simulator.last_output().cells.get(&pos).copied()
     }
 
+    /// インスタンスパス（モジュール名を `/` でつないだもの。例: `"adder0/ha1"`。空文字列はルート）が
+    /// 指すインスタンスの、定義のローカル座標 (x, y) のセルの値を返す。セルがなければ `undefined`。
+    /// 値は直近に完了した tick のもの。パスがどのインスタンスも指さないなら `unknown-instance` を throw する。
+    #[wasm_bindgen(js_name = "getInstanceCell")]
+    pub fn get_instance_cell(&self, path: &str, x: i32, y: i32) -> Result<Option<bool>, JsValue> {
+        self.simulator
+            .instance_cell(path, Pos::new(x, y))
+            .map_err(|e| to_js_error(e.info()))
+    }
+
     /// 指定セルの値を設定する（入力注入用）。
     /// 存在しないセルなら `unknown-cell`、tick の途中（`isUpdating`）なら
     /// `set-cell-while-updating` のエラーを throw する。
@@ -253,6 +263,33 @@ mod tests {
 
     fn make_simple() -> WasmSimulator {
         typed(simple_circuit()).unwrap()
+    }
+
+    /// getInstanceCell: 名前を付けたモジュールの内部セルを、インスタンスパスで読む。
+    /// （エラーの throw は JsValue を作るため、wasm32 以外では確かめない）
+    #[test]
+    fn get_instance_cell_reads_inner_cell_of_named_module() {
+        let mut sim = typed(json!({
+            "wires": [],
+            "modules": [{ "name": "n", "def": "inverter", "in": [[2, 0]], "out": [[4, 0]] }],
+            "defs": {
+                "inverter": {
+                    "wires": [
+                        { "src": [0, 0], "dst": [1, 0], "kind": "negative" },
+                        { "src": [1, 0], "dst": [2, 0], "kind": "positive" }
+                    ],
+                    "in": [[0, 0]],
+                    "out": [[2, 0]]
+                }
+            }
+        }))
+        .unwrap();
+        assert_eq!(sim.get_instance_cell("n", 1, 0).ok(), Some(Some(false)));
+
+        sim.run(1);
+        assert_eq!(sim.get_instance_cell("n", 1, 0).ok(), Some(Some(true)));
+        assert_eq!(sim.get_instance_cell("n", 9, 9).ok(), Some(None));
+        assert_eq!(sim.get_cell(4, 0), Some(true));
     }
 
     /// 03-wasm-build-broken: 型付き入力の generator が target に反映されることを確認する。

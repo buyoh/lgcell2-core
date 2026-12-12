@@ -1,0 +1,7 @@
+{
+  "error_contains": "duplicate module name: x",
+  "code": "duplicate-module-name",
+  "sub_circuit_path": [
+    "pair"
+  ]
+}

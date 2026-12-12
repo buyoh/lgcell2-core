@@ -1,0 +1,4 @@
+{
+  "error_contains": "duplicate output target is not allowed: (1, 0) in instance \"a\"",
+  "code": "duplicate-instance-output-target"
+}

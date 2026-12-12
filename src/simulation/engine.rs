@@ -16,6 +16,9 @@ pub enum StepResult {
 /// テスター検証の不一致結果。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TesterResult {
+    /// テスターの対象のインスタンスパス。空ならルート回路。
+    pub instance: String,
+    /// テスターの対象セル（`instance` のインスタンスの定義のローカル座標）。
     pub target: Pos,
     pub tick: u64,
     pub expected: bool,

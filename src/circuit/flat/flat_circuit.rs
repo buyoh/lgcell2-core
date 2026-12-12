@@ -1,7 +1,5 @@
-use std::collections::HashMap;
-
-use crate::circuit::Pos;
-use crate::circuit::flat::{CellAddr, InstanceInfo};
+use crate::circuit::flat::{CellAddr, InstanceId, InstanceInfo};
+use crate::circuit::{PATH_SEPARATOR, Pos};
 
 /// 展開済みの回路。展開セルを処理順に並べ、入力ワイヤを CSR で持つ。構築後は不変。
 ///
@@ -19,10 +17,16 @@ pub struct FlatCircuit {
     pub(super) incoming: Vec<FlatWire>,
     /// インスタンス表（InstanceId の値が添字）。
     pub(super) instances: Vec<InstanceInfo>,
-    /// ルートのセル（Circuit::cells() の順）→ 展開セル。
-    pub(super) root_cells: Vec<u32>,
-    /// ルートのセルの座標 → 展開セル（set_cell・tester・generator 用）。
-    pub(super) root_index: HashMap<Pos, u32>,
+    /// インスタンスのローカル座標 → 展開セル。インスタンスごとのブロックを連結したもので、
+    /// ブロックはその本体の `cells()` の順。定義ポートのセルは、同一視した親側の展開セル。
+    /// 外部 API（set_cell・tester・generator・インスタンスのセルの読み取り）用で、ホットパスでは使わない。
+    pub(super) local_index: Vec<u32>,
+    /// インスタンス（`InstanceId::index()`）→ `local_index` のブロックの先頭。
+    pub(super) local_base: Vec<u32>,
+    /// ルートのセルの座標（`Circuit::cells()` の順）。ルートのブロックの二分探索に使う。
+    pub(super) root_positions: Vec<Pos>,
+    /// インスタンス → (モジュール名, 子インスタンス) の名前順の列。名前のあるモジュールだけ。
+    pub(super) children: Vec<Vec<(Box<str>, InstanceId)>>,
 }
 
 /// 展開後のワイヤ（dst は CSR の位置で表す）。
@@ -98,11 +102,43 @@ impl FlatCircuit {
 
     /// ルートのセル（`Circuit::cells()` の順）に対応する展開セル。
     pub fn root_cells(&self) -> &[u32] {
-        &self.root_cells
+        let base = self.local_base[InstanceId::ROOT.index()] as usize;
+        &self.local_index[base..base + self.root_positions.len()]
     }
 
     /// ルートのセルの座標から展開セルを引く。
     pub fn root_index(&self, pos: Pos) -> Option<usize> {
-        self.root_index.get(&pos).map(|&i| i as usize)
+        self.index_of(CellAddr::new(InstanceId::ROOT, pos))
+    }
+
+    /// アドレス（インスタンスと、その定義のローカル座標）から展開セルを引く。
+    /// 定義ポートのセルは、正規アドレスでない子のローカル座標でも引ける。
+    /// 本体のセルの列（ソート済み）の二分探索と、配列の参照 1 回で引く。
+    pub fn index_of(&self, addr: CellAddr) -> Option<usize> {
+        let info = self.instances.get(addr.instance.index())?;
+        let cells = match &info.def {
+            Some(def) => def.body().cells(),
+            None => &self.root_positions,
+        };
+        let i = cells.binary_search(&addr.pos).ok()?;
+        let base = self.local_base[addr.instance.index()] as usize;
+        Some(self.local_index[base + i] as usize)
+    }
+
+    /// インスタンスパス（モジュール名を `/` でつないだもの。空ならルート）からインスタンスを引く。
+    /// 名前のないモジュールはパスで指せない。
+    pub fn instance_by_path(&self, path: &str) -> Option<InstanceId> {
+        let mut current = InstanceId::ROOT;
+        if path.is_empty() {
+            return Some(current);
+        }
+        for name in path.split(PATH_SEPARATOR) {
+            let list = &self.children[current.index()];
+            let i = list
+                .binary_search_by(|(n, _)| n.as_ref().cmp(name))
+                .ok()?;
+            current = list[i].1;
+        }
+        Some(current)
     }
 }

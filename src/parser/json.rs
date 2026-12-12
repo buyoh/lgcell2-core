@@ -55,10 +55,13 @@ pub fn circuit_from_json(
                 target,
                 expected,
                 is_loop,
+                instance,
             } => {
                 let target = to_pos(target);
                 let expected = parse_expected_pattern(&expected)?;
-                builder.add_output(Output::Tester(Tester::new(target, expected, is_loop)?));
+                let tester = Tester::new(target, expected, is_loop)?
+                    .with_instance(instance.unwrap_or_default());
+                builder.add_output(Output::Tester(tester));
             }
         }
     }

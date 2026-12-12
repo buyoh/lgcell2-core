@@ -3,11 +3,18 @@ use std::sync::Arc;
 use crate::base::CircuitError;
 use crate::circuit::{PortColumn, Pos, SubCircuitDef};
 
+/// インスタンスパス（例: `adder0/ha1`）でモジュール名を区切る文字。空のパスはルート回路。
+pub const PATH_SEPARATOR: char = '/';
+
 /// 定義を親回路に配置したモジュール（インスタンス）。定義は Arc で共有し、コピーしない。
 ///
 /// 構築時に、モジュールポートの制約（ポート列・ポート数・空でないこと・出力列 > 入力列）を検証する。
+/// 任意の名前を持てる。名前はインスタンスを観測・指定するためのもので（インスタンスパス）、
+/// 同じ本体の中で一意（`CircuitBody::new` が検証する）。
 #[derive(Debug, Clone)]
 pub struct ModuleInstance {
+    /// インスタンス名。空でなく `/` を含まない。
+    name: Option<String>,
     def: Arc<SubCircuitDef>,
     /// モジュールの入力ポート（親座標）。
     input: PortColumn,
@@ -55,7 +62,27 @@ impl ModuleInstance {
             return Err(CircuitError::ModuleOutputBeforeInput { in_x, out_x });
         }
 
-        Ok(Self { def, input, output })
+        Ok(Self {
+            name: None,
+            def,
+            input,
+            output,
+        })
+    }
+
+    /// 名前を付ける。名前が空、または `/`（インスタンスパスの区切り）を含むなら
+    /// `InvalidModuleName` を返す。
+    pub fn with_name(mut self, name: String) -> Result<Self, CircuitError> {
+        if name.is_empty() || name.contains(PATH_SEPARATOR) {
+            return Err(CircuitError::InvalidModuleName(name));
+        }
+        self.name = Some(name);
+        Ok(self)
+    }
+
+    /// インスタンス名（あれば）。
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
     }
 
     /// 参照する定義。

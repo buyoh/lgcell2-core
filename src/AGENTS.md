@@ -90,11 +90,11 @@ platform    ──→ (内部依存なし)
 - **`Circuit`**: 実行できるルート回路。`CircuitBody` と入出力コンポーネントを持ち、コンポーネントの制約と展開サイズの上限を検証する。構築の入口は `Circuit::from_parts()` と `CircuitBuilder` の 2 つ
 - **`SubCircuitDef`** / **`ModuleInstance`** / **`PortColumn`**: 定義（`Arc` で共有）、定義の配置、ポート列。ドメインの不変条件は各コンストラクタで検証する（[data-model.md](../docs-ai/architecture/data-model.md#構築時検証の配置)）
 - **`Input` / `Output`**: 入力コンポーネント（`Generator`）と出力コンポーネント（`Tester`）。パターンは空でない
-- **`flat::FlatCircuit`** / **`flat::flatten`**: サブ回路を名前空間付きでインライン展開した回路。展開セル（`CellAddr`）を処理順に並べ、入力ワイヤを CSR で持つ
+- **`flat::FlatCircuit`** / **`flat::flatten`**: サブ回路を名前空間付きでインライン展開した回路。展開セル（`CellAddr`）を処理順に並べ、入力ワイヤを CSR で持つ。インスタンスパス（名前のあるモジュールを `/` でつないだもの）を `instance_by_path`、(インスタンス, ローカル座標) を `index_of` で展開セルに対応づける
 
 ### `simulation/`
 
-- **`Simulator`** trait と **`SimulatorSimple`**: 構築時に `FlatCircuit` を作り、`prev_cell_values`（前 tick の値）と `cell_values`（現在の値）を展開セルごとの `Vec<bool>` で持ち、展開セル 1 個ずつ（`step()`）処理する。`cell_index` で処理位置を保持し、Web 上での中断・再開に対応する。外部 API はルートのセルだけを扱う
+- **`Simulator`** trait と **`SimulatorSimple`**: 構築時に `FlatCircuit` を作り、`prev_cell_values`（前 tick の値）と `cell_values`（現在の値）を展開セルごとの `Vec<bool>` で持ち、展開セル 1 個ずつ（`step()`）処理する。`cell_index` で処理位置を保持し、Web 上での中断・再開に対応する。外部 API はルートのセルだけを扱う（例外はインスタンスパスで指す tester と `instance_cell()`）
 - 伝搬ルールの詳細は [docs/index.md](../docs/index.md#回路の動作原理) と [docs-ai/architecture/simulation-model.md](../docs-ai/architecture/simulation-model.md) を参照
 - tick の値（用語は [docs/index.md](../docs/index.md#tick-の数え方)）:
   - tick 番号 = `TickOutput.tick`（`Option<u64>`。tick を 1 つも完了していない初期状態は `None`）、`TesterResult.tick`

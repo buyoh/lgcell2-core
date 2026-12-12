@@ -25,6 +25,8 @@ pub struct SimulatorSimple {
     cell_values: Vec<bool>,
     /// circuit.inputs() と同じ順の、generator の target の展開セル。不変。
     input_cells: Vec<usize>,
+    /// circuit.outputs() と同じ順の、tester の対象の展開セル（インスタンスの中も含む）。不変。
+    output_cells: Vec<usize>,
     tick: u64,
     cell_index: usize,
     last_output: TickOutput,
@@ -51,6 +53,18 @@ impl SimulatorSimple {
                     .expect("generator target must be a root cell")
             })
             .collect();
+        let output_cells = circuit
+            .outputs()
+            .iter()
+            .map(|output| {
+                // インスタンスパスとセルの存在は Circuit::from_parts で検証済み
+                let instance = flat
+                    .instance_by_path(output.instance())
+                    .expect("output instance path must be valid");
+                flat.index_of(CellAddr::new(instance, output.target()))
+                    .expect("output target must be a cell of the instance")
+            })
+            .collect();
 
         let mut simulator = Self {
             circuit,
@@ -58,6 +72,7 @@ impl SimulatorSimple {
             prev_cell_values: vec![false; cell_count],
             cell_values: vec![false; cell_count],
             input_cells,
+            output_cells,
             tick: 0,
             cell_index: 0,
             last_output: TickOutput {
@@ -75,6 +90,24 @@ impl SimulatorSimple {
     /// 展開済みの回路を返す。不変であるため更新中でも安全。
     pub fn flat(&self) -> &FlatCircuit {
         &self.flat
+    }
+
+    /// インスタンスパス（モジュール名を `/` でつないだもの。空ならルート）が指すインスタンスの、
+    /// 定義のローカル座標 `pos` のセルの値を返す。セルがなければ `Ok(None)`。
+    ///
+    /// 値は直近に完了した tick のもの（更新中でも途中の値は返さない）。出力形式
+    /// （`OutputFormat`）によらず読める。定義ポートのセルは、同一視した親側のセルの値になる。
+    /// パスがどのインスタンスも指さないなら `UnknownInstance`。
+    pub fn instance_cell(&self, path: &str, pos: Pos) -> Result<Option<bool>, SimulationError> {
+        let instance = self
+            .flat
+            .instance_by_path(path)
+            .ok_or_else(|| SimulationError::UnknownInstance(path.to_string()))?;
+        // prev_cell_values は complete_tick() で直近の tick の値になり、set_cell() でも更新される
+        Ok(self
+            .flat
+            .index_of(CellAddr::new(instance, pos))
+            .map(|index| self.prev_cell_values[index]))
     }
 
     fn apply_inputs(&mut self) {
@@ -168,17 +201,14 @@ impl Simulator for SimulatorSimple {
 
         let observed_tick = self.tick - 1;
         let mut mismatches = Vec::new();
-        for output in self.circuit.outputs() {
+        for (output, &index) in self.circuit.outputs().iter().zip(&self.output_cells) {
             match output {
                 Output::Tester(tester) => {
                     if let Some(expected) = tester.expected_at(observed_tick) {
-                        let index = self
-                            .flat
-                            .root_index(output.target())
-                            .expect("tester target must be a root cell");
                         let actual = self.cell_values[index];
                         if actual != expected {
                             mismatches.push(TesterResult {
+                                instance: tester.instance().to_string(),
                                 target: tester.target(),
                                 tick: observed_tick,
                                 expected,

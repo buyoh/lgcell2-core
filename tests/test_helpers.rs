@@ -114,16 +114,31 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
 }
 
 /// ケース固有のコンポーネントを、circuit.json の components に上書きマージする。
-/// 種類（generator / tester）と target が同じものは circuit.json 側を取り除き、ケース側を使う。
+/// 種類（generator / tester）・インスタンスパス・target が同じものは circuit.json 側を取り除き、ケース側を使う。
 /// ケース側で同じものを 2 回書いた場合は、`Circuit::try_from` が重複として拒否する。
 fn merge_case_components(circuit_json: &mut CircuitJson, case_components: Vec<ComponentJson>) {
-    fn key(c: &ComponentJson) -> (bool, [i32; 2]) {
-        (matches!(c, ComponentJson::Generator { .. }), c.target())
+    // tester はインスタンスの中も指せるので、インスタンスパスもキーに含める
+    // （含めないと、ルートとインスタンスの同じローカル座標の tester が互いに置き換わる）
+    fn key(c: &ComponentJson) -> (bool, &str, [i32; 2]) {
+        let instance = match c {
+            ComponentJson::Generator { .. } => "",
+            ComponentJson::Tester { instance, .. } => instance.as_deref().unwrap_or(""),
+        };
+        (matches!(c, ComponentJson::Generator { .. }), instance, c.target())
     }
-    let overridden: Vec<_> = case_components.iter().map(key).collect();
-    circuit_json
-        .components
-        .retain(|c| !overridden.contains(&key(c)));
+    let overridden: Vec<(bool, String, [i32; 2])> = case_components
+        .iter()
+        .map(|c| {
+            let (is_generator, instance, target) = key(c);
+            (is_generator, instance.to_string(), target)
+        })
+        .collect();
+    circuit_json.components.retain(|c| {
+        let (is_generator, instance, target) = key(c);
+        !overridden
+            .iter()
+            .any(|(g, i, t)| *g == is_generator && i == instance && *t == target)
+    });
     circuit_json.components.extend(case_components);
 }
 

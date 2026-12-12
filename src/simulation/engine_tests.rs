@@ -791,3 +791,120 @@ fn set_cell_while_updating_is_rejected_and_keeps_output() {
     sim.tick();
     assert_eq!(output_cell(&sim, Pos::new(5, 5)), Some(false));
 }
+
+/// インスタンスパスで、モジュールの内部セル・定義ポート（別名）・ネストしたインスタンスの
+/// セルを読む（spec-review-2026-12-12/05 案 B）。値は直近に完了した tick のもの。
+#[test]
+fn instance_cell_reads_cells_inside_named_instances() {
+    let circuit = crate::parser::json::parse_circuit_json(
+        r#"{
+          "wires": [
+            { "src": [0, 0], "dst": [2, 0], "kind": "positive" },
+            { "src": [0, 0], "dst": [2, 4], "kind": "positive" }
+          ],
+          "components": [{ "type": "generator", "target": [0, 0], "pattern": "01" }],
+          "modules": [
+            { "name": "l0", "def": "latch", "in": [[2, 0]], "out": [[6, 0]] },
+            { "name": "w", "def": "wrap", "in": [[2, 4]], "out": [[6, 4]] }
+          ],
+          "defs": {
+            "latch": {
+              "wires": [
+                { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
+                { "src": [1, 0], "dst": [3, 0], "kind": "positive" },
+                { "src": [2, 0], "dst": [3, 0], "kind": "positive" },
+                { "src": [3, 0], "dst": [2, 0], "kind": "positive" }
+              ],
+              "in": [[0, 0]],
+              "out": [[3, 0]]
+            },
+            "wrap": {
+              "wires": [],
+              "modules": [{ "name": "inner", "def": "latch", "in": [[0, 0]], "out": [[3, 0]] }],
+              "in": [[0, 0]],
+              "out": [[3, 0]]
+            }
+          }
+        }"#,
+    )
+    .expect("circuit must parse");
+    let mut sim = SimulatorSimple::new(circuit);
+    let cell = |sim: &SimulatorSimple, path: &str, x: i32, y: i32| {
+        sim.instance_cell(path, Pos::new(x, y)).expect("path must resolve")
+    };
+
+    // set_cell で親側のセルに書いた値は、同一視した定義の入力ポートからすぐ読める
+    sim.set_cell(Pos::new(2, 0), true).expect("root cell");
+    assert_eq!(cell(&sim, "l0", 0, 0), Some(true));
+    sim.set_cell(Pos::new(2, 0), false).expect("root cell");
+
+    sim.run(2); // 入力 0 → 1。ラッチの出力は 1 になり、保持セル (2,0) は前 tick の出力 0
+    assert_eq!(cell(&sim, "l0", 3, 0), Some(true));
+    assert_eq!(cell(&sim, "l0", 2, 0), Some(false));
+    // 定義の入力ポートは、同一視した親側のセル (2,0) の値
+    assert_eq!(cell(&sim, "l0", 0, 0), Some(true));
+    assert_eq!(cell(&sim, "", 2, 0), Some(true));
+    assert_eq!(cell(&sim, "w/inner", 3, 0), Some(true));
+    assert_eq!(cell(&sim, "w/inner", 2, 0), Some(false));
+
+    // tick の途中でも、途中の値ではなく直近に完了した tick の値を返す。
+    // 保持セル (2,0) を計算し終えた直後（この tick では 1 になる）まで進める
+    let l0 = sim.flat().instance_by_path("l0").expect("l0 exists");
+    let hold = sim
+        .flat()
+        .index_of(crate::circuit::flat::CellAddr::new(l0, Pos::new(2, 0)))
+        .expect("hold cell exists");
+    for _ in 0..=hold {
+        assert_eq!(sim.step(), StepResult::Continue);
+    }
+    assert!(sim.is_updating());
+    assert_eq!(cell(&sim, "l0", 2, 0), Some(false));
+    sim.tick();
+    assert_eq!(cell(&sim, "l0", 2, 0), Some(true));
+
+    // セルがなければ None、パスが指すインスタンスがなければエラー
+    assert_eq!(cell(&sim, "l0", 9, 9), None);
+    for path in ["x", "l0/x", "w/inner/x", "latch", "l0/"] {
+        let err = sim
+            .instance_cell(path, Pos::new(0, 0))
+            .expect_err("unknown path must be rejected");
+        assert_eq!(err.code(), "unknown-instance", "path {path:?}");
+    }
+}
+
+/// インスタンスの中を指す tester の不一致は、インスタンスパスとローカル座標で報告する。
+#[test]
+fn tester_mismatch_in_instance_reports_instance_and_local_target() {
+    let circuit = crate::parser::json::parse_circuit_json(
+        r#"{
+          "wires": [],
+          "components": [{ "type": "tester", "instance": "n", "target": [1, 0], "expected": "0" }],
+          "modules": [{ "name": "n", "def": "inv", "in": [[0, 0]], "out": [[4, 0]] }],
+          "defs": {
+            "inv": {
+              "wires": [
+                { "src": [0, 0], "dst": [1, 0], "kind": "negative" },
+                { "src": [1, 0], "dst": [2, 0], "kind": "positive" }
+              ],
+              "in": [[0, 0]],
+              "out": [[2, 0]]
+            }
+          }
+        }"#,
+    )
+    .expect("circuit must parse");
+    let mut sim = SimulatorSimple::new(circuit);
+
+    let mismatches = sim.run_with_verification(1);
+
+    assert_eq!(
+        mismatches,
+        vec![crate::simulation::TesterResult {
+            instance: "n".to_string(),
+            target: Pos::new(1, 0),
+            tick: 0,
+            expected: false,
+            actual: true,
+        }]
+    );
+}

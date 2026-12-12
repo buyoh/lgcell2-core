@@ -87,6 +87,33 @@ pub enum CircuitError {
 
     #[error("module nesting depth exceeds limit {limit}")]
     NestingDepthLimitExceeded { limit: u32 },
+
+    /// モジュール名が空、または `/`（インスタンスパスの区切り）を含む。
+    #[error("invalid module name {0:?}: must be non-empty and must not contain '/'")]
+    InvalidModuleName(String),
+
+    /// 同じ本体（ルートまたは 1 つの定義）の中で、モジュール名が重複している。
+    #[error("duplicate module name: {0}")]
+    DuplicateModuleName(String),
+
+    /// インスタンスパス（モジュール名を `/` でつないだもの）がどのインスタンスも指さない。
+    #[error("unknown instance path: {0:?}")]
+    InstanceNotFound(String),
+
+    /// 同じインスタンスの同じセルを対象にする Output が複数ある（インスタンスの中を指すもの）。
+    /// ルートのセルの重複は `DuplicateOutputTarget`。
+    #[error("duplicate output target is not allowed: {pos} in instance {instance:?}")]
+    DuplicateInstanceOutputTarget {
+        instance: String,
+        pos: crate::base::Pos,
+    },
+
+    /// インスタンスパスが指す定義の本体に、指定した座標のセルがない。
+    #[error("cell {pos} does not exist in instance {instance:?}")]
+    InstanceCellNotFound {
+        instance: String,
+        pos: crate::base::Pos,
+    },
 }
 
 /// 展開サイズの上限を超えた項目（`CircuitError::ExpansionLimitExceeded` 用）。
@@ -195,6 +222,10 @@ pub enum SimulationError {
     /// 結果全体を返す実行（WASM の `simulate`）で、出力 JSON の大きさが上限を超える。
     #[error("simulation output exceeds limit of {limit_bytes} bytes")]
     OutputLimitExceeded { limit_bytes: u64 },
+
+    /// インスタンスパスがどのインスタンスも指さない。
+    #[error("unknown instance path: {0:?}")]
+    UnknownInstance(String),
 }
 
 // ---- エラーコード ----
@@ -230,6 +261,11 @@ impl CircuitError {
             CircuitError::PortCellNotFound(_) => "port-cell-not-found",
             CircuitError::ExpansionLimitExceeded { .. } => "expansion-limit-exceeded",
             CircuitError::NestingDepthLimitExceeded { .. } => "nesting-depth-limit-exceeded",
+            CircuitError::InvalidModuleName(_) => "invalid-module-name",
+            CircuitError::DuplicateModuleName(_) => "duplicate-module-name",
+            CircuitError::InstanceNotFound(_) => "instance-not-found",
+            CircuitError::DuplicateInstanceOutputTarget { .. } => "duplicate-instance-output-target",
+            CircuitError::InstanceCellNotFound { .. } => "instance-cell-not-found",
         }
     }
 }
@@ -264,7 +300,13 @@ impl CircuitError {
             | CircuitError::SubOutputBeforeSubInput { .. }
             | CircuitError::ModulePortEmpty
             | CircuitError::ExpansionLimitExceeded { .. }
-            | CircuitError::NestingDepthLimitExceeded { .. } => None,
+            | CircuitError::NestingDepthLimitExceeded { .. }
+            | CircuitError::InvalidModuleName(_)
+            | CircuitError::DuplicateModuleName(_)
+            | CircuitError::InstanceNotFound(_)
+            | CircuitError::DuplicateInstanceOutputTarget { .. }
+            // pos はインスタンスの定義のローカル座標で、ルートや定義名（sub_circuit_path）と対応しないので返さない
+            | CircuitError::InstanceCellNotFound { .. } => None,
         }
     }
 }
@@ -301,6 +343,7 @@ impl SimulationError {
             SimulationError::UnknownCell(_) => "unknown-cell",
             SimulationError::SetCellWhileUpdating(_) => "set-cell-while-updating",
             SimulationError::OutputLimitExceeded { .. } => "output-limit-exceeded",
+            SimulationError::UnknownInstance(_) => "unknown-instance",
         }
     }
 }
