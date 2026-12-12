@@ -1,14 +1,16 @@
-use std::collections::HashMap;
-
 use crate::base::SimulationError;
 use crate::circuit::flat::{CellAddr, FlatCellKind, FlatCircuit, flatten};
-use crate::circuit::{Circuit, InputComponent, Output, OutputComponent, Pos};
+use crate::circuit::{Circuit, InputComponent, Pos};
 use crate::simulation::engine::{OutputFormat, Simulator, StepResult, TesterResult, TickOutput};
+use crate::simulation::output::OutputProjector;
+use crate::simulation::tester::TesterVerifier;
 
 /// 中断可能シミュレーションエンジン。
 ///
 /// 構築時に回路を `FlatCircuit`（サブ回路をインライン展開した回路）に変換し、
 /// 展開セルを 1 個ずつ（`step()`）処理する。外部 API はルートのセルだけを扱う。
+/// 出力の切り出しは `OutputProjector`、テスター検証は `TesterVerifier` に任せ、
+/// このエンジンは展開セルの値の計算と、tick の進行だけを持つ。
 ///
 /// tick 内の途中状態（`cell_index > 0`）を「更新中」と呼ぶ。
 /// 更新中は一部のフィールドが不完全な値を持つため、
@@ -25,12 +27,13 @@ pub struct SimulatorSimple {
     cell_values: Vec<bool>,
     /// circuit.inputs() と同じ順の、generator の target の展開セル。不変。
     input_cells: Vec<usize>,
-    /// circuit.outputs() と同じ順の、tester の対象の展開セル（インスタンスの中も含む）。不変。
-    output_cells: Vec<usize>,
+    /// テスター検証（対象の展開セルを解決済み）。不変。
+    testers: TesterVerifier,
     tick: u64,
     cell_index: usize,
     last_output: TickOutput,
-    output_format: OutputFormat,
+    /// 出力形式に合わせた出力の切り出し。`set_output_format` で作り直す。
+    projector: OutputProjector,
 }
 
 impl SimulatorSimple {
@@ -53,38 +56,24 @@ impl SimulatorSimple {
                     .expect("generator target must be a root cell")
             })
             .collect();
-        let output_cells = circuit
-            .outputs()
-            .iter()
-            .map(|output| {
-                // インスタンスパスとセルの存在は Circuit::from_parts で検証済み
-                let instance = flat
-                    .instance_by_path(output.instance())
-                    .expect("output instance path must be valid");
-                flat.index_of(CellAddr::new(instance, output.target()))
-                    .expect("output target must be a cell of the instance")
-            })
-            .collect();
+        let testers = TesterVerifier::new(circuit.outputs(), &flat);
+        let projector = OutputProjector::new(circuit.cells(), flat.root_cells(), &output_format);
+        let cell_values = vec![false; cell_count];
+        // 構築直後は全セルが false、tick は未実行（None）
+        let last_output = projector.project(&cell_values, None);
 
-        let mut simulator = Self {
+        Self {
             circuit,
             flat,
             prev_cell_values: vec![false; cell_count],
-            cell_values: vec![false; cell_count],
+            cell_values,
             input_cells,
-            output_cells,
+            testers,
             tick: 0,
             cell_index: 0,
-            last_output: TickOutput {
-                tick: None,
-                cells: HashMap::new(),
-            },
-            output_format,
-        };
-        // 初期出力は build_output() で構築する（出力形式ごとの構築ロジックを 1 箇所にまとめる）。
-        // 構築直後は全セルが false、tick は未実行（None）なので、以前の個別の初期化と同じ結果になる。
-        simulator.last_output = simulator.build_output(None);
-        simulator
+            last_output,
+            projector,
+        }
     }
 
     /// 展開済みの回路を返す。不変であるため更新中でも安全。
@@ -121,7 +110,7 @@ impl SimulatorSimple {
         // Bug fix: last_output used to be rebuilt after tick increment, which made snapshot
         // numbering 1-based and disconnected from verify_testers(). Rebuilding here keeps both
         // the cache and the completed tick index aligned.
-        self.last_output = self.build_output(Some(self.tick));
+        self.last_output = self.projector.project(&self.cell_values, Some(self.tick));
         self.cell_index = 0;
         self.tick += 1;
     }
@@ -142,23 +131,6 @@ impl SimulatorSimple {
                 wire.propagate(src_value)
             }),
         }
-    }
-
-    fn build_output(&self, tick: Option<u64>) -> TickOutput {
-        let root_values = self
-            .circuit
-            .cells()
-            .iter()
-            .zip(self.flat.root_cells())
-            .map(|(&pos, &index)| (pos, self.cell_values[index as usize]));
-        let cells = match &self.output_format {
-            OutputFormat::AllCell => root_values.collect(),
-            OutputFormat::ViewPort(rects) => root_values
-                .filter(|(pos, _)| rects.iter().any(|rect| rect.contains(*pos)))
-                .collect(),
-        };
-
-        TickOutput { tick, cells }
     }
 }
 
@@ -199,28 +171,8 @@ impl Simulator for SimulatorSimple {
             return Vec::new();
         }
 
-        let observed_tick = self.tick - 1;
-        let mut mismatches = Vec::new();
-        for (output, &index) in self.circuit.outputs().iter().zip(&self.output_cells) {
-            match output {
-                Output::Tester(tester) => {
-                    if let Some(expected) = tester.expected_at(observed_tick) {
-                        let actual = self.cell_values[index];
-                        if actual != expected {
-                            mismatches.push(TesterResult {
-                                instance: tester.instance().to_string(),
-                                target: tester.target(),
-                                tick: observed_tick,
-                                expected,
-                                actual,
-                            });
-                        }
-                    }
-                }
-            }
-        }
-
-        mismatches
+        self.testers
+            .verify(self.circuit.outputs(), &self.cell_values, self.tick - 1)
     }
 
     /// 回路定義を取得する。不変であるため更新中でも安全。
@@ -266,7 +218,7 @@ impl Simulator for SimulatorSimple {
     /// 一部のセルが前 tick の値のままになる。
     fn replay_tick(&mut self) {
         // セルだけを作り直し、直近に完了した tick の番号は保つ
-        self.last_output = self.build_output(self.last_output.tick);
+        self.last_output = self.projector.project(&self.cell_values, self.last_output.tick);
     }
 
     /// 完了した tick 数を返す（次に実行される tick の 0-based 番号でもある）。
@@ -288,7 +240,8 @@ impl Simulator for SimulatorSimple {
     /// 出力形式を変更する。即時反映したい場合は `replay_tick()` を呼ぶ。
     /// 更新中でも安全に呼び出せる。
     fn set_output_format(&mut self, output_format: OutputFormat) {
-        self.output_format = output_format;
+        self.projector =
+            OutputProjector::new(self.circuit.cells(), self.flat.root_cells(), &output_format);
     }
 
     /// tick 内の更新処理中かどうかを返す。

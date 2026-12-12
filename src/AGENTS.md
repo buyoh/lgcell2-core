@@ -34,6 +34,8 @@ src/
 ├── simulation/         # シミュレーションエンジン（base, circuit に依存）
 │   ├── engine.rs       #   Simulator trait, StepResult, TickOutput, TesterResult, OutputFormat
 │   ├── engine_simple.rs#   SimulatorSimple（標準実装）
+│   ├── output.rs       #   OutputProjector（出力形式に合わせて展開セルの値から TickOutput を切り出す）
+│   ├── tester.rs       #   TesterVerifier（テスターの対象の展開セルを解決し、値の配列から検証する）
 │   └── report.rs       #   シミュレーション出力 JSON を tick ごとに書き出す（write_simulation_output）
 ├── parser/             # 回路 JSON の読み込み（base, circuit に依存）
 │   ├── schema.rs       #   回路 JSON（スキーマ v2）の DTO。WASM の型付き入力も兼ねる（wasm feature で Tsify）
