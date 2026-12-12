@@ -10,6 +10,7 @@ use lgcell2_core::platform::console::{Console, KeyInput};
 
 use crate::view::run_view_loop_with_config;
 
+/// スタブの Console が記録する呼び出しと、返すキー入力の列。テストから共有して読む。
 #[derive(Debug, Default)]
 struct StubData {
     entered: bool,
@@ -19,6 +20,7 @@ struct StubData {
     frames: Vec<String>,
 }
 
+/// 端末の代わりに、入力を `StubData` の列から返し、出力を `StubData` に記録する Console。
 #[derive(Debug, Clone)]
 struct StubConsole {
     size: (u16, u16),
@@ -201,6 +203,7 @@ fn tick_count_does_not_advance_while_paused() {
 
 #[test]
 fn leave_is_called_even_if_write_fails() {
+    /// write_frame が常に失敗する Console。
     #[derive(Debug, Clone)]
     struct FailingWriteConsole {
         data: Rc<RefCell<StubData>>,

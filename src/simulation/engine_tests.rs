@@ -421,6 +421,8 @@ fn is_updating_false_after_tick_complete() {
     assert!(!sim.is_updating());
 }
 
+/// `last_output()` の呼び出し回数を数える Simulator のスタブ。
+/// 既定実装（`run_with_snapshots` など）が出力キャッシュを何回読むかを確かめる。
 #[derive(Debug)]
 struct SnapshotCacheProbeSimulator {
     circuit: Circuit,
