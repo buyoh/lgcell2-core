@@ -631,3 +631,134 @@ tests:
     type: parse_error
     path: parse_error/def_color_light_out_of_range
     comment: "定義の中の cell_color3_light の左上の x が i32::MAX（sub_circuit_path に定義名）"
+
+  # === コンソール（docs-ai/task/console） ===
+  - name: console_no_effect
+    type: simulation
+    path: simulation/console/console_no_effect
+    comment: "ルートのボタン・cell_light・ウィンドウを指すコンソールは結果に影響しない。整数の viewport を受け付ける。入力を上書きするケースではコンソールを外す"
+
+  - name: console_instance_refs
+    type: simulation
+    path: simulation/console/console_instance_refs
+    comment: "インスタンスの中のボタン・cell_light（定義ポートを含む）・cell_color3_light を指すコンソールを受け付ける"
+
+  - name: console_edge_tolerance
+    type: simulation
+    path: simulation/console/console_edge_tolerance
+    comment: "実数の和がビューポートの端をわずかに超える部品（丸め誤差）を受け付ける"
+
+  - name: validation_console_viewport_zero
+    type: parse_error
+    path: parse_error/console_viewport_zero
+    comment: "コンソールの viewport の幅が 0"
+
+  - name: validation_console_viewport_negative
+    type: parse_error
+    path: parse_error/console_viewport_negative
+    comment: "コンソールの viewport の高さが負"
+
+  - name: validation_console_component_size_zero
+    type: parse_error
+    path: parse_error/console_component_size_zero
+    comment: "コンソール部品の size が 0（添字はメッセージに入る）"
+
+  - name: validation_console_component_pos_negative
+    type: parse_error
+    path: parse_error/console_component_pos_negative
+    comment: "コンソール部品の pos が負"
+
+  - name: validation_console_component_out_of_viewport
+    type: parse_error
+    path: parse_error/console_component_out_of_viewport
+    comment: "コンソール部品がビューポートの右端をはみ出す"
+
+  - name: validation_console_window_region_inverted
+    type: parse_error
+    path: parse_error/console_window_region_inverted
+    comment: "ウィンドウの領域の min.x > max.x"
+
+  - name: validation_console_button_not_button
+    type: parse_error
+    path: parse_error/console_button_not_button
+    comment: "コンソールボタンが generator の target を指す"
+
+  - name: validation_console_button_no_component
+    type: parse_error
+    path: parse_error/console_button_no_component
+    comment: "コンソールボタンがボタンのないセルを指す"
+
+  - name: validation_console_light_not_light
+    type: parse_error
+    path: parse_error/console_light_not_light
+    comment: "コンソールライトが tester だけのセルを指す（tester は数えない）"
+
+  - name: validation_console_light_no_cell
+    type: parse_error
+    path: parse_error/console_light_no_cell
+    comment: "コンソールライトが回路にないセルを指す"
+
+  - name: validation_console_instance_button_not_button
+    type: parse_error
+    path: parse_error/console_instance_button_not_button
+    comment: "インスタンスの中のボタンのないセルを指す（pos はローカル座標なので返さない。error_tests.rs で確かめる）"
+
+  - name: validation_console_instance_light_not_light
+    type: parse_error
+    path: parse_error/console_instance_light_not_light
+    comment: "インスタンスの定義の cell_light のないセルを指す"
+
+  - name: validation_console_instance_not_found
+    type: parse_error
+    path: parse_error/console_instance_not_found
+    comment: "コンソールボタンが存在しないモジュールのパスを指す"
+
+  - name: validation_console_instance_unnamed_module
+    type: parse_error
+    path: parse_error/console_instance_unnamed_module
+    comment: "名前のないモジュールはパスで指せない（定義名でも指せない）"
+
+  - name: validation_console_instance_leading_slash
+    type: parse_error
+    path: parse_error/console_instance_leading_slash
+    comment: "先頭が区切りのパス（/a）は、a のボタンを指さない（resolve_def は resolve_path と同じく空の要素を拒否する）"
+
+  - name: validation_console_window_instance
+    type: parse_error
+    path: parse_error/console_window_instance
+    comment: "ウィンドウの instance は拒否する（黙ってルートの領域を映さない）"
+
+  - name: validation_console_unknown_type
+    type: parse_error
+    path: parse_error/console_unknown_type
+    comment: "未知のコンソール部品の type"
+
+  - name: validation_console_missing_viewport
+    type: parse_error
+    path: parse_error/console_missing_viewport
+    comment: "コンソールの viewport がない"
+
+  - name: console_null
+    type: simulation
+    path: simulation/console/console_null
+    comment: "console: null は省略と同じ。定義の console は無視する（console_instance_refs）"
+
+  - name: validation_console_light_color3_not_origin
+    type: parse_error
+    path: parse_error/console_light_color3_not_origin
+    comment: "コンソールライトは cell_color3_light を左上でだけ指せる（G 端子は指せない）"
+
+  - name: validation_console_geometry_before_refs
+    type: parse_error
+    path: parse_error/console_geometry_before_refs
+    comment: "コンソールの幾何は参照より先に検証する（#0 の参照エラーより #1 の幾何のエラー）"
+
+  - name: validation_console_circuit_error_first
+    type: parse_error
+    path: parse_error/console_circuit_error_first
+    comment: "回路のエラーはコンソールのエラーより先に報告する"
+
+  - name: validation_console_instance_trailing_slash
+    type: parse_error
+    path: parse_error/console_instance_trailing_slash
+    comment: "末尾が区切りのパス（a/）は a を指さない"

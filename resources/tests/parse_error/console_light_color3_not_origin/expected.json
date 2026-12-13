@@ -1,0 +1,8 @@
+{
+  "error_contains": "is not a cell_light or cell_color3_light",
+  "code": "console-target-not-light",
+  "pos": [
+    5,
+    0
+  ]
+}

@@ -148,6 +148,38 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             CircuitError::ColorLightBlankOccupied(p()),
             "color-light-blank-occupied",
         ),
+        (
+            CircuitError::InvalidConsoleViewport,
+            "invalid-console-viewport",
+        ),
+        (
+            CircuitError::InvalidConsoleComponentRect { index: 0 },
+            "invalid-console-component-rect",
+        ),
+        (
+            CircuitError::ConsoleComponentOutOfViewport { index: 0 },
+            "console-component-out-of-viewport",
+        ),
+        (
+            CircuitError::InvalidConsoleWindowRegion { index: 0 },
+            "invalid-console-window-region",
+        ),
+        (
+            CircuitError::ConsoleTargetNotButton {
+                index: 0,
+                instance: String::new(),
+                pos: p(),
+            },
+            "console-target-not-button",
+        ),
+        (
+            CircuitError::ConsoleTargetNotLight {
+                index: 0,
+                instance: String::new(),
+                pos: p(),
+            },
+            "console-target-not-light",
+        ),
     ];
     let format = [
         (FormatError::InvalidPatternChar('x'), "invalid-pattern-char"),
@@ -285,4 +317,36 @@ fn not_interactive_input_has_pos_only_for_root() {
         pos: p(),
     };
     assert_eq!(inner.info().pos, None);
+}
+
+/// コンソールの参照のエラーの pos はルート（instance が空）のときだけ。インスタンスのローカル座標は
+/// ルートの座標として扱われてしまうので返さない。メッセージには instance があるときだけパスを付ける。
+#[test]
+fn console_target_errors_have_pos_only_for_root() {
+    let make = |instance: &str| {
+        [
+            CircuitError::ConsoleTargetNotButton {
+                index: 2,
+                instance: instance.into(),
+                pos: p(),
+            },
+            CircuitError::ConsoleTargetNotLight {
+                index: 2,
+                instance: instance.into(),
+                pos: p(),
+            },
+        ]
+    };
+    for err in make("") {
+        assert_eq!(err.pos(), Some(p()));
+        let message = err.to_string();
+        assert!(message.starts_with("console "), "{message}");
+        assert!(message.contains("#2 target (1, 2)"), "{message}");
+        assert!(!message.contains("in instance"), "{message}");
+    }
+    for err in make("a/b") {
+        assert_eq!(err.pos(), None);
+        let message = err.to_string();
+        assert!(message.ends_with(r#" in instance "a/b""#), "{message}");
+    }
 }

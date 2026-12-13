@@ -144,6 +144,52 @@ pub enum CircuitError {
     /// cell_color3_light の右下（端子のないマス）にセルがある。pos は右下のマス。
     #[error("cell {0} must be empty because it is the blank cell of a cell_color3_light")]
     ColorLightBlankOccupied(crate::base::Pos),
+
+    /// コンソールのビューポートの幅・高さが有限の正の数でない。
+    #[error("console viewport must have finite positive width and height")]
+    InvalidConsoleViewport,
+
+    /// コンソール部品の pos が有限の 0 以上の数でない、または size が有限の正の数でない。index は部品の添字。
+    #[error(
+        "console component #{index} must have a finite non-negative pos and a finite positive size"
+    )]
+    InvalidConsoleComponentRect { index: usize },
+
+    /// コンソール部品がビューポートに収まらない。
+    #[error("console component #{index} must lie within the viewport")]
+    ConsoleComponentOutOfViewport { index: usize },
+
+    /// コンソールのウィンドウの領域の min が max を超える。
+    #[error("console window #{index} region min must not exceed max")]
+    InvalidConsoleWindowRegion { index: usize },
+
+    /// コンソールのボタンの参照先が、回路のボタンでない。pos はインスタンスの定義のローカル座標。
+    #[error("console button #{index} target {pos} is not a button{}", in_instance(.instance))]
+    ConsoleTargetNotButton {
+        index: usize,
+        instance: String,
+        pos: crate::base::Pos,
+    },
+
+    /// コンソールのライトの参照先が、回路のライト（cell_light・cell_color3_light の左上）でない。
+    #[error(
+        "console light #{index} target {pos} is not a cell_light or cell_color3_light{}",
+        in_instance(.instance)
+    )]
+    ConsoleTargetNotLight {
+        index: usize,
+        instance: String,
+        pos: crate::base::Pos,
+    },
+}
+
+/// エラーメッセージのインスタンスパスの部分。ルート（空）なら空文字列。
+fn in_instance(instance: &str) -> String {
+    if instance.is_empty() {
+        String::new()
+    } else {
+        format!(" in instance {instance:?}")
+    }
 }
 
 /// 展開サイズの上限を超えた項目（`CircuitError::ExpansionLimitExceeded` 用）。
@@ -314,6 +360,14 @@ impl CircuitError {
             CircuitError::ColorLightOutOfRange(_) => "color-light-out-of-range",
             CircuitError::DisplayFootprintOverlap(_) => "display-footprint-overlap",
             CircuitError::ColorLightBlankOccupied(_) => "color-light-blank-occupied",
+            CircuitError::InvalidConsoleViewport => "invalid-console-viewport",
+            CircuitError::InvalidConsoleComponentRect { .. } => "invalid-console-component-rect",
+            CircuitError::ConsoleComponentOutOfViewport { .. } => {
+                "console-component-out-of-viewport"
+            }
+            CircuitError::InvalidConsoleWindowRegion { .. } => "invalid-console-window-region",
+            CircuitError::ConsoleTargetNotButton { .. } => "console-target-not-button",
+            CircuitError::ConsoleTargetNotLight { .. } => "console-target-not-light",
         }
     }
 }
@@ -348,6 +402,11 @@ impl CircuitError {
             | CircuitError::ColorLightOutOfRange(pos)
             | CircuitError::DisplayFootprintOverlap(pos)
             | CircuitError::ColorLightBlankOccupied(pos) => Some(*pos),
+            // ルートならルートの座標。インスタンスのローカル座標はルートの座標として扱われてしまうので返さない
+            CircuitError::ConsoleTargetNotButton { instance, pos, .. }
+            | CircuitError::ConsoleTargetNotLight { instance, pos, .. } => {
+                instance.is_empty().then_some(*pos)
+            }
             CircuitError::ModuleOutputBeforeInput { .. }
             | CircuitError::SubInputCountMismatch { .. }
             | CircuitError::SubOutputCountMismatch { .. }
@@ -361,7 +420,11 @@ impl CircuitError {
             | CircuitError::UnnamedInstanceWithUiComponent { .. }
             | CircuitError::DuplicateInstanceOutputTarget { .. }
             // pos はインスタンスの定義のローカル座標で、ルートや定義名（sub_circuit_path）と対応しないので返さない
-            | CircuitError::InstanceCellNotFound { .. } => None,
+            | CircuitError::InstanceCellNotFound { .. }
+            | CircuitError::InvalidConsoleViewport
+            | CircuitError::InvalidConsoleComponentRect { .. }
+            | CircuitError::ConsoleComponentOutOfViewport { .. }
+            | CircuitError::InvalidConsoleWindowRegion { .. } => None,
         }
     }
 }

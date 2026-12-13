@@ -1,15 +1,15 @@
 use wasm_bindgen::prelude::*;
 
 use crate::base::{JsonError, ParseError};
-use crate::circuit::{ExpansionLimits, Pos};
+use crate::circuit::{ConsoleComponentKind, ExpansionLimits, Pos, UiComponentLookup};
 use crate::parser::json::{circuit_from_json, parse_circuit_json_with_limits};
 use crate::parser::schema::CircuitJson;
 use crate::simulation::{Simulator, SimulatorSimple, StepResult};
 
 use super::error::to_js_error;
 use super::types::{
-    WasmCellState, WasmExpansionLimits, WasmInteractiveInput, WasmOutputComponent,
-    WasmStepRunResult, WasmTickResult,
+    WasmCellState, WasmConsole, WasmConsoleComponent, WasmConsoleRegion, WasmExpansionLimits,
+    WasmInteractiveInput, WasmOutputComponent, WasmStepRunResult, WasmTickResult,
 };
 
 /// JavaScript から利用可能なステートフルシミュレータ。
@@ -229,6 +229,65 @@ impl WasmSimulator {
                 kind: c.kind.into(),
             })
             .collect()
+    }
+
+    /// コンソール（GUI 向けの操作画面）の配置を返す。コンソールがなければ `undefined`。
+    /// 回路は不変なので、構築後に 1 回取得すればよい。button・light の `kind` は参照先の種類。
+    #[wasm_bindgen(js_name = "getConsole")]
+    pub fn get_console(&self) -> Option<WasmConsole> {
+        let circuit = self.simulator.circuit();
+        let console = circuit.console()?;
+        // 種類は参照の検証と同じ UiComponentLookup で引く（構築時に同じ関数で成功しているので失敗しない）。
+        // シミュレータの buttons() と突き合わせると、パスの解釈の違い（例: "/a"）で見つからず panic しうる
+        let mut lookup = UiComponentLookup::new(circuit);
+        let components = console
+            .components()
+            .iter()
+            .enumerate()
+            .map(|(index, component)| {
+                let pos = [component.rect.x, component.rect.y];
+                let size = [component.rect.size.width, component.rect.size.height];
+                let label = component.label.clone();
+                match &component.kind {
+                    ConsoleComponentKind::Button(target) => WasmConsoleComponent::Button {
+                        pos,
+                        size,
+                        label,
+                        instance: target.instance.clone(),
+                        target: [target.target.x, target.target.y],
+                        kind: lookup
+                            .button_kind(index, target)
+                            .expect("console refs are validated when the circuit is built")
+                            .into(),
+                    },
+                    ConsoleComponentKind::Light(target) => WasmConsoleComponent::Light {
+                        pos,
+                        size,
+                        label,
+                        instance: target.instance.clone(),
+                        target: [target.target.x, target.target.y],
+                        kind: lookup
+                            .light_kind(index, target)
+                            .expect("console refs are validated when the circuit is built")
+                            .into(),
+                    },
+                    ConsoleComponentKind::Window(region) => WasmConsoleComponent::Window {
+                        pos,
+                        size,
+                        label,
+                        region: WasmConsoleRegion {
+                            min: [region.min.x, region.min.y],
+                            max: [region.max.x, region.max.y],
+                        },
+                    },
+                }
+            })
+            .collect();
+        let viewport = console.viewport();
+        Some(WasmConsole {
+            viewport: [viewport.width, viewport.height],
+            components,
+        })
     }
 
     /// rand_in のシードを設定する（JavaScript `BigInt`）。次の tick の開始時から効く
@@ -659,5 +718,77 @@ mod tests {
             serde_json::to_value(WasmOutputKind::CellColor3Light).unwrap(),
             json!("cell_color3_light")
         );
+    }
+
+    fn console_circuit() -> serde_json::Value {
+        json!({
+            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+            "components": [
+                { "type": "toggle_btn", "target": [0, 0] },
+                { "type": "cell_light", "target": [1, 0] },
+                { "type": "cell_color3_light", "target": [4, 0] }
+            ],
+            "modules": [{ "name": "p", "def": "panel", "in": [[0, 2]], "out": [[1, 2]] }],
+            "defs": {
+                "panel": {
+                    "wires": [{ "src": [1, 0], "dst": [2, 0], "kind": "positive" }],
+                    "in": [[0, 0]],
+                    "out": [[2, 0]],
+                    "components": [
+                        { "type": "push_btn", "target": [1, 0] },
+                        { "type": "cell_light", "target": [2, 0] }
+                    ]
+                }
+            },
+            "console": {
+                "viewport": [16, 9.5],
+                "components": [
+                    { "type": "button", "pos": [1, 1], "size": [3, 2], "target": [0, 0], "label": "A" },
+                    { "type": "button", "pos": [1, 4], "size": [3, 2], "target": [1, 0], "instance": "p" },
+                    { "type": "light", "pos": [5, 1], "size": [1.5, 1.5], "target": [1, 0], "instance": "" },
+                    { "type": "light", "pos": [5, 4], "size": [1, 1], "target": [2, 0], "instance": "p", "label": "Q" },
+                    { "type": "light", "pos": [5, 6], "size": [2, 2], "target": [4, 0] },
+                    { "type": "window", "pos": [8, 0], "size": [8, 9.5], "region": { "min": [0, 0], "max": [3, 3] } }
+                ]
+            }
+        })
+    }
+
+    /// コンソールのない回路では undefined（None）。
+    #[test]
+    fn get_console_is_none_without_console() {
+        let sim = typed(inverter_module_circuit()).unwrap();
+        assert!(sim.get_console().is_none());
+    }
+
+    /// 部品の順・instance の正規化（省略 → ""）・kind の解決・label の有無が回路 JSON と一致する。
+    /// 型付き入力と fromJson で同じ結果になる。
+    #[test]
+    fn get_console_returns_layout_with_resolved_kinds() {
+        let value = console_circuit();
+        let expected = json!({
+            "viewport": [16.0, 9.5],
+            "components": [
+                { "type": "button", "pos": [1.0, 1.0], "size": [3.0, 2.0], "label": "A",
+                  "instance": "", "target": [0, 0], "kind": "toggle_btn" },
+                { "type": "button", "pos": [1.0, 4.0], "size": [3.0, 2.0],
+                  "instance": "p", "target": [1, 0], "kind": "push_btn" },
+                { "type": "light", "pos": [5.0, 1.0], "size": [1.5, 1.5],
+                  "instance": "", "target": [1, 0], "kind": "cell_light" },
+                { "type": "light", "pos": [5.0, 4.0], "size": [1.0, 1.0], "label": "Q",
+                  "instance": "p", "target": [2, 0], "kind": "cell_light" },
+                { "type": "light", "pos": [5.0, 6.0], "size": [2.0, 2.0],
+                  "instance": "", "target": [4, 0], "kind": "cell_color3_light" },
+                { "type": "window", "pos": [8.0, 0.0], "size": [8.0, 9.5],
+                  "region": { "min": [0, 0], "max": [3, 3] } }
+            ]
+        });
+        let typed_console = typed(value.clone()).unwrap().get_console().unwrap();
+        assert_eq!(serde_json::to_value(&typed_console).unwrap(), expected);
+        let text_console = WasmSimulator::from_json(&value.to_string(), None)
+            .unwrap()
+            .get_console()
+            .unwrap();
+        assert_eq!(serde_json::to_value(&text_console).unwrap(), expected);
     }
 }

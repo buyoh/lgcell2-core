@@ -1,0 +1,12 @@
+{
+  "ticks": 1,
+  "cases": [
+    {
+      "name": "null_console_is_same_as_omitted",
+      "comment": "console: null は省略と同じ（コンソールなし）",
+      "expected": {
+        "1,0": true
+      }
+    }
+  ]
+}

@@ -88,6 +88,7 @@ sim.free();
 | `setInteractiveInput(path: string, x: number, y: number, value: boolean): void` | インスタンスパス（空文字列はルート）の、定義のローカル座標のボタン（`toggle_btn` / `pulse_btn` / `push_btn`）の値を設定する。値は次の tick の開始時に対象セルへ書き込まれ、すぐには `getCell()` などに反映されない。tick の途中（`isUpdating`）でも呼べ、次の tick から効く。`pulse_btn` は書き込んだ 1 tick だけ `true` で、その後 `false` に戻る。`toggle_btn` の反転は呼び出し側で行う（現在の値は `getInteractiveInputs()`）。パスがどのインスタンスも指さないなら例外（`unknown-instance`）、ボタンでないなら例外（`not-interactive-input`） |
 | `getInteractiveInputs(): WasmInteractiveInput[]` | ボタンの一覧と現在の値（次の tick で書き込まれる値）。ルートのボタン（`components` の順）、続いて各インスタンスの定義のボタン（インスタンスパス、座標の順）。rand_in は操作できる入力ではないので含まない |
 | `getOutputComponents(): WasmOutputComponent[]` | 出力コンポーネント（tester・cell_light・cell_color3_light）の一覧。ルートの出力（`components` の順）、続いて各インスタンスの定義の cell_light・cell_color3_light（2 種類を合わせて、インスタンスパス、座標の順）。cell_color3_light の `x`, `y` は左上（R 端子）。cell_light の点灯状態は `getCell()` / `getInstanceCell()` で読む。cell_color3_light の端子の値は `getCell(x, y)`（R）・`getCell(x+1, y)`（G）・`getCell(x, y+1)`（B）で読む（インスタンスの中は `getInstanceCell(instance, ...)`。定義ポートの端子は、同一視した親側のセルの値になる） |
+| `getConsole(): WasmConsole \| undefined` | 回路のコンソール（[回路 JSON 仕様の「Console オブジェクト」](circuit-json.md#console-オブジェクト)）の配置を返す。コンソールがなければ `undefined`。button・light には参照先の種類（`kind`）を解決して加える。回路は不変なので、構築後に 1 回取得すればよい（[コンソールの描画と操作](#コンソールの描画と操作)） |
 | `setRandomSeed(seed: bigint): void` | rand_in のシードを設定する。次の tick の開始時から効く。tick の途中（`isUpdating`）でも呼べ、そのときも次の tick から効く（完了した tick の値は変わらない） |
 | `getRandomSeed(): bigint` | rand_in の現在のシード（0〜2^64−1）。既定値は `0` |
 | `free(): void` | wasm 側のメモリを解放する |
@@ -106,18 +107,36 @@ const [hi, lo] = crypto.getRandomValues(new Uint32Array(2));
 sim.setRandomSeed((BigInt(hi) << 32n) | BigInt(lo));
 ```
 
+### コンソールの描画と操作
+
+コンソールを操作する専用の API はありません。GUI は `getConsole()` の配置を、[回路 JSON 仕様の「GUI の描画と操作の規則」](circuit-json.md#gui-の描画と操作の規則) に従って描画し、部品の参照先（`instance`, `target`）で既存の API を呼びます。
+
+- 拡大縮小: 表示領域 `(W, H)` に対して倍率 `s = min(W / viewport[0], H / viewport[1])` で一様に拡大縮小し、中央に置く
+- 重なり: `components` の順に描画し（後ろが上）、クリックの判定は配列の後ろから行う
+
+| 部品 | 使う API |
+|---|---|
+| button の色 | 参照するボタンの target のセルを `getCell(x, y)`（`instance` が空）/ `getInstanceCell(instance, x, y)` で読む |
+| button の操作 | `setInteractiveInput(instance, x, y, value)`。押したときの挙動は `kind` で決める（toggle の反転には `getInteractiveInputs()` の現在の値を使う） |
+| light の点灯（`kind: "cell_light"`） | target のセルを `getCell` / `getInstanceCell` で読む |
+| light の色（`kind: "cell_color3_light"`） | target を左上（R 端子）として、3 つの端子のセル `(x, y)`・`(x+1, y)`・`(x, y+1)` を `getCell` / `getInstanceCell` で読む（グリッドの上の cell_color3_light と同じ） |
+| window の描画 | `getCellPositions()` / `getValues()`（ルート回路）と、GUI が保持している回路 JSON（ワイヤ・コンポーネント） |
+
 ### 入力型
 
 回路 JSON（[スキーマ v2](circuit-json.md#スキーマ)）と同じ形です。TS の型名は JS のオブジェクトを表します（JSON 文字列ではありません）。
 
 | 型 | フィールド |
 |---|---|
-| `CircuitJson` | `wires: WireJson[]`、`components?: ComponentJson[]`、`modules?: ModuleJson[]`、`defs?: Record<string, DefJson>`。旧スキーマのフィールド（`input` / `output` / `subs` / `generators` / `testers` / `sub_circuits`）は `never` で、値が `undefined` でもキーがあればエラーになる |
+| `CircuitJson` | `wires: WireJson[]`、`components?: ComponentJson[]`、`modules?: ModuleJson[]`、`defs?: Record<string, DefJson>`、`console?: ConsoleJson`。旧スキーマのフィールド（`input` / `output` / `subs` / `generators` / `testers` / `sub_circuits`）は `never` で、値が `undefined` でもキーがあればエラーになる |
 | `WireJson` | `src: [number, number]`、`dst: [number, number]`、`kind: WireKindJson`（`"positive" \| "negative"`） |
 | `ComponentJson` | `{ type: "generator"; target: [number, number]; pattern: string; loop?: boolean }`、`{ type: "tester"; target: [number, number]; expected: string; loop?: boolean; instance?: string }`、`{ type: "toggle_btn" \| "pulse_btn" \| "push_btn"; target: [number, number] }`、`{ type: "rand_in"; target: [number, number] }`、`{ type: "cell_light"; target: [number, number] }`、`{ type: "cell_color3_light"; target: [number, number] }` のいずれか |
 | `DefComponentJson` | `{ type: "toggle_btn" \| "pulse_btn" \| "push_btn"; target: [number, number] }`、`{ type: "rand_in"; target: [number, number] }`、`{ type: "cell_light"; target: [number, number] }`、`{ type: "cell_color3_light"; target: [number, number] }` のいずれか |
 | `ModuleJson` | `name?: string`、`def: string`、`in: [number, number][]`、`out: [number, number][]` |
 | `DefJson` | `wires: WireJson[]`、`in: [number, number][]`、`out: [number, number][]`、`modules?: ModuleJson[]`、`components?: DefComponentJson[]` |
+| `ConsoleJson` | `viewport: [number, number]`、`components?: ConsoleComponentJson[]` |
+| `ConsoleComponentJson` | `{ type: "button"; pos: [number, number]; size: [number, number]; label?: string; target: [number, number]; instance?: string }`、`{ type: "light"; ... }`（button と同じフィールド）、`{ type: "window"; pos: [number, number]; size: [number, number]; label?: string; region: ConsoleRegionJson; instance?: never }` のいずれか。window の `instance` は書くとエラー（`json`） |
+| `ConsoleRegionJson` | `min: [number, number]`、`max: [number, number]` |
 | `WasmExpansionLimits` | `cells?: number`、`wires?: number`、`instances?: number`、`depth?: number` |
 
 tester（`type: "tester"`）も指定できますが、検証結果は WASM の出力に含まれません。
@@ -132,6 +151,9 @@ tester（`type: "tester"`）も指定できますが、検証結果は WASM の�
 | `WasmInteractiveInput` | `instance: string`（インスタンスパス。空文字列はルート）、`x: number`、`y: number`（定義のローカル座標）、`kind: "toggle_btn" \| "pulse_btn" \| "push_btn"`、`value: boolean`（次の tick で書き込まれる値。`pulse_btn` は tick の完了後 `false`） |
 | `WasmOutputComponent` | `instance: string`、`x: number`、`y: number`（cell_color3_light は左上 = R 端子）、`kind: WasmOutputKind` |
 | `WasmOutputKind` | `"tester" \| "cell_light" \| "cell_color3_light"` |
+| `WasmConsole` | `viewport: [number, number]`、`components: WasmConsoleComponent[]`（回路 JSON の `console.components` の順。描画順で、後ろが上） |
+| `WasmConsoleComponent` | `{ type: "button"; pos; size; label?; instance: string; target: [number, number]; kind: "toggle_btn" \| "pulse_btn" \| "push_btn" }`、`{ type: "light"; pos; size; label?; instance: string; target: [number, number]; kind: WasmOutputKind }`、`{ type: "window"; pos; size; label?; region: WasmConsoleRegion }` のいずれか。`pos` / `size` は `[number, number]`、`label` は回路 JSON で省略したときはキーがない。`instance` は省略を空文字列（ルート）に正規化する。`target` は定義のローカル座標。light の `kind` は `"cell_light"` または `"cell_color3_light"`（`"tester"` にはならない。cell_color3_light の `target` は左上 = R 端子） |
+| `WasmConsoleRegion` | `min: [number, number]`、`max: [number, number]`（含む-含む、ルート回路の座標） |
 
 ## エラー
 

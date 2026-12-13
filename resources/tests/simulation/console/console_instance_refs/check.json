@@ -1,0 +1,13 @@
+{
+  "ticks": 2,
+  "cases": [
+    {
+      "name": "instance_refs_are_accepted",
+      "comment": "インスタンス（ネストを含む）の中のボタン・cell_light（定義ポートのセルを含む）・cell_color3_light を指すコンソールを受け付ける",
+      "expected": {
+        "1,0": false,
+        "1,4": false
+      }
+    }
+  ]
+}

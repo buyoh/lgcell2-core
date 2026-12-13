@@ -1,0 +1,56 @@
+{
+  "wires": [
+    {
+      "src": [
+        0,
+        0
+      ],
+      "dst": [
+        1,
+        0
+      ],
+      "kind": "negative"
+    }
+  ],
+  "components": [
+    {
+      "type": "generator",
+      "target": [
+        0,
+        0
+      ],
+      "pattern": "1"
+    },
+    {
+      "type": "tester",
+      "target": [
+        1,
+        0
+      ],
+      "expected": "x"
+    }
+  ],
+  "console": {
+    "viewport": [
+      16,
+      9
+    ],
+    "components": [
+      {
+        "type": "light",
+        "pos": [
+          0,
+          0
+        ],
+        "size": [
+          1,
+          1
+        ],
+        "target": [
+          1,
+          0
+        ]
+      }
+    ]
+  }
+}

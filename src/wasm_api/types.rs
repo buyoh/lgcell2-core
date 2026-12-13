@@ -102,6 +102,67 @@ pub struct WasmOutputComponent {
     pub kind: WasmOutputKind,
 }
 
+/// コンソールの配置（`getConsole`）。回路 JSON の `console` と同じ形で、参照先の種類（`kind`）を解決して加える。
+#[derive(Debug, Serialize, Tsify)]
+#[tsify(into_wasm_abi)]
+pub struct WasmConsole {
+    /// ビューポートの [幅, 高さ]。
+    pub viewport: [f64; 2],
+    /// コンソール部品。回路 JSON の `console.components` の順（描画順。後ろが上）。
+    pub components: Vec<WasmConsoleComponent>,
+}
+
+/// コンソール部品（`type` で区別する）。`pos` は左上の位置、`size` は大きさ（ビューポートと同じ単位）。
+///
+/// 既存の戻り値型は座標を平らな `x` / `y` で返すが、コンソール部品は位置・大きさ・参照先の 3 つの座標を持ち、
+/// 平らにすると名前がぶつかるので、回路 JSON の `console` と同じ配列の形にそろえる。
+#[derive(Debug, Serialize, Tsify)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum WasmConsoleComponent {
+    Button {
+        pos: [f64; 2],
+        size: [f64; 2],
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        label: Option<String>,
+        /// インスタンスパス。空文字列ならルート（回路 JSON で省略した場合も空文字列）。
+        instance: String,
+        /// 参照するボタンの target（インスタンスの定義のローカル座標）。
+        target: [i32; 2],
+        /// 参照するボタンの種類。押したときの挙動（toggle / pulse / push）を決める。
+        kind: WasmButtonKind,
+    },
+    Light {
+        pos: [f64; 2],
+        size: [f64; 2],
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        label: Option<String>,
+        /// インスタンスパス。空文字列ならルート。
+        instance: String,
+        /// 参照するライトの target（cell_color3_light は左上）。
+        target: [i32; 2],
+        /// 参照する出力コンポーネントの種類（`cell_light` / `cell_color3_light`）。
+        kind: WasmOutputKind,
+    },
+    Window {
+        pos: [f64; 2],
+        size: [f64; 2],
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        label: Option<String>,
+        /// 映すルート回路の領域（含む-含む）。
+        region: WasmConsoleRegion,
+    },
+}
+
+/// ウィンドウが映す矩形領域（含む-含む）。
+#[derive(Debug, Serialize, Tsify)]
+pub struct WasmConsoleRegion {
+    pub min: [i32; 2],
+    pub max: [i32; 2],
+}
+
 /// 単一セルの状態。
 #[derive(Debug, Serialize, Tsify)]
 #[tsify(into_wasm_abi)]

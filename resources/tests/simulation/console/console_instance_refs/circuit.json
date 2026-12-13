@@ -1,0 +1,298 @@
+{
+  "wires": [],
+  "components": [
+    {
+      "type": "tester",
+      "target": [
+        1,
+        0
+      ],
+      "expected": "0",
+      "loop": true
+    },
+    {
+      "type": "tester",
+      "target": [
+        1,
+        4
+      ],
+      "expected": "0",
+      "loop": true
+    }
+  ],
+  "modules": [
+    {
+      "name": "p",
+      "def": "panel",
+      "in": [
+        [
+          0,
+          0
+        ]
+      ],
+      "out": [
+        [
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "o",
+      "def": "outer",
+      "in": [
+        [
+          0,
+          4
+        ]
+      ],
+      "out": [
+        [
+          1,
+          4
+        ]
+      ]
+    }
+  ],
+  "defs": {
+    "panel": {
+      "wires": [
+        {
+          "src": [
+            1,
+            0
+          ],
+          "dst": [
+            2,
+            0
+          ],
+          "kind": "positive"
+        },
+        {
+          "src": [
+            2,
+            0
+          ],
+          "dst": [
+            3,
+            0
+          ],
+          "kind": "positive"
+        }
+      ],
+      "in": [
+        [
+          0,
+          0
+        ]
+      ],
+      "out": [
+        [
+          3,
+          0
+        ]
+      ],
+      "components": [
+        {
+          "type": "toggle_btn",
+          "target": [
+            1,
+            0
+          ]
+        },
+        {
+          "type": "cell_light",
+          "target": [
+            0,
+            0
+          ]
+        },
+        {
+          "type": "cell_light",
+          "target": [
+            2,
+            0
+          ]
+        },
+        {
+          "type": "cell_color3_light",
+          "target": [
+            1,
+            1
+          ]
+        }
+      ],
+      "console": {
+        "viewport": [
+          0,
+          0
+        ],
+        "components": [
+          {
+            "type": "slider"
+          }
+        ]
+      }
+    },
+    "outer": {
+      "wires": [
+        {
+          "src": [
+            0,
+            0
+          ],
+          "dst": [
+            1,
+            0
+          ],
+          "kind": "positive"
+        },
+        {
+          "src": [
+            2,
+            0
+          ],
+          "dst": [
+            3,
+            0
+          ],
+          "kind": "positive"
+        }
+      ],
+      "in": [
+        [
+          0,
+          0
+        ]
+      ],
+      "out": [
+        [
+          3,
+          0
+        ]
+      ],
+      "modules": [
+        {
+          "name": "i",
+          "def": "panel",
+          "in": [
+            [
+              1,
+              0
+            ]
+          ],
+          "out": [
+            [
+              2,
+              0
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "console": {
+    "viewport": [
+      10,
+      10
+    ],
+    "components": [
+      {
+        "type": "button",
+        "pos": [
+          0,
+          0
+        ],
+        "size": [
+          2,
+          2
+        ],
+        "target": [
+          1,
+          0
+        ],
+        "instance": "p"
+      },
+      {
+        "type": "button",
+        "pos": [
+          2,
+          0
+        ],
+        "size": [
+          2,
+          2
+        ],
+        "target": [
+          1,
+          0
+        ],
+        "instance": "o/i"
+      },
+      {
+        "type": "light",
+        "pos": [
+          4,
+          0
+        ],
+        "size": [
+          1,
+          1
+        ],
+        "target": [
+          0,
+          0
+        ],
+        "instance": "p"
+      },
+      {
+        "type": "light",
+        "pos": [
+          5,
+          0
+        ],
+        "size": [
+          1,
+          1
+        ],
+        "target": [
+          2,
+          0
+        ],
+        "instance": "p"
+      },
+      {
+        "type": "light",
+        "pos": [
+          6,
+          0
+        ],
+        "size": [
+          2,
+          2
+        ],
+        "target": [
+          1,
+          1
+        ],
+        "instance": "p"
+      },
+      {
+        "type": "light",
+        "pos": [
+          8,
+          0
+        ],
+        "size": [
+          1,
+          1
+        ],
+        "target": [
+          2,
+          0
+        ],
+        "instance": "o/i"
+      }
+    ]
+  }
+}

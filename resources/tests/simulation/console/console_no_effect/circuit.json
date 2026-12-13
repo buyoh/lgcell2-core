@@ -1,0 +1,144 @@
+{
+  "wires": [
+    {
+      "src": [
+        0,
+        0
+      ],
+      "dst": [
+        1,
+        0
+      ],
+      "kind": "negative"
+    }
+  ],
+  "components": [
+    {
+      "type": "toggle_btn",
+      "target": [
+        0,
+        0
+      ]
+    },
+    {
+      "type": "push_btn",
+      "target": [
+        0,
+        2
+      ]
+    },
+    {
+      "type": "cell_light",
+      "target": [
+        1,
+        0
+      ]
+    },
+    {
+      "type": "tester",
+      "target": [
+        1,
+        0
+      ],
+      "expected": "1",
+      "loop": true
+    },
+    {
+      "type": "cell_color3_light",
+      "target": [
+        4,
+        0
+      ]
+    }
+  ],
+  "console": {
+    "viewport": [
+      16,
+      9
+    ],
+    "components": [
+      {
+        "type": "button",
+        "pos": [
+          1,
+          1
+        ],
+        "size": [
+          3,
+          2
+        ],
+        "target": [
+          0,
+          0
+        ],
+        "label": "A"
+      },
+      {
+        "type": "button",
+        "pos": [
+          1,
+          4
+        ],
+        "size": [
+          3,
+          2
+        ],
+        "target": [
+          0,
+          2
+        ]
+      },
+      {
+        "type": "light",
+        "pos": [
+          5,
+          1
+        ],
+        "size": [
+          1.5,
+          1.5
+        ],
+        "target": [
+          1,
+          0
+        ]
+      },
+      {
+        "type": "light",
+        "pos": [
+          5,
+          4
+        ],
+        "size": [
+          2,
+          2
+        ],
+        "target": [
+          4,
+          0
+        ]
+      },
+      {
+        "type": "window",
+        "pos": [
+          8,
+          0
+        ],
+        "size": [
+          8,
+          9
+        ],
+        "region": {
+          "min": [
+            0,
+            0
+          ],
+          "max": [
+            3,
+            3
+          ]
+        }
+      }
+    ]
+  }
+}

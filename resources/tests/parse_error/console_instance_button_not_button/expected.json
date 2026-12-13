@@ -1,0 +1,4 @@
+{
+  "error_contains": "is not a button in instance \"a\"",
+  "code": "console-target-not-button"
+}

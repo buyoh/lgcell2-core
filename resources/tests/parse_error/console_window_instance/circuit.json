@@ -1,0 +1,61 @@
+{
+  "wires": [
+    {
+      "src": [
+        0,
+        0
+      ],
+      "dst": [
+        1,
+        0
+      ],
+      "kind": "negative"
+    }
+  ],
+  "components": [
+    {
+      "type": "toggle_btn",
+      "target": [
+        0,
+        0
+      ]
+    },
+    {
+      "type": "cell_light",
+      "target": [
+        1,
+        0
+      ]
+    }
+  ],
+  "console": {
+    "viewport": [
+      16,
+      9
+    ],
+    "components": [
+      {
+        "type": "window",
+        "pos": [
+          0,
+          0
+        ],
+        "size": [
+          1,
+          1
+        ],
+        "region": {
+          "min": [
+            0,
+            0
+          ],
+          "max": [
+            1,
+            1
+          ]
+        },
+        "instance": "a"
+      }
+    ]
+  }
+}

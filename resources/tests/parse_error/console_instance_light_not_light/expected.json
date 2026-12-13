@@ -1,0 +1,4 @@
+{
+  "error_contains": "is not a cell_light or cell_color3_light in instance \"a\"",
+  "code": "console-target-not-light"
+}

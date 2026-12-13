@@ -119,7 +119,14 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
 /// 入力は同じセルに 1 つしか置けないので、ケースでボタン・rand_in を generator に置き換えられる。
 /// 出力は種類が違えば同じセルに置けるので、tester と表示コンポーネントは互いを置き換えない。
 /// ケース側で同じものを 2 回書いた場合は、`Circuit::try_from` が重複として拒否する。
+///
+/// コンソールはシミュレーションに影響しない。ケースでボタンを generator に置き換えると、それを指す
+/// コンソールボタンの参照が壊れる（`console-target-not-button`）ので、ケースが入力を持つときはコンソールを外す。
+/// tester だけのケースはボタンを置き換えないので、コンソールを残して検証する。
 fn merge_case_components(circuit_json: &mut CircuitJson, case_components: Vec<ComponentJson>) {
+    if case_components.iter().any(ComponentJson::is_input) {
+        circuit_json.console = None;
+    }
     // tester はインスタンスの中も指せるので、インスタンスパスもキーに含める
     // （含めないと、ルートとインスタンスの同じローカル座標の tester が互いに置き換わる）
     fn key(c: &ComponentJson) -> (Option<Discriminant<ComponentJson>>, String, [i32; 2]) {

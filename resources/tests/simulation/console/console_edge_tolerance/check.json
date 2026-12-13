@@ -1,0 +1,12 @@
+{
+  "ticks": 1,
+  "cases": [
+    {
+      "name": "edge_rounding_is_tolerated",
+      "comment": "0.1 + 0.2 > 0.3 のような丸め誤差で端をわずかに超える部品を受け付ける",
+      "expected": {
+        "0,0": false
+      }
+    }
+  ]
+}

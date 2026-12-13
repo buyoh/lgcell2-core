@@ -1,0 +1,74 @@
+{
+  "wires": [],
+  "components": [],
+  "modules": [
+    {
+      "def": "inverter",
+      "in": [
+        [
+          0,
+          0
+        ]
+      ],
+      "out": [
+        [
+          1,
+          0
+        ]
+      ]
+    }
+  ],
+  "defs": {
+    "inverter": {
+      "wires": [
+        {
+          "src": [
+            0,
+            0
+          ],
+          "dst": [
+            1,
+            0
+          ],
+          "kind": "negative"
+        }
+      ],
+      "in": [
+        [
+          0,
+          0
+        ]
+      ],
+      "out": [
+        [
+          1,
+          0
+        ]
+      ]
+    }
+  },
+  "console": {
+    "viewport": [
+      16,
+      9
+    ],
+    "components": [
+      {
+        "type": "light",
+        "pos": [
+          0,
+          0
+        ],
+        "size": [
+          1,
+          1
+        ],
+        "target": [
+          1,
+          0
+        ],
+        "instance": "inverter"
+      }
+    ]
+  }
+}

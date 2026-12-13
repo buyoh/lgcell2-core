@@ -1,0 +1,4 @@
+{
+  "error_contains": "console component #0 must lie within the viewport",
+  "code": "console-component-out-of-viewport"
+}

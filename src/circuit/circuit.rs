@@ -2,6 +2,7 @@ use std::collections::{BTreeSet, HashSet};
 
 use crate::base::CircuitError;
 use crate::circuit::component_check::{check_display_footprints, check_input_targets};
+use crate::circuit::console::{ConsoleLayout, check_console_refs};
 use crate::circuit::{
     CircuitBody, ExpansionLimits, Input, InputComponent, ModuleInstance, Output, OutputComponent,
     OutputKind, Pos, Wire,
@@ -13,11 +14,16 @@ use crate::circuit::{
 /// 構築時に、コンポーネントの制約（入力の target・出力の重複・表示コンポーネントの占有マス）と、
 /// 展開サイズの上限（`ExpansionLimits::DEFAULT`）を検証する。
 /// 構築の入口は `from_parts` と `CircuitBuilder`（ワイヤからセルを推論する）の 2 つ。
+///
+/// GUI 向けの操作画面の配置（コンソール）を `with_console` で付けられる。シミュレーションには使わない
+/// （表示用のデータも、cell_light と同じく `Circuit` に置く）。
 #[derive(Debug, Clone)]
 pub struct Circuit {
     body: CircuitBody,
     inputs: Vec<Input>,
     outputs: Vec<Output>,
+    /// コンソール（GUI 向けの操作画面の配置）。シミュレーションには使わない。
+    console: Option<ConsoleLayout>,
 }
 
 impl Circuit {
@@ -84,7 +90,21 @@ impl Circuit {
             body,
             inputs,
             outputs,
+            console: None,
         })
+    }
+
+    /// コンソールを付ける。コンソールの参照（ボタン・ライト・インスタンス）を検証する
+    /// （幾何は `ConsoleLayout::new` で検証済み）。
+    pub fn with_console(mut self, console: ConsoleLayout) -> Result<Self, CircuitError> {
+        check_console_refs(&self, &console)?;
+        self.console = Some(console);
+        Ok(self)
+    }
+
+    /// コンソール。なければ `None`。
+    pub fn console(&self) -> Option<&ConsoleLayout> {
+        self.console.as_ref()
     }
 
     /// 回路の構造（セル・ワイヤ・モジュール）を返す。

@@ -21,6 +21,11 @@ pub struct CircuitJson {
     /// 定義のマップ。キーの重複はエラー（コード `json`）。
     #[serde(default, deserialize_with = "deserialize_defs")]
     pub defs: HashMap<String, DefJson>,
+    /// コンソール（GUI 向けの操作画面。省略可、`null` も省略と同じ）。
+    /// docs/spec/circuit-json.md の「Console オブジェクト」。定義（`defs.<name>`）には置けない。
+    #[serde(default)]
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub console: Option<ConsoleJson>,
 
     // 旧スキーマのフィールド。現れた時点でデシリアライズエラーにする。
     #[serde(default, rename = "input", deserialize_with = "reject_root_input")]
@@ -303,6 +308,81 @@ pub enum DefComponentJson {
     },
 }
 
+/// コンソール（回路のグリッドとは別の、GUI 向けの操作画面）。
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
+pub struct ConsoleJson {
+    /// 基準サイズ `[幅, 高さ]`（正の有限の実数）。
+    pub viewport: [f64; 2],
+    /// コンソール部品（描画順。後ろが上）。
+    #[serde(default)]
+    pub components: Vec<ConsoleComponentJson>,
+}
+
+/// コンソール部品（`type` で区別する）。`pos` は左上の位置、`size` は大きさ（ビューポートと同じ単位）。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+#[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
+pub enum ConsoleComponentJson {
+    /// 回路のボタン（toggle_btn・pulse_btn・push_btn）を操作する。
+    Button {
+        pos: [f64; 2],
+        size: [f64; 2],
+        /// 表示用の文字列（省略可）。
+        #[serde(default)]
+        #[cfg_attr(feature = "wasm", tsify(optional))]
+        label: Option<String>,
+        /// 操作するボタンの target（`instance` の定義のローカル座標）。
+        target: [i32; 2],
+        /// ボタンのあるインスタンスのパス。省略・空ならルート回路。
+        #[serde(default)]
+        #[cfg_attr(feature = "wasm", tsify(optional))]
+        instance: Option<String>,
+    },
+    /// 回路のライト（cell_light・cell_color3_light）を表示する。
+    Light {
+        pos: [f64; 2],
+        size: [f64; 2],
+        /// 表示用の文字列（省略可）。
+        #[serde(default)]
+        #[cfg_attr(feature = "wasm", tsify(optional))]
+        label: Option<String>,
+        /// 表示する cell_light の target、または cell_color3_light の左上（`instance` の定義のローカル座標）。
+        target: [i32; 2],
+        /// ライトのあるインスタンスのパス。省略・空ならルート回路。
+        #[serde(default)]
+        #[cfg_attr(feature = "wasm", tsify(optional))]
+        instance: Option<String>,
+    },
+    /// ルート回路の矩形領域を映す。
+    Window {
+        pos: [f64; 2],
+        size: [f64; 2],
+        /// 表示用の文字列（省略可）。
+        #[serde(default)]
+        #[cfg_attr(feature = "wasm", tsify(optional))]
+        label: Option<String>,
+        /// 映すルート回路の領域（含む-含む）。
+        region: ConsoleRegionJson,
+        /// ウィンドウは `instance` を持たない（`reject_console_window_instance`）。
+        #[serde(
+            default,
+            rename = "instance",
+            deserialize_with = "reject_console_window_instance"
+        )]
+        #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+        unsupported_instance: Option<LegacyField>,
+    },
+}
+
+/// コンソールのウィンドウが映す矩形領域（含む-含む、セル単位）。
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
+pub struct ConsoleRegionJson {
+    pub min: [i32; 2],
+    pub max: [i32; 2],
+}
+
 /// 受け付けないフィールドの型。値を持たない（`Option<LegacyField>` は常に None）。
 /// 旧スキーマのフィールドと、UI コンポーネントの `instance` の拒否に使う。
 #[derive(Debug, Clone, Copy)]
@@ -347,6 +427,17 @@ legacy_field_rejector!(reject_sub_output, "sub_output", "out");
 fn reject_ui_instance<'de, D: Deserializer<'de>>(_: D) -> Result<Option<LegacyField>, D::Error> {
     Err(serde::de::Error::custom(
         "UI components (buttons, rand_in, cell_light, cell_color3_light) do not support 'instance'; place them in the definition's components instead",
+    ))
+}
+
+/// コンソールのウィンドウの `instance` を拒否する。値は読まずにエラーを返す。
+///
+/// 無視すると、インスタンスの中を映すつもりの指定で黙ってルートの領域を映してしまう（`reject_ui_instance` と同じ理由）。
+fn reject_console_window_instance<'de, D: Deserializer<'de>>(
+    _: D,
+) -> Result<Option<LegacyField>, D::Error> {
+    Err(serde::de::Error::custom(
+        "console window does not support 'instance'; the region always refers to the root circuit",
     ))
 }
 

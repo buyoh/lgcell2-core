@@ -1,0 +1,41 @@
+{
+  "ticks": 3,
+  "cases": [
+    {
+      "name": "console_does_not_change_result",
+      "comment": "コンソール（ルートのボタン・cell_light・ウィンドウを指す）は値とテスター検証に影響しない",
+      "expected": {
+        "0,0": false,
+        "1,0": true,
+        "0,2": false
+      }
+    },
+    {
+      "name": "button_replaced_by_generator_drops_console",
+      "comment": "ケースでボタンを generator に置き換えると、コンソールを外して構築する（外さないと console-target-not-button）",
+      "components": [
+        {
+          "type": "generator",
+          "target": [
+            0,
+            0
+          ],
+          "pattern": "1"
+        },
+        {
+          "type": "tester",
+          "target": [
+            1,
+            0
+          ],
+          "expected": "0",
+          "loop": true
+        }
+      ],
+      "expected": {
+        "0,0": true,
+        "1,0": false
+      }
+    }
+  ]
+}

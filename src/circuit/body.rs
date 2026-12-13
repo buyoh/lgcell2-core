@@ -1,7 +1,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::base::CircuitError;
-use crate::circuit::{ExpandedSize, ModuleInstance, PATH_SEPARATOR, Pos, Wire};
+use crate::circuit::{ExpandedSize, ModuleInstance, PATH_SEPARATOR, Pos, SubCircuitDef, Wire};
 
 /// セル・ワイヤ・モジュールからなる回路の構造。ルート回路と定義が共通で持つ。構築後は不変。
 ///
@@ -147,6 +147,25 @@ impl CircuitBody {
             body = body.module_by_name(name)?.def().body();
         }
         Some(body)
+    }
+
+    /// 空でないインスタンスパスが指すインスタンスの定義を返す。空のパス・名前のないモジュールは `None`。
+    /// パスの解釈は `resolve_path` と同じ（区切りで分けた各要素を順にたどる。空の要素はどのモジュールも指さない）。
+    ///
+    /// `rsplit_once` で最後の要素だけを分けて `resolve_path` に渡す書き方にしない。`"/a"` が `("", "a")` になり、
+    /// `resolve_path("")` がルートを返すため、`resolve_path` やシミュレータが拒否するパスを受け付けてしまう。
+    pub fn resolve_def(&self, path: &str) -> Option<&SubCircuitDef> {
+        if path.is_empty() {
+            return None;
+        }
+        let mut body = self;
+        let mut def = None;
+        for name in path.split(PATH_SEPARATOR) {
+            let d = body.module_by_name(name)?.def();
+            body = d.body();
+            def = Some(d.as_ref());
+        }
+        def
     }
 }
 

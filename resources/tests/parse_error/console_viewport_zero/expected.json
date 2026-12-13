@@ -1,0 +1,4 @@
+{
+  "error_contains": "console viewport must have finite positive",
+  "code": "invalid-console-viewport"
+}

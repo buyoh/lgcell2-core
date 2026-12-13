@@ -1,0 +1,35 @@
+{
+  "wires": [],
+  "components": [
+    {
+      "type": "cell_color3_light",
+      "target": [
+        4,
+        0
+      ]
+    }
+  ],
+  "console": {
+    "viewport": [
+      4,
+      4
+    ],
+    "components": [
+      {
+        "type": "light",
+        "pos": [
+          0,
+          0
+        ],
+        "size": [
+          1,
+          1
+        ],
+        "target": [
+          5,
+          0
+        ]
+      }
+    ]
+  }
+}

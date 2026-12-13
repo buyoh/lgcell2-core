@@ -1,0 +1,4 @@
+{
+  "error_contains": "unknown instance path: \"inverter\"",
+  "code": "instance-not-found"
+}

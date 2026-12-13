@@ -1,0 +1,8 @@
+{
+  "error_contains": "is not a button",
+  "code": "console-target-not-button",
+  "pos": [
+    1,
+    0
+  ]
+}
