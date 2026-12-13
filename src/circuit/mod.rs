@@ -1,7 +1,6 @@
 pub mod body;
 pub mod builder;
-// `circuit::circuit::Circuit` の形だが、外部には `circuit::Circuit` として再エクスポートしている。
-// 改名は影響範囲が大きいため、clippy::module_inception を許可する。
+// 外部には `circuit::Circuit` として再エクスポートしている。改名は影響範囲が大きいため許可する
 #[allow(clippy::module_inception)]
 pub mod circuit;
 pub mod component;

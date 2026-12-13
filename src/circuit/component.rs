@@ -40,7 +40,6 @@ impl InputComponent for Input {
     fn value_at(&self, tick: u64) -> bool {
         match self {
             Input::Generator(generator) => generator.value_at(tick),
-            // ボタンの値は tick によらず、シミュレータが保持する（ButtonInputs）
             Input::Button(_) => DEFAULT_BUTTON_VALUE,
         }
     }

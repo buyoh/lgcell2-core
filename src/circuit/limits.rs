@@ -2,7 +2,7 @@ use crate::base::{CircuitError, ExpansionKind};
 
 /// 展開後の規模（サブ回路をすべてインライン展開した後のセル数など）。
 ///
-/// `CircuitBody::new` が、子の定義の値から DAG 上のメモ化 DP で計算する。飽和加算で計算する。
+/// `CircuitBody::new` が、子の定義の値から DAG 上のメモ化 DP（飽和加算）で計算する。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ExpandedSize {
     /// 展開セル数。

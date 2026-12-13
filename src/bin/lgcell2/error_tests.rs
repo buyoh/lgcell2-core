@@ -1,26 +1,32 @@
 use lgcell2_core::parser::json::parse_circuit_json;
 
-use super::{CliError, ErrorFormat, format_error, report_error};
+use super::{CliError, ErrorFormat, report_error};
 
 fn self_loop_error() -> CliError {
     let json = r#"{"wires":[{"src":[0,0],"dst":[0,0],"kind":"positive"}]}"#;
     CliError::from(parse_circuit_json(json).unwrap_err())
 }
 
+fn report(format: ErrorFormat) -> String {
+    let mut out = Vec::new();
+    report_error(&mut out, &self_loop_error().info(), format);
+    String::from_utf8(out).unwrap()
+}
+
 #[test]
-fn human_format_has_code_prefix() {
-    let line = format_error(&self_loop_error().info(), ErrorFormat::Human);
+fn human_format_is_one_line_with_code_prefix() {
     assert_eq!(
-        line,
-        "error[self-loop]: self-loop wire is not allowed: src=(0, 0), dst=(0, 0)"
+        report(ErrorFormat::Human),
+        "error[self-loop]: self-loop wire is not allowed: src=(0, 0), dst=(0, 0)\n"
     );
 }
 
 #[test]
 fn json_format_is_single_line_error_info() {
-    let line = format_error(&self_loop_error().info(), ErrorFormat::Json);
+    let output = report(ErrorFormat::Json);
+    let line = output.strip_suffix('\n').expect("ends with newline");
     assert!(!line.contains('\n'));
-    let value: serde_json::Value = serde_json::from_str(&line).unwrap();
+    let value: serde_json::Value = serde_json::from_str(line).unwrap();
     assert_eq!(value["code"], "self-loop");
     assert_eq!(value["pos"], serde_json::json!([0, 0]));
     assert_eq!(value["sub_circuit_path"], serde_json::json!([]));
@@ -79,15 +85,5 @@ fn report_error_ignores_write_failure() {
         &mut FailingWriter,
         &self_loop_error().info(),
         ErrorFormat::Human,
-    );
-}
-
-#[test]
-fn report_error_writes_one_line() {
-    let mut out = Vec::new();
-    report_error(&mut out, &self_loop_error().info(), ErrorFormat::Human);
-    assert_eq!(
-        String::from_utf8(out).unwrap(),
-        "error[self-loop]: self-loop wire is not allowed: src=(0, 0), dst=(0, 0)\n"
     );
 }

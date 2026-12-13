@@ -43,11 +43,9 @@ pub struct SimulatorSimple {
     cell_index: usize,
     /// 出力キャッシュ。空なら、`last_output()` で読まれたときに直近に完了した tick の値
     /// （`prev_cell_values`）から作る。tick の完了・`set_cell`・更新中でない `replay_tick` で空にする。
+    /// 遅延させるのは、tick ごとに全セルぶんの `HashMap` を作ると、結果を読まない `run(n)` でも
+    /// 1 tick の時間の 2 割近くを占めるため（code-review-2026-12-12/07）。
     /// `SimulatorSimple` を `Sync` のまま保つため、`OnceCell` ではなく `OnceLock` を使う。
-    ///
-    /// 以前は tick の完了のたびに全セルぶんの `HashMap` を作っており、結果を読まない
-    /// `run(n)`・`run_with_verification` でも 1 tick の時間の 2 割近くを占めていた
-    /// （code-review-2026-12-12/07）。
     last_output: OnceLock<TickOutput>,
     /// 出力形式に合わせた出力の切り出し。`set_output_format` で作り直す。
     projector: OutputProjector,
@@ -55,7 +53,6 @@ pub struct SimulatorSimple {
 
 impl SimulatorSimple {
     /// AllCell 形式でシミュレータを構築する。
-    /// 構築直後は更新完了状態（`is_updating() == false`）。
     pub fn new(circuit: Circuit) -> Self {
         Self::with_output_format(circuit, OutputFormat::AllCell)
     }
@@ -114,7 +111,6 @@ impl SimulatorSimple {
             .flat
             .instance_by_path(path)
             .ok_or_else(|| SimulationError::UnknownInstance(path.to_string()))?;
-        // prev_cell_values は complete_tick() で直近の tick の値になり、set_cell() でも更新される
         Ok(self
             .flat
             .index_of(CellAddr::new(instance, pos))
@@ -177,8 +173,6 @@ impl SimulatorSimple {
 
     fn complete_tick(&mut self) {
         self.prev_cell_values.copy_from_slice(&self.cell_values);
-        // 出力キャッシュは読まれたときに作る。tick 番号は `completed_tick()`（tick - 1）で、
-        // verify_testers() と同じ tick を指す
         self.last_output.take();
         self.cell_index = 0;
         self.tick += 1;
@@ -190,7 +184,7 @@ impl SimulatorSimple {
         self.tick.checked_sub(1)
     }
 
-    /// 展開セル i の今 tick の値を計算する。
+    /// 展開セル i の今 tick の値。
     fn compute_cell(&self, i: usize) -> bool {
         match self.flat.kind(i) {
             // 入力コンポーネント対象セルは apply_inputs() で既に値が設定されている
@@ -219,7 +213,7 @@ impl Simulator for SimulatorSimple {
 
         // Bug fix: セル数 0 の回路（例: `{"wires":[]}` や Web UI の空キャンバス）は
         // パーサ・Circuit ともに正しい値として受理されるが、以前は下の
-        // `sorted_cells()[cell_idx]` が index out of bounds で panic していた
+        // セルの添字アクセスが index out of bounds で panic していた
         // （WASM ではトラップし、wasm-bindgen の借用フラグが残ってオブジェクトがリークする）。
         // 評価するセルが無いので、何も変化しない tick として即座に完了させる。
         if self.flat.is_empty() {
@@ -239,25 +233,22 @@ impl Simulator for SimulatorSimple {
         }
     }
 
-    /// 直近で完了した tick のテスター検証を行い、不一致を返す。
-    ///
     /// 更新中に呼び出した場合、`cell_values` が不完全なため正しい結果が得られない。
     /// 更新完了状態（`is_updating() == false`）で呼び出すこと。
     fn verify_testers(&self) -> Vec<TesterResult> {
-        if self.tick == 0 {
+        let Some(tick) = self.completed_tick() else {
             return Vec::new();
-        }
-
+        };
         self.testers
-            .verify(self.circuit.outputs(), &self.cell_values, self.tick - 1)
+            .verify(self.circuit.outputs(), &self.cell_values, tick)
     }
 
-    /// 回路定義を取得する。不変であるため更新中でも安全。
+    /// 不変であるため更新中でも安全。
     fn circuit(&self) -> &Circuit {
         &self.circuit
     }
 
-    /// 指定セルの値を更新する。ルートのセルだけを指定できる。
+    /// ルートのセルだけを指定できる。
     ///
     /// モジュールの出力ポートは、定義の出力ポートと同じ展開セルなので、
     /// 定義の中のワイヤからも書き込んだ値が見える（インライン展開と同じ動作）。
@@ -283,7 +274,7 @@ impl Simulator for SimulatorSimple {
         Ok(())
     }
 
-    /// 現在の出力キャッシュを返す。キャッシュが空なら、ここで作る。
+    /// キャッシュが空なら、ここで作る。
     ///
     /// 更新中は前回 complete_tick() 時点の値を返す（現 tick の途中経過は反映されない）。
     /// 更新完了状態では直近の tick 完了時の値を返す。
@@ -294,12 +285,9 @@ impl Simulator for SimulatorSimple {
         })
     }
 
-    /// 現在の状態から出力キャッシュを再構築する。
-    ///
     /// 更新中に呼び出した場合、不完全な `cell_values` から出力が構築されるため、
     /// 一部のセルが前 tick の値のままになる。
     fn replay_tick(&mut self) {
-        // セルだけを作り直し、直近に完了した tick の番号は保つ
         if self.is_updating() {
             // 途中まで計算した cell_values から作る（prev_cell_values からは作れないので、すぐ作る）
             let output = self
@@ -312,24 +300,17 @@ impl Simulator for SimulatorSimple {
         }
     }
 
-    /// 完了した tick 数を返す（次に実行される tick の 0-based 番号でもある）。
-    ///
-    /// 更新中は現在処理中の tick 番号を返す。
-    /// 更新完了状態では、直近に完了した tick + 1 を返す。
+    /// 次に実行される tick の 0-based 番号でもある（更新中は処理中の tick の番号）。
     fn current_tick(&self) -> u64 {
         self.tick
     }
 
-    /// 現在 tick 内で次に処理される展開セルを返す。
-    ///
-    /// 更新中は次の step() で処理されるセルを返す。
-    /// 更新完了状態では最初のセルを返す（次の tick の先頭）。
+    /// 更新完了状態では最初のセル（次の tick の先頭）を返す。
     fn current_cell(&self) -> Option<CellAddr> {
         (self.cell_index < self.flat.len()).then(|| self.flat.addr(self.cell_index))
     }
 
-    /// 出力形式を変更する。即時反映したい場合は `replay_tick()` を呼ぶ。
-    /// 更新中でも安全に呼び出せる。
+    /// 即時反映したい場合は `replay_tick()` を呼ぶ。更新中でも安全に呼び出せる。
     fn set_output_format(&mut self, output_format: OutputFormat) {
         // 出力キャッシュは、作り直すまで（replay_tick・set_cell・tick の完了）変更前の形式のまま。
         // キャッシュが空のときは、変更前の形式でここで作っておき、この契約を保つ。
@@ -339,8 +320,6 @@ impl Simulator for SimulatorSimple {
             OutputProjector::new(self.circuit.cells(), self.flat.root_cells(), &output_format);
     }
 
-    /// tick 内の更新処理中かどうかを返す。
-    ///
     /// `true` の場合、`cell_values` は部分的にしか更新されておらず、
     /// `last_output` は前 tick の値のまま。
     /// `false` の場合、全フィールドが整合した状態にある。

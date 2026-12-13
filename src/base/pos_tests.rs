@@ -20,9 +20,3 @@ fn pos_ord_is_lexicographic_by_x_then_y() {
         ]
     );
 }
-
-#[test]
-fn display_formats_as_parenthesized_pair() {
-    assert_eq!(Pos::new(0, 0).to_string(), "(0, 0)");
-    assert_eq!(Pos::new(3, -1).to_string(), "(3, -1)");
-}

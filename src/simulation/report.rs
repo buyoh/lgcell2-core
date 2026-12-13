@@ -1,13 +1,13 @@
 //! シミュレーションを実行し、tick ごとのセル状態を出力用の JSON にする。
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::io::Write;
 
 use serde::ser::{SerializeSeq, SerializeStruct};
 use serde::{Serialize, Serializer};
 
-use crate::circuit::{Circuit, Pos};
+use crate::circuit::Circuit;
 use crate::simulation::{Simulator, SimulatorSimple};
 
 /// 回路を指定 tick だけ実行し、結果を整形済み JSON で `writer` に書き出す。
@@ -58,11 +58,15 @@ impl Serialize for TickSequence<'_> {
             simulator.tick();
             let output = simulator.last_output();
             seq.serialize_element(&TickStateJson {
-                // tick() の直後なので、直近に完了した tick の番号は必ずある
                 tick: output
                     .tick
                     .expect("output after tick completion must have a tick number"),
-                cells: cells_to_json(&output.cells),
+                // キー "x,y"（BTreeMap で文字列の辞書順）・値 0 / 1
+                cells: output
+                    .cells
+                    .iter()
+                    .map(|(pos, &value)| (format!("{},{}", pos.x, pos.y), u8::from(value)))
+                    .collect(),
             })?;
         }
         seq.end()
@@ -74,14 +78,6 @@ impl Serialize for TickSequence<'_> {
 struct TickStateJson {
     tick: u64,
     cells: BTreeMap<String, u8>,
-}
-
-/// セルの値を、キー `"x,y"`（文字列の辞書順）・値 0 / 1 のマップにする。
-fn cells_to_json(cells: &HashMap<Pos, bool>) -> BTreeMap<String, u8> {
-    cells
-        .iter()
-        .map(|(pos, &value)| (format!("{},{}", pos.x, pos.y), u8::from(value)))
-        .collect()
 }
 
 #[cfg(test)]

@@ -34,7 +34,6 @@ impl<C: Console> TerminalGuard<C> {
 impl<C: Console> Drop for TerminalGuard<C> {
     fn drop(&mut self) {
         if self.active {
-            self.active = false;
             let _ = self.console.leave_alternate_screen();
         }
     }

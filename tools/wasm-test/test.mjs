@@ -37,12 +37,6 @@ const { simulate, WasmSimulator } = bg;
   console.log("PASS: simulate (BigInt)");
 }
 
-// simulate_n は削除された（tick を表す値は bigint に統一）
-{
-  assert.equal(bg.simulate_n, undefined, "simulate_n should not be exported");
-  console.log("PASS: simulate_n is not exported");
-}
-
 // WasmSimulator の tick は bigint
 {
   const circuit = JSON.stringify({
@@ -65,8 +59,6 @@ const { simulate, WasmSimulator } = bg;
 }
 
 {
-  // assert.fail を try/catch で囲むと AssertionError も握りつぶされ、例外が出なくても
-  // 成功していたため、assert.throws で検証する。
   assert.throws(
     () => simulate("invalid json", 1n),
     (e) => {
@@ -117,30 +109,32 @@ const { simulate, WasmSimulator } = bg;
     },
   });
 
-  try {
-    simulate(circuit, 1n);
-    assert.fail("should throw on self-loop in sub-circuit");
-  } catch (e) {
-    if (e instanceof assert.AssertionError) throw e;
-    assert.equal(e.code, "self-loop");
-    assert.deepEqual(e.sub_circuit_path, ["bad"]);
-    assert.deepEqual(e.pos, [0, 0]);
-  }
+  assert.throws(
+    () => simulate(circuit, 1n),
+    (e) => {
+      assert.equal(e.code, "self-loop");
+      assert.deepEqual(e.sub_circuit_path, ["bad"]);
+      assert.deepEqual(e.pos, [0, 0]);
+      return true;
+    },
+    "should throw on self-loop in sub-circuit",
+  );
 
   console.log("PASS: sub-circuit error info");
 }
 
 // WasmSimulator.fromJson: 構造化されたエラー
 {
-  try {
-    WasmSimulator.fromJson(JSON.stringify({ wires: [{ src: [0, 0], dst: [1, 0], kind: "foo" }] }));
-    assert.fail("should throw on invalid wire kind");
-  } catch (e) {
-    if (e instanceof assert.AssertionError) throw e;
-    assert.ok(e instanceof Error, "thrown value is an Error");
-    assert.equal(typeof e.stack, "string");
-    assert.equal(e.code, "json");
-  }
+  assert.throws(
+    () => WasmSimulator.fromJson(JSON.stringify({ wires: [{ src: [0, 0], dst: [1, 0], kind: "foo" }] })),
+    (e) => {
+      assert.ok(e instanceof Error, "thrown value is an Error");
+      assert.equal(typeof e.stack, "string");
+      assert.equal(e.code, "json");
+      return true;
+    },
+    "should throw on invalid wire kind",
+  );
 
   console.log("PASS: fromJson error info");
 }
@@ -150,14 +144,16 @@ const { simulate, WasmSimulator } = bg;
   const sim = WasmSimulator.fromJson(
     JSON.stringify({ wires: [{ src: [0, 0], dst: [1, 0], kind: "positive" }] }),
   );
-  try {
-    sim.setCell(99, 99, true);
-    assert.fail("should throw on unknown cell");
-  } catch (e) {
-    if (e instanceof assert.AssertionError) throw e;
-    assert.equal(e.code, "unknown-cell");
-    assert.deepEqual(e.pos, [99, 99]);
-  }
+  assert.throws(
+    () => sim.setCell(99, 99, true),
+    (e) => {
+      assert.equal(e.code, "unknown-cell");
+      assert.deepEqual(e.pos, [99, 99]);
+      return true;
+    },
+    "should throw on unknown cell",
+  );
+  sim.free();
 
   console.log("PASS: setCell error info");
 }

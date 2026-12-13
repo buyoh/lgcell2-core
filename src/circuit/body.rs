@@ -12,13 +12,10 @@ use crate::circuit::{ExpandedSize, ModuleInstance, PATH_SEPARATOR, Pos, Wire};
 pub struct CircuitBody {
     /// 全セルの座標。(x, y) の辞書順（処理順）でソート済みで、重複はない。モジュールのポートセルを含む。
     cells: Vec<Pos>,
-    /// 全ワイヤ。
     wires: Vec<Wire>,
-    /// 全モジュール。
     modules: Vec<ModuleInstance>,
     /// dst でグループ化したワイヤインデックス（事前計算）。
     incoming: HashMap<Pos, Vec<usize>>,
-    /// 展開後の規模。
     expanded: ExpandedSize,
 }
 
@@ -93,7 +90,6 @@ impl CircuitBody {
         }
 
         let expanded = expanded_size(cells.len(), wires.len(), &modules);
-        // BTreeSet は構築時の一時変数にし、ソート済みの列だけを持つ（以前は両方を保持していた）
         let cells = cells.into_iter().collect();
 
         Ok(Self {

@@ -60,16 +60,11 @@ pub enum ErrorFormat {
 /// 閉じている（`2>&-`）などで書き込みに失敗すると panic し、終了コードが 1 ではなく
 /// 101 になっていた。エラーを報告できなくても終了コードで失敗は伝わるので、書き込みの失敗は無視する。
 pub fn report_error<W: std::io::Write>(out: &mut W, info: &ErrorInfo, format: ErrorFormat) {
-    let _ = writeln!(out, "{}", format_error(info, format)).and_then(|()| out.flush());
-}
-
-/// エラー情報を指定の形式で 1 行の文字列にする。
-pub fn format_error(info: &ErrorInfo, format: ErrorFormat) -> String {
-    match format {
+    let line = match format {
         ErrorFormat::Human => format!("error[{}]: {}", info.code, info.message),
-        // ErrorInfo のシリアライズは失敗しない（文字列・数値・配列のみ）
         ErrorFormat::Json => serde_json::to_string(info).expect("ErrorInfo serializes to JSON"),
-    }
+    };
+    let _ = writeln!(out, "{line}").and_then(|()| out.flush());
 }
 
 #[cfg(test)]

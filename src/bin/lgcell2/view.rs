@@ -18,12 +18,7 @@ pub fn run_view_mode(circuit: Circuit) -> Result<(), String> {
     }
     // 実端末を使う唯一の入口。panic 時にも端末を復元し、panic メッセージを通常の画面に出す。
     install_restore_panic_hook();
-    let console = CrosstermConsole::new();
-    run_view_loop(console, circuit)
-}
-
-fn run_view_loop<C: Console>(console: C, circuit: Circuit) -> Result<(), String> {
-    run_view_loop_with_config(console, circuit, TICK_INTERVAL, None)
+    run_view_loop_with_config(CrosstermConsole::new(), circuit, TICK_INTERVAL, None)
 }
 
 fn run_view_loop_with_config<C: Console>(
@@ -141,23 +136,9 @@ fn sync_output_viewport<C: Console>(
 }
 
 fn initial_viewport(circuit: &Circuit) -> (i32, i32) {
-    let mut cells = circuit.cells().iter();
-    let Some(first) = cells.next() else {
-        return (0, 0);
-    };
-
-    let mut min_x = first.x;
-    let mut min_y = first.y;
-
-    for pos in cells {
-        if pos.x < min_x {
-            min_x = pos.x;
-        }
-        if pos.y < min_y {
-            min_y = pos.y;
-        }
-    }
-
+    let cells = circuit.cells();
+    let min_x = cells.iter().map(|pos| pos.x).min().unwrap_or(0);
+    let min_y = cells.iter().map(|pos| pos.y).min().unwrap_or(0);
     (min_x, min_y)
 }
 

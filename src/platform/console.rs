@@ -51,8 +51,7 @@ pub fn install_restore_panic_hook() {
     INSTALL_PANIC_HOOK.call_once(|| {
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
-            // hook 自身は panic してはならない（panic 中の panic は abort になる）。
-            // エラーはすべて無視する。
+            // panic 中の panic は abort になるので、復元のエラーは無視する
             if TERMINAL_ACTIVE.swap(false, Ordering::SeqCst) {
                 let _ = restore_terminal();
             }

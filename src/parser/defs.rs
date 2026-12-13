@@ -50,10 +50,6 @@ pub(super) fn build_defs(
     def_jsons: &HashMap<String, DefJson>,
     limits: &ExpansionLimits,
 ) -> Result<HashMap<String, Arc<SubCircuitDef>>, ParseError> {
-    if def_jsons.is_empty() {
-        return Ok(HashMap::new());
-    }
-
     let order = topological_sort(def_jsons)?;
     let mut defs: HashMap<String, Arc<SubCircuitDef>> = HashMap::new();
 
@@ -76,11 +72,11 @@ pub(super) fn build_defs(
 /// 並べると 6.6 秒）。逆向きの隣接リスト（依存先 → 依存元）と最小ヒープを使い、
 /// O((V + E) log V) にする。取り出す順序（名前が最小のもの）は以前と同じ。
 fn topological_sort(subs: &HashMap<String, DefJson>) -> Result<Vec<String>, ParseError> {
-    // 依存グラフを構築: 各サブ回路がどのサブ回路に依存しているか（重複排除）
+    // 各サブ回路の依存先（重複排除）
     let mut deps: HashMap<&str, Vec<&str>> = HashMap::with_capacity(subs.len());
     // 逆向きの辺: 依存先 → それに依存しているサブ回路
     let mut dependents: HashMap<&str, Vec<&str>> = HashMap::with_capacity(subs.len());
-    // そのサブ回路がまだ未解決の依存先をいくつ持つか
+    // 未解決の依存先の数
     let mut in_degree: HashMap<&str, usize> = HashMap::with_capacity(subs.len());
     for (name, sub_def) in subs {
         let name = name.as_str();
@@ -101,7 +97,6 @@ fn topological_sort(subs: &HashMap<String, DefJson>) -> Result<Vec<String>, Pars
 
     while let Some(Reverse(node)) = queue.pop() {
         result.push(node.to_string());
-        // node が構築された → node に依存しているサブ回路の in_degree を減らす
         for &name in dependents.get(node).map(Vec::as_slice).unwrap_or_default() {
             let deg = in_degree
                 .get_mut(name)
@@ -114,7 +109,6 @@ fn topological_sort(subs: &HashMap<String, DefJson>) -> Result<Vec<String>, Pars
     }
 
     if result.len() != subs.len() {
-        // 処理されなかったノード = in_degree が 0 にならなかったノード
         let remaining: BTreeSet<&str> = in_degree
             .iter()
             .filter(|(_, deg)| **deg > 0)
@@ -137,30 +131,30 @@ fn find_cycle<'a>(
     remaining: &BTreeSet<&'a str>,
     deps: &HashMap<&'a str, Vec<&'a str>>,
 ) -> Vec<&'a str> {
-    let Some(&start) = remaining.iter().next() else {
-        return Vec::new();
-    };
+    let mut current = *remaining
+        .first()
+        .expect("cycle detection requires unresolved definitions");
     let mut path: Vec<&str> = Vec::new();
-    let mut current = start;
     while !path.contains(&current) {
         path.push(current);
-        let next = deps
-            .get(current)
-            .and_then(|list| list.iter().copied().filter(|d| remaining.contains(d)).min());
-        match next {
-            Some(n) => current = n,
-            // 前提が崩れた場合（到達しないはず）は、たどれた経路をそのまま返す
-            None => return path,
-        }
+        current = deps[current]
+            .iter()
+            .copied()
+            .filter(|d| remaining.contains(d))
+            .min()
+            .expect("unresolved definition must depend on another unresolved definition");
     }
-    let begin = path.iter().position(|&n| n == current).unwrap_or(0);
+    let begin = path
+        .iter()
+        .position(|&n| n == current)
+        .expect("loop exits when current is on the path");
     let mut cycle = path[begin..].to_vec();
     cycle.push(current);
     cycle
 }
 
 /// サブ回路定義を構築する。検証は各型のコンストラクタが行う
-/// （ネストしたモジュール → 本体 → 定義ポートの順。docs-ai/task/sub-circuit-flatten/02）。
+/// （ネストしたモジュール → 本体 → 定義ポートの順）。
 fn build_def(
     name: &str,
     def_json: &DefJson,
@@ -214,10 +208,9 @@ pub(super) fn build_module(
     module_json: &ModuleJson,
     defs: &HashMap<String, Arc<SubCircuitDef>>,
 ) -> Result<ModuleInstance, ParseError> {
-    // 参照の妥当性は validate_module_refs で検証済み。ここは防御的チェック。
     let def = defs
         .get(&module_json.def)
-        .ok_or_else(|| ParseError::SubCircuitNotFound(module_json.def.clone()))?;
+        .expect("module refs are validated and defs are built in dependency order");
 
     let module = ModuleInstance::new(
         Arc::clone(def),

@@ -105,12 +105,10 @@ pub trait Simulator {
     /// 全 tick の状態をメモリに溜める（O(ticks × cells)）ので、テスト・デバッグ用。
     /// 出力の用途では、tick ごとに書き出す `simulation::report::write_simulation_output` を使う。
     fn run_with_snapshots(&mut self, ticks: u64) -> Vec<TickOutput> {
-        // Bug fix: 以前は `Vec::with_capacity(ticks as usize)` で外部入力の tick 数のまま
-        // 事前確保しており、巨大な値で capacity overflow の panic や確保失敗の abort が起きた
-        // （wasm32 では `as usize` で上位ビットも切り捨てられた）。
+        // Bug fix (code-review-2026-12-12/04): 以前は `Vec::with_capacity(ticks as usize)` で
+        // 外部入力の tick 数のまま事前確保しており、巨大な値で capacity overflow の panic や
+        // 確保失敗の abort が起きた（wasm32 では `as usize` で上位ビットも切り捨てられた）。
         // 事前確保をやめ、push に応じて伸長させる。
-        // 出力の用途（CLI・WASM の simulate）は tick ごとに書き出す simulation::report を使い、
-        // tick 数の上限は WASM の simulate だけに設ける（code-review-2026-12-12/04）。
         let mut snapshots = Vec::new();
         for _ in 0..ticks {
             self.tick();

@@ -30,8 +30,6 @@ pub fn circuit_from_json(
 ) -> Result<Circuit, ParseError> {
     // 全モジュールの参照先を、トポロジカルソートより前に検証する
     validate_module_refs(&value.modules, &value.defs)?;
-
-    // 定義をトポロジカルソート順に構築
     let defs = build_defs(&value.defs, limits)?;
 
     let mut builder = CircuitBuilder::new();

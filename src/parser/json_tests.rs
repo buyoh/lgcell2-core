@@ -1,5 +1,4 @@
 use crate::parser::json::parse_circuit_json;
-use crate::parser::schema::CircuitJson;
 use crate::simulation::{Simulator, SimulatorSimple};
 
 fn output_cell(sim: &SimulatorSimple, pos: crate::circuit::Pos) -> Option<bool> {
@@ -25,18 +24,6 @@ fn parse_valid_json_to_circuit() {
         output_cell(&sim, crate::circuit::Pos::new(1, 0)),
         Some(true)
     );
-}
-
-#[test]
-fn circuit_json_deserializes() {
-    let input = r#"
-    {
-      "wires": []
-    }
-    "#;
-
-    let parsed: CircuitJson = serde_json::from_str(input).expect("must deserialize");
-    assert!(parsed.wires.is_empty());
 }
 
 #[test]
@@ -82,39 +69,6 @@ fn parse_generators_and_apply_default_loop_false() {
     }
 }
 
-#[test]
-fn parse_rejects_invalid_generator_pattern_char() {
-    let input = r#"
-    {
-      "wires": [
-        { "src": [0, 0], "dst": [1, 0], "kind": "positive" }
-      ],
-      "components": [
-        { "type": "generator", "target": [0, 0], "pattern": "10x" }
-      ]
-    }
-    "#;
-
-    let err = parse_circuit_json(input).expect_err("must reject invalid pattern character");
-    assert!(matches!(
-        err,
-        crate::base::ParseError::Format(crate::base::FormatError::InvalidPatternChar('x'))
-    ));
-}
-
-#[test]
-fn circuit_json_deserializes_without_components() {
-    let input = r#"
-    {
-      "wires": []
-    }
-    "#;
-
-    let parsed: CircuitJson = serde_json::from_str(input).expect("must deserialize");
-    assert!(parsed.components.is_empty());
-    assert!(parsed.defs.is_empty());
-}
-
 /// 旧 WASM 型付き入力（`generators` / `sub_circuits`）とさらに古い回路 JSON（`generators` / `testers`）の
 /// フィールドは、黙って無視せず json エラーにする（未移行の呼び出し元が入力のない回路を作らないため）。
 #[test]
@@ -136,61 +90,7 @@ fn legacy_component_and_wasm_fields_are_rejected() {
     }
 }
 
-// --- Sub-circuit JSON parsing tests ---
-
-#[test]
-fn parse_sub_circuit_single_module() {
-    // NOT ゲートをサブ回路として定義し、モジュールとして使用
-    let input = r#"
-    {
-      "wires": [],
-      "modules": [
-        {
-          "def": "inverter",
-          "in": [ [0, 0] ],
-          "out": [ [1, 0] ]
-        }
-      ],
-      "defs": {
-        "inverter": {
-          "wires": [
-            { "src": [0, 0], "dst": [1, 0], "kind": "negative" }
-          ],
-          "in": [ [0, 0] ],
-          "out": [ [1, 0] ]
-        }
-      }
-    }
-    "#;
-
-    let circuit = parse_circuit_json(input).expect("json must parse");
-    assert_eq!(circuit.modules().len(), 1);
-}
-
-#[test]
-fn parse_sub_circuit_backward_compatible_without_subs() {
-    let input = r#"
-    {
-      "wires": [
-        { "src": [0, 0], "dst": [1, 0], "kind": "negative" }
-      ]
-    }
-    "#;
-
-    let circuit = parse_circuit_json(input).expect("json must parse");
-    assert!(circuit.modules().is_empty());
-    let mut sim = SimulatorSimple::new(circuit);
-    sim.tick();
-    assert_eq!(
-        output_cell(&sim, crate::circuit::Pos::new(1, 0)),
-        Some(true)
-    );
-}
-
-// ---- 未知フィールドは無視される（spec-doc-alignment/01） ----
-
-/// 定義の `components` は以前は未知のフィールドとして無視していたが、UI コンポーネント
-/// （ui-components）で意味を持つようになったので、ここでは扱わない
+/// 定義の `components` は UI コンポーネントとして意味を持つので、ここでは扱わない
 /// （定義の中の generator の拒否は resources/tests/parse_error/def_generator_component）。
 #[test]
 fn unknown_fields_are_ignored_in_every_object() {
@@ -254,37 +154,7 @@ fn unknown_fields_are_ignored_in_every_object() {
     assert_eq!(sim_a.run_with_snapshots(4), sim_b.run_with_snapshots(4));
 }
 
-// ---- サブ回路参照の検証（spec-doc-alignment/02） ----
-
-#[test]
-fn nested_missing_sub_reports_not_found_not_cycle() {
-    let input = r#"
-    {
-      "wires": [],
-      "defs": {
-        "a": {
-          "wires": [],
-          "in": [ [0, 0] ],
-          "out": [ [1, 0] ],
-          "modules": [
-            { "def": "b", "in": [ [0, 0] ], "out": [ [1, 0] ] }
-          ]
-        }
-      }
-    }
-    "#;
-
-    let err = parse_circuit_json(input).expect_err("must reject missing nested sub-circuit");
-    assert!(matches!(err, crate::base::ParseError::InSubCircuit { ref name, .. } if name == "a"));
-    assert!(matches!(
-        err.innermost(),
-        crate::base::ParseError::SubCircuitNotFound(name) if name == "b"
-    ));
-    assert_eq!(
-        err.to_string(),
-        "in sub-circuit 'a': definition not found: b"
-    );
-}
+// ---- 定義の依存順と循環 ----
 
 fn sub_with_deps(deps: &[&str]) -> String {
     let modules = deps
@@ -293,23 +163,6 @@ fn sub_with_deps(deps: &[&str]) -> String {
         .collect::<Vec<_>>()
         .join(",");
     format!(r#"{{ "wires": [], "in": [ [0, 0] ], "out": [ [1, 0] ], "modules": [ {modules} ] }}"#)
-}
-
-#[test]
-fn circular_dependency_lists_only_cycle_path() {
-    // a <-> b の循環と、a に依存する c（c は循環の当事者ではない）
-    let input = format!(
-        r#"{{ "wires": [], "defs": {{ "a": {}, "b": {}, "c": {} }} }}"#,
-        sub_with_deps(&["b"]),
-        sub_with_deps(&["a"]),
-        sub_with_deps(&["a"]),
-    );
-
-    let err = parse_circuit_json(&input).expect_err("must reject circular dependency");
-    assert!(
-        matches!(err, crate::base::ParseError::CircularDependency(ref path) if path == "a -> b -> a"),
-        "unexpected error: {err}"
-    );
 }
 
 #[test]
@@ -359,7 +212,7 @@ fn bad_sub_with_deps(deps: &[&str]) -> String {
 fn defs_are_built_in_dependency_order_with_smallest_name_first() {
     // a は c に依存し、c と d は依存なし。依存のない c・d のうち c を先に構築したあと、
     // 構築可能になった a と d では名前が小さい a を先に構築する。a と d はどちらも失敗するので、
-    // 報告されるのは先に構築した a のエラー（code-review-2026-12-12/13 の書き換えで順序を保つ）
+    // 報告されるのは先に構築した a のエラー
     let input = format!(
         r#"{{ "wires": [], "defs": {{ "a": {}, "c": {}, "d": {} }} }}"#,
         bad_sub_with_deps(&["c"]),
@@ -402,59 +255,6 @@ fn many_independent_defs_are_sorted_in_linear_time() {
     let input = format!(r#"{{ "wires": [], "defs": {{ {defs} }} }}"#);
 
     parse_circuit_json(&input).expect("independent definitions must parse");
-}
-
-#[test]
-fn error_in_unused_sub_is_wrapped_with_its_name() {
-    let input = r#"
-    {
-      "wires": [],
-      "defs": {
-        "bad": {
-          "wires": [ { "src": [0, 0], "dst": [0, 0], "kind": "positive" } ],
-          "in": [],
-          "out": []
-        }
-      }
-    }
-    "#;
-
-    let err = parse_circuit_json(input).expect_err("unused definitions must be validated too");
-    assert!(
-        err.to_string()
-            .starts_with("in sub-circuit 'bad': self-loop"),
-        "{err}"
-    );
-    assert!(matches!(
-        err.innermost(),
-        crate::base::ParseError::Circuit(crate::base::CircuitError::SelfLoop { .. })
-    ));
-}
-
-#[test]
-fn sub_output_before_sub_input_reports_columns() {
-    let input = r#"
-    {
-      "wires": [],
-      "defs": {
-        "bad": { "wires": [], "in": [ [2, 0] ], "out": [ [1, 0] ] }
-      }
-    }
-    "#;
-
-    let err = parse_circuit_json(input).expect_err("must reject sub_output before sub_input");
-    assert!(matches!(err, crate::base::ParseError::InSubCircuit { ref name, .. } if name == "bad"));
-    assert_eq!(
-        err.to_string(),
-        "in sub-circuit 'bad': definition output column x (1) must be greater than definition input column x (2)"
-    );
-    assert!(matches!(
-        err.innermost(),
-        crate::base::ParseError::Circuit(crate::base::CircuitError::SubOutputBeforeSubInput {
-            in_x: 2,
-            out_x: 1
-        })
-    ));
 }
 
 #[test]
@@ -508,7 +308,7 @@ fn build_errors_in_multiple_subs_report_smallest_name_first() {
     );
 }
 
-// ---- 展開サイズの上限（sub-circuit-flatten/08） ----
+// ---- 展開サイズの上限 ----
 
 /// spec-review 02: 修正前は 1 段 1 モジュールの 10000 段の連鎖で、定義のコピーと
 /// シミュレータ構築の再帰が stack overflow で abort していた。

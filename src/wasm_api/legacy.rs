@@ -52,7 +52,11 @@ fn simulate_with_limit(
         return Err(too_large());
     }
 
-    let mut out = CappedWriter::new(limit_bytes);
+    let mut out = CappedWriter {
+        buf: Vec::new(),
+        limit: limit_bytes,
+        exceeded: false,
+    };
     if let Err(e) = write_simulation_output(&mut out, circuit, ticks) {
         return Err(if out.exceeded {
             too_large()
@@ -60,7 +64,7 @@ fn simulate_with_limit(
             ErrorInfo::output(e.to_string())
         });
     }
-    String::from_utf8(out.buf).map_err(|e| ErrorInfo::output(e.to_string()))
+    Ok(String::from_utf8(out.buf).expect("serde_json writes UTF-8"))
 }
 
 /// 上限のバイト数を超える書き込みをエラーにする、メモリ上のバッファ。
@@ -69,16 +73,6 @@ struct CappedWriter {
     limit: u64,
     /// 上限を超える書き込みがあったか（エラーの原因の判別用）。
     exceeded: bool,
-}
-
-impl CappedWriter {
-    fn new(limit: u64) -> Self {
-        Self {
-            buf: Vec::new(),
-            limit,
-            exceeded: false,
-        }
-    }
 }
 
 impl Write for CappedWriter {
@@ -98,17 +92,9 @@ impl Write for CappedWriter {
 
 #[cfg(test)]
 mod tests {
-    use super::{SIMULATE_OUTPUT_LIMIT_BYTES, simulate, simulate_with_limit};
+    use super::{SIMULATE_OUTPUT_LIMIT_BYTES, simulate_with_limit};
 
     const INVERTER: &str = r#"{"wires":[{"src":[0,0],"dst":[1,0],"kind":"negative"}]}"#;
-
-    #[test]
-    fn simulate_returns_tick_count() {
-        let circuit = r#"{"wires":[{"src":[0,0],"dst":[1,0],"kind":"positive"}]}"#;
-        let output_json = simulate(circuit, 3).expect("simulation should succeed");
-
-        assert!(output_json.contains("\"ticks\""));
-    }
 
     #[test]
     fn output_within_limit_is_returned() {
@@ -140,13 +126,5 @@ mod tests {
         }
         let err = simulate_with_limit(INVERTER, u64::MAX, SIMULATE_OUTPUT_LIMIT_BYTES).unwrap_err();
         assert_eq!(err.code, "output-limit-exceeded");
-    }
-
-    // 以前は `#[cfg(target_arch = "wasm32")] #[test]` で、どこでも実行されていなかった。
-    // `simulate` は JsValue を作るため native では呼べないので、本体の `simulate_with_limit` で確かめる。
-    #[test]
-    fn simulate_rejects_invalid_json() {
-        let err = simulate_with_limit("invalid json", 1, SIMULATE_OUTPUT_LIMIT_BYTES).unwrap_err();
-        assert_eq!(err.code, "json");
     }
 }

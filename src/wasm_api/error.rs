@@ -14,9 +14,7 @@ pub(crate) fn to_js_error(info: ErrorInfo) -> JsValue {
     // serde-wasm-bindgen の既定では None が undefined になる。WasmErrorInfo の TS 型
     // （missing_as_null により `T | null`）と合わせるため、null で出力する json_compatible を使う。
     let serializer = serde_wasm_bindgen::Serializer::json_compatible();
-    match serde::Serialize::serialize(&info, &serializer) {
-        Ok(props) => js_sys::Object::assign(&error, &js_sys::Object::from(props)).into(),
-        // シリアライズに失敗しても message だけは返す
-        Err(_) => error.into(),
-    }
+    let props = serde::Serialize::serialize(&info, &serializer)
+        .expect("WasmErrorInfo serializes to a JS object");
+    js_sys::Object::assign(&error, &js_sys::Object::from(props)).into()
 }

@@ -7,10 +7,8 @@
 //! 対応しない（IDE のテストエクスプローラーからの個別実行もできない）。
 //! 失敗したテストの panic のメッセージは、最後にテスト名と一緒に出す。
 //!
-//! 以前は build.rs がテスト関数を生成していたが、ライブラリのビルドのたびにテストリソースを
-//! 読み、壊れた check.json 1 つでライブラリのビルドが失敗し、serde_yaml が全ビルドの依存に
-//! なっていた（code-review-2026-12-12/16）。テストの実行時に読むことで、本番ビルドを
-//! テストリソースから切り離す。
+//! テストリソースは build.rs ではなく実行時に読む。build.rs で生成すると、壊れた check.json 1 つで
+//! ライブラリのビルドが失敗し、serde_yaml が全ビルドの依存になる（code-review-2026-12-12/16）。
 
 #[path = "support/test_helpers.rs"]
 mod test_helpers;
@@ -81,7 +79,6 @@ impl Args {
     /// 使わない libtest のフラグ（`--nocapture`、`--test-threads` など）は無視する。
     /// 対応しない出力形式（`--format json`）はエラーにする。
     fn parse(mut args: impl Iterator<Item = String>) -> Result<Self, String> {
-        /// 値を取る libtest のフラグ。
         const FLAGS_WITH_VALUE: [&str; 7] = [
             "--skip",
             "--format",

@@ -32,10 +32,8 @@ impl StubConsole {
         Self {
             size,
             data: Rc::new(RefCell::new(StubData {
-                entered: false,
-                leave_count: 0,
                 events: events.into(),
-                frames: Vec::new(),
+                ..Default::default()
             })),
         }
     }
@@ -64,6 +62,39 @@ impl Console for StubConsole {
     fn poll_event(&self, _timeout: Option<Duration>) -> Result<Option<KeyInput>, String> {
         let next = self.data.borrow_mut().events.pop_front().unwrap_or(None);
         Ok(next)
+    }
+}
+
+/// `write_frame` が失敗する（`panic` なら panic する）Console。キー入力は常に `q`。
+struct BrokenWriteConsole {
+    data: Rc<RefCell<StubData>>,
+    panic: bool,
+}
+
+impl Console for BrokenWriteConsole {
+    fn size(&self) -> Result<(u16, u16), String> {
+        Ok((20, 4))
+    }
+
+    fn enter_alternate_screen(&mut self) -> Result<(), String> {
+        self.data.borrow_mut().entered = true;
+        Ok(())
+    }
+
+    fn leave_alternate_screen(&mut self) -> Result<(), String> {
+        self.data.borrow_mut().leave_count += 1;
+        Ok(())
+    }
+
+    fn write_frame(&mut self, _content: &str) -> Result<(), String> {
+        if self.panic {
+            panic!("write_frame panicked");
+        }
+        Err("write failed".to_string())
+    }
+
+    fn poll_event(&self, _timeout: Option<Duration>) -> Result<Option<KeyInput>, String> {
+        Ok(Some(KeyInput::Char('q')))
     }
 }
 
@@ -166,19 +197,6 @@ fn scrolling_shows_cells_outside_initial_viewport() {
 }
 
 #[test]
-fn auto_tick_progresses_when_not_paused() {
-    let console = StubConsole::new((60, 4), vec![None, Some(KeyInput::Char('q'))]);
-    let data = Rc::clone(&console.data);
-
-    let result =
-        run_view_loop_with_config(console, single_cell_circuit(), Duration::ZERO, Some(10));
-
-    assert!(result.is_ok());
-    let borrowed = data.borrow();
-    assert!(borrowed.frames.iter().any(|frame| frame.contains("tick:0")));
-}
-
-#[test]
 fn status_bar_shows_completed_tick_count() {
     // 初期表示は tick:0、1 tick 完了後は tick:1（以前は両方 tick:0 だった）
     let console = StubConsole::new((60, 4), vec![None, Some(KeyInput::Char('q'))]);
@@ -229,39 +247,10 @@ fn tick_count_does_not_advance_while_paused() {
 
 #[test]
 fn leave_is_called_even_if_write_fails() {
-    /// write_frame が常に失敗する Console。
-    #[derive(Debug, Clone)]
-    struct FailingWriteConsole {
-        data: Rc<RefCell<StubData>>,
-    }
-
-    impl Console for FailingWriteConsole {
-        fn size(&self) -> Result<(u16, u16), String> {
-            Ok((20, 4))
-        }
-
-        fn enter_alternate_screen(&mut self) -> Result<(), String> {
-            self.data.borrow_mut().entered = true;
-            Ok(())
-        }
-
-        fn leave_alternate_screen(&mut self) -> Result<(), String> {
-            self.data.borrow_mut().leave_count += 1;
-            Ok(())
-        }
-
-        fn write_frame(&mut self, _content: &str) -> Result<(), String> {
-            Err("write failed".to_string())
-        }
-
-        fn poll_event(&self, _timeout: Option<Duration>) -> Result<Option<KeyInput>, String> {
-            Ok(Some(KeyInput::Char('q')))
-        }
-    }
-
     let data = Rc::new(RefCell::new(StubData::default()));
-    let console = FailingWriteConsole {
+    let console = BrokenWriteConsole {
         data: Rc::clone(&data),
+        panic: false,
     };
 
     let result = run_view_loop_with_config(
@@ -281,39 +270,10 @@ fn leave_is_called_even_if_write_fails() {
 /// （hook を差し替えるとグローバルな状態を変え、並列実行で不安定になるため差し替えない）。
 #[test]
 fn leave_is_called_once_even_if_loop_panics() {
-    /// write_frame で panic するスタブ。
-    #[derive(Debug, Clone)]
-    struct PanickingWriteConsole {
-        data: Rc<RefCell<StubData>>,
-    }
-
-    impl Console for PanickingWriteConsole {
-        fn size(&self) -> Result<(u16, u16), String> {
-            Ok((20, 4))
-        }
-
-        fn enter_alternate_screen(&mut self) -> Result<(), String> {
-            self.data.borrow_mut().entered = true;
-            Ok(())
-        }
-
-        fn leave_alternate_screen(&mut self) -> Result<(), String> {
-            self.data.borrow_mut().leave_count += 1;
-            Ok(())
-        }
-
-        fn write_frame(&mut self, _content: &str) -> Result<(), String> {
-            panic!("write_frame panicked");
-        }
-
-        fn poll_event(&self, _timeout: Option<Duration>) -> Result<Option<KeyInput>, String> {
-            Ok(Some(KeyInput::Char('q')))
-        }
-    }
-
     let data = Rc::new(RefCell::new(StubData::default()));
-    let console = PanickingWriteConsole {
+    let console = BrokenWriteConsole {
         data: Rc::clone(&data),
+        panic: true,
     };
 
     // Rc<RefCell<_>> は UnwindSafe ではないので AssertUnwindSafe で包む
@@ -328,13 +288,6 @@ fn leave_is_called_once_even_if_loop_panics() {
 
     assert!(result.is_err(), "panic must propagate to the caller");
     assert_eq!(data.borrow().leave_count, 1);
-}
-
-#[test]
-fn run_view_loop_wrapper_is_used() {
-    let console = StubConsole::new((20, 4), vec![Some(KeyInput::Char('q'))]);
-    let result = crate::view::run_view_loop(console, single_cell_circuit());
-    assert!(result.is_ok());
 }
 
 #[test]

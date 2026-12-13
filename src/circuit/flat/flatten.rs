@@ -202,12 +202,14 @@ impl TriggerCache {
         self.map
             .entry(body as *const CircuitBody)
             .or_insert_with(|| {
-                // 出力ポートが空のモジュールは ModuleInstance::new が拒否するので、必ず位置が決まる
                 let mut list: Vec<(Pos, usize)> = body
                     .modules()
                     .iter()
                     .enumerate()
-                    .filter_map(|(i, m)| m.output().first().map(|p| (p, i)))
+                    .map(|(i, m)| {
+                        let first = m.output().first().expect("module output is non-empty");
+                        (first, i)
+                    })
                     .collect();
                 list.sort();
                 list.into()

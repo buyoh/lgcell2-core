@@ -36,20 +36,26 @@ struct TestCase {
     _comment: Option<String>,
 }
 
-/// simulation 型テストの `check.json` のケース名を、書かれた順に返す。
-/// 読み込み・パースの失敗は、原因のファイルを含むメッセージで返す。
-pub fn case_names(test_dir: &str) -> Result<Vec<String>, String> {
+/// `check.json` を読む。読み込み・パースの失敗は、原因のファイルを含むメッセージで返す。
+fn read_check(test_dir: &str) -> Result<CheckFile, String> {
     let check_path = format!("resources/tests/{}/check.json", test_dir);
     let check_content = std::fs::read_to_string(&check_path)
         .map_err(|e| format!("Failed to read {}: {}", check_path, e))?;
-    let check: CheckFile = serde_json::from_str(&check_content)
-        .map_err(|e| format!("Failed to parse {}: {}", check_path, e))?;
-    Ok(check.cases.into_iter().map(|case| case.name).collect())
+    serde_json::from_str(&check_content)
+        .map_err(|e| format!("Failed to parse {}: {}", check_path, e))
+}
+
+/// simulation 型テストの `check.json` のケース名を、書かれた順に返す。
+pub fn case_names(test_dir: &str) -> Result<Vec<String>, String> {
+    Ok(read_check(test_dir)?
+        .cases
+        .into_iter()
+        .map(|case| case.name)
+        .collect())
 }
 
 /// シミュレーション型テストケースを実行する
 pub fn test_simulation_case(test_dir: &str, case_name: &str) {
-    // 1. circuit.json を読み込み JSON モデルとしてパース
     let circuit_path = format!("resources/tests/{}/circuit.json", test_dir);
     let circuit_content = std::fs::read_to_string(&circuit_path)
         .unwrap_or_else(|e| panic!("Failed to read {}: {}", circuit_path, e));
@@ -57,16 +63,8 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
     let mut circuit_json: CircuitJson = serde_json::from_str(&circuit_content)
         .unwrap_or_else(|e| panic!("Failed to parse {}: {}", circuit_path, e));
 
-    // 2. check.json を読み込みテストケースを取得
-    let check_path = format!("resources/tests/{}/check.json", test_dir);
-    let check_content = std::fs::read_to_string(&check_path)
-        .unwrap_or_else(|e| panic!("Failed to read {}: {}", check_path, e));
-
-    let check: CheckFile = serde_json::from_str(&check_content)
-        .unwrap_or_else(|e| panic!("Failed to parse {}: {}", check_path, e));
+    let check = read_check(test_dir).unwrap_or_else(|message| panic!("{message}"));
     let default_ticks = check.ticks;
-
-    // ケース名に一致するテストケースを取得
     let test_case = check
         .cases
         .into_iter()
@@ -78,8 +76,6 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
             )
         });
 
-    // 3. ケースのコンポーネントをマージし、本番と同じ経路（Circuit::try_from）で構築する
-    //
     // Bug fix (code-review 15): 以前はモジュールを含む回路を parse_circuit_json で構築し、
     // ケースの input / output を黙って捨てていた。またモジュールのない回路は TryFrom を
     // 再実装した独自の変換で構築していた。常にマージしてから Circuit::try_from を通す。
@@ -87,17 +83,12 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
     let circuit = Circuit::try_from(circuit_json)
         .unwrap_or_else(|e| panic!("Failed to build circuit for test case {}: {}", case_name, e));
 
-    // 4. Simulator を作成して初期値を設定
     let mut sim = SimulatorSimple::new(circuit);
-
     for (pos_str, value) in &test_case.initial {
-        let pos = parse_pos(pos_str);
-
-        sim.set_cell(pos, *value)
+        sim.set_cell(parse_pos(pos_str), *value)
             .unwrap_or_else(|e| panic!("Failed to set value at {}: {}", pos_str, e));
     }
 
-    // 5. ticks 回実行（case に指定があれば優先）
     let ticks = test_case.ticks.unwrap_or(default_ticks) as u64;
     let mismatches = sim.run_with_verification(ticks);
     assert!(
@@ -107,14 +98,11 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
         mismatches
     );
 
-    // 6. expected の各値を検証
     for (pos_str, expected_value) in &test_case.expected {
-        let pos = parse_pos(pos_str);
-
         let actual_value = sim
             .last_output()
             .cells
-            .get(&pos)
+            .get(&parse_pos(pos_str))
             .copied()
             .unwrap_or_else(|| panic!("Failed to get value at {}", pos_str));
         assert_eq!(
@@ -146,18 +134,15 @@ fn merge_case_components(circuit_json: &mut CircuitJson, case_components: Vec<Co
 }
 
 fn parse_pos(pos_str: &str) -> Pos {
-    let parts: Vec<&str> = pos_str.split(',').collect();
-    assert!(parts.len() == 2, "Invalid position format: {}", pos_str);
-
-    let x: i32 = parts[0]
-        .trim()
-        .parse()
-        .unwrap_or_else(|e| panic!("Invalid x coordinate in '{}': {}", pos_str, e));
-    let y: i32 = parts[1]
-        .trim()
-        .parse()
-        .unwrap_or_else(|e| panic!("Invalid y coordinate in '{}': {}", pos_str, e));
-    Pos::new(x, y)
+    let (x, y) = pos_str
+        .split_once(',')
+        .unwrap_or_else(|| panic!("Invalid position format: {}", pos_str));
+    let coord = |s: &str| -> i32 {
+        s.trim()
+            .parse()
+            .unwrap_or_else(|e| panic!("Invalid coordinate in '{}': {}", pos_str, e))
+    };
+    Pos::new(coord(x), coord(y))
 }
 
 /// validation 型テストケースを実行する。

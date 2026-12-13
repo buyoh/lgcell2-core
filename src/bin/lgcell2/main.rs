@@ -32,8 +32,6 @@ struct Cli {
     error_format: ErrorFormat,
 }
 
-/// 入力を読み込む。
-///
 /// Bug fix: 以前は io::Error をそのまま返しており、`No such file or directory (os error 2)`
 /// のように、どの入力の問題かが分からなかった。エラーに入力名（パスまたは standard input）を付ける。
 fn read_input(file: Option<PathBuf>) -> Result<String, CliError> {

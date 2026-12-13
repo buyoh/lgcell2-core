@@ -43,8 +43,7 @@ impl Generator {
 
     /// 指定 tick における出力値を返す。
     pub fn value_at(&self, tick: u64) -> bool {
-        // wasm32 では usize が 32 ビットのため tick as usize で上位ビットが切り捨てられる。
-        // そのため、インデックス計算は u64 のまま行い、最後だけ usize にキャストする。
+        // wasm32 では usize が 32 ビットなので、添字は u64 で計算してから usize にする
         let len = self.pattern.len() as u64;
         if self.is_loop {
             self.pattern[(tick % len) as usize]

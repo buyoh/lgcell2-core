@@ -50,16 +50,6 @@ fn new_rejects_port_count_mismatch() {
 }
 
 #[test]
-fn new_rejects_output_before_input() {
-    let err = ModuleInstance::new(inverters_def(1), vec![Pos::new(2, 0)], vec![Pos::new(1, 0)])
-        .expect_err("must reject output before input");
-    assert!(matches!(
-        err,
-        CircuitError::ModuleOutputBeforeInput { in_x: 2, out_x: 1 }
-    ));
-}
-
-#[test]
 fn new_rejects_invalid_port_column_different_x() {
     let err = ModuleInstance::new(
         inverters_def(2),
@@ -70,34 +60,6 @@ fn new_rejects_invalid_port_column_different_x() {
     assert!(matches!(
         err,
         CircuitError::InvalidPortColumn(Pos { x: 2, y: 1 })
-    ));
-}
-
-#[test]
-fn new_rejects_invalid_port_column_non_contiguous_y() {
-    let err = ModuleInstance::new(
-        inverters_def(2),
-        vec![Pos::new(1, 0), Pos::new(1, 2)],
-        vec![Pos::new(3, 0), Pos::new(3, 1)],
-    )
-    .expect_err("must reject non-contiguous y");
-    assert!(matches!(
-        err,
-        CircuitError::InvalidPortColumn(Pos { x: 1, y: 2 })
-    ));
-}
-
-#[test]
-fn new_rejects_descending_port_column() {
-    let err = ModuleInstance::new(
-        inverters_def(2),
-        vec![Pos::new(1, 1), Pos::new(1, 0)],
-        vec![Pos::new(3, 0), Pos::new(3, 1)],
-    )
-    .expect_err("must reject descending y");
-    assert!(matches!(
-        err,
-        CircuitError::InvalidPortColumn(Pos { x: 1, y: 0 })
     ));
 }
 

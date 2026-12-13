@@ -15,9 +15,7 @@ use crate::circuit::{
 #[derive(Debug, Clone)]
 pub struct Circuit {
     body: CircuitBody,
-    /// 全 Input コンポーネント。
     inputs: Vec<Input>,
-    /// 全 Output コンポーネント。
     outputs: Vec<Output>,
 }
 

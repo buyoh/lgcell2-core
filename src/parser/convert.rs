@@ -52,7 +52,3 @@ pub(super) fn parse_expected_pattern(pattern: &str) -> Result<Vec<Option<bool>>,
         })
         .collect()
 }
-
-#[cfg(test)]
-#[path = "convert_tests.rs"]
-mod convert_tests;

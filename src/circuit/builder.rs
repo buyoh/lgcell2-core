@@ -3,10 +3,7 @@ use std::collections::BTreeSet;
 use crate::base::CircuitError;
 use crate::circuit::{Circuit, CircuitBody, Input, ModuleInstance, Output, Pos, Wire, WireKind};
 
-/// ワイヤの追加時にセルを自動推論するビルダー。
-///
-/// `Circuit::from_parts()` を直接呼ぶ際に手動管理が必要な
-/// `BTreeSet<Pos>` の構築を担い、ワイヤ端点からのセル自動登録を提供する。
+/// ワイヤの端点をセルとして自動登録するビルダー。
 /// ルート回路（`build`）と、定義の本体（`build_body`）の両方を組み立てる。
 pub struct CircuitBuilder {
     cells: BTreeSet<Pos>,

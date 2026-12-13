@@ -6,9 +6,7 @@ cd "$(dirname "$0")"
 # wasm-pack は内部で cargo build（--lib --target wasm32-unknown-unknown）を実行するため、
 # 事前の cargo build は不要。
 
-# release
-# Cargo.toml の [profile.wasm-release]（サイズ優先、panic = "abort"）でビルドする。
-# [profile.release] はネイティブ CLI 向けの速度優先設定のため使わない。
+# release: サイズ優先の [profile.wasm-release]（[profile.release] は CLI 向けの速度優先）
 wasm-pack build --profile wasm-release --target bundler --no-default-features --features wasm
 
 # debug (optional)

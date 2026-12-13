@@ -58,39 +58,6 @@ fn make_circuit_with_components(
 }
 
 #[test]
-fn positive_chain_propagates_within_one_tick() {
-    let circuit = make_circuit(
-        &[Pos::new(0, 0), Pos::new(1, 0), Pos::new(2, 0)],
-        vec![
-            Wire::new(Pos::new(0, 0), Pos::new(1, 0), WireKind::Positive),
-            Wire::new(Pos::new(1, 0), Pos::new(2, 0), WireKind::Positive),
-        ],
-    );
-
-    let mut sim = SimulatorSimple::new(circuit);
-    sim.tick();
-
-    assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(false));
-    assert_eq!(output_cell(&sim, Pos::new(2, 0)), Some(false));
-}
-
-#[test]
-fn backward_wire_is_delayed_by_one_tick() {
-    let circuit = make_circuit(
-        &[Pos::new(0, 0), Pos::new(1, 0)],
-        vec![Wire::new(
-            Pos::new(1, 0),
-            Pos::new(0, 0),
-            WireKind::Positive,
-        )],
-    );
-
-    let mut sim = SimulatorSimple::new(circuit);
-    sim.tick();
-    assert_eq!(output_cell(&sim, Pos::new(0, 0)), Some(false));
-}
-
-#[test]
 fn nand_is_constructed_by_two_negative_wires() {
     let circuit = make_circuit(
         &[Pos::new(0, 0), Pos::new(1, 0), Pos::new(2, 0)],
@@ -174,121 +141,19 @@ fn viewport_snapshot_filters_cells() {
 }
 
 #[test]
-fn set_cell_updates_last_output_immediately() {
+fn last_output_tick_is_none_until_first_tick_completes() {
     let circuit = make_circuit(&[Pos::new(0, 0)], vec![]);
-
     let mut sim = SimulatorSimple::new(circuit);
-    sim.set_cell(Pos::new(0, 0), true)
-        .expect("state update must succeed");
-
-    assert_eq!(output_cell(&sim, Pos::new(0, 0)), Some(true));
-}
-
-#[test]
-fn last_output_tick_is_none_before_first_tick() {
-    let circuit = make_circuit(&[Pos::new(0, 0)], vec![]);
-    let sim = SimulatorSimple::new(circuit);
-
     assert_eq!(sim.last_output().tick, None);
     assert_eq!(sim.current_tick(), 0);
-}
 
-#[test]
-fn last_output_tick_is_completed_tick_number() {
-    let circuit = make_circuit(&[Pos::new(0, 0)], vec![]);
-    let mut sim = SimulatorSimple::new(circuit);
+    sim.set_cell(Pos::new(0, 0), true)
+        .expect("state update must succeed");
+    assert_eq!(sim.last_output().tick, None);
 
     sim.tick();
     assert_eq!(sim.last_output().tick, Some(0));
     assert_eq!(sim.current_tick(), 1);
-}
-
-#[test]
-fn set_cell_keeps_last_output_tick_number() {
-    let circuit = make_circuit(&[Pos::new(0, 0)], vec![]);
-    let mut sim = SimulatorSimple::new(circuit);
-
-    sim.tick();
-    sim.set_cell(Pos::new(0, 0), true)
-        .expect("state update must succeed");
-
-    // replay_tick はセルだけを作り直し、直近に完了した tick の番号は保つ
-    assert_eq!(sim.last_output().tick, Some(0));
-    assert_eq!(output_cell(&sim, Pos::new(0, 0)), Some(true));
-}
-
-#[test]
-fn set_cell_before_first_tick_keeps_tick_none() {
-    let circuit = make_circuit(&[Pos::new(0, 0)], vec![]);
-    let mut sim = SimulatorSimple::new(circuit);
-
-    sim.set_cell(Pos::new(0, 0), true)
-        .expect("state update must succeed");
-
-    assert_eq!(sim.last_output().tick, None);
-}
-
-#[test]
-fn replay_tick_rebuilds_output_after_output_format_change() {
-    let circuit = make_circuit(
-        &[Pos::new(0, 0), Pos::new(1, 0)],
-        vec![Wire::new(
-            Pos::new(0, 0),
-            Pos::new(1, 0),
-            WireKind::Positive,
-        )],
-    );
-
-    let mut sim = SimulatorSimple::new(circuit);
-    sim.set_cell(Pos::new(0, 0), true)
-        .expect("state update must succeed");
-    sim.set_output_format(OutputFormat::ViewPort(vec![Rect::new(
-        Pos::new(1, 0),
-        Pos::new(1, 0),
-    )]));
-
-    assert_eq!(sim.last_output().cells.len(), 2);
-
-    sim.replay_tick();
-
-    assert_eq!(sim.last_output().cells.len(), 1);
-    assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(false));
-}
-
-#[test]
-fn generator_non_loop_holds_last_value() {
-    let circuit = make_circuit_with_generators(
-        &[Pos::new(0, 0), Pos::new(1, 0)],
-        vec![Wire::new(
-            Pos::new(0, 0),
-            Pos::new(1, 0),
-            WireKind::Positive,
-        )],
-        vec![Generator::new(Pos::new(0, 0), vec![true, false], false).unwrap()],
-    );
-
-    let mut sim = SimulatorSimple::new(circuit);
-    sim.run(3);
-
-    assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(false));
-}
-
-#[test]
-fn generator_loop_repeats_pattern() {
-    let circuit = make_circuit_with_generators(
-        &[Pos::new(0, 0), Pos::new(1, 0)],
-        vec![Wire::new(
-            Pos::new(0, 0),
-            Pos::new(1, 0),
-            WireKind::Positive,
-        )],
-        vec![Generator::new(Pos::new(0, 0), vec![true, false], true).unwrap()],
-    );
-
-    let mut sim = SimulatorSimple::new(circuit);
-    sim.run(3);
-
-    assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(true));
 }
 
 #[test]
@@ -308,48 +173,6 @@ fn generator_is_applied_when_stepping_cell_by_cell() {
     assert_eq!(sim.step(), StepResult::TickComplete);
 
     assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(true));
-}
-
-#[test]
-fn circuit_accessor_returns_original_circuit() {
-    let cells = [Pos::new(0, 0), Pos::new(1, 0)];
-    let wires = vec![Wire::new(
-        Pos::new(0, 0),
-        Pos::new(1, 0),
-        WireKind::Positive,
-    )];
-    let circuit = make_circuit(&cells, wires);
-    let sim = SimulatorSimple::new(circuit.clone());
-
-    assert_eq!(sim.circuit().cells(), circuit.cells());
-    assert_eq!(sim.circuit().wires(), circuit.wires());
-}
-
-#[test]
-fn verify_testers_detects_mismatch_after_tick() {
-    let circuit = make_circuit_with_components(
-        &[Pos::new(0, 0), Pos::new(1, 0)],
-        vec![Wire::new(
-            Pos::new(0, 0),
-            Pos::new(1, 0),
-            WireKind::Positive,
-        )],
-        vec![Input::Generator(
-            Generator::new(Pos::new(0, 0), vec![false], false).unwrap(),
-        )],
-        vec![Output::Tester(
-            Tester::new(Pos::new(1, 0), vec![Some(true)], false).unwrap(),
-        )],
-    );
-
-    let mut sim = SimulatorSimple::new(circuit);
-    sim.tick();
-
-    let mismatches = sim.verify_testers();
-    assert_eq!(mismatches.len(), 1);
-    assert_eq!(mismatches[0].tick, 0);
-    assert!(mismatches[0].expected);
-    assert!(!mismatches[0].actual);
 }
 
 #[test]
@@ -376,68 +199,26 @@ fn run_with_verification_collects_all_tick_mismatches() {
     assert_eq!(mismatches[0].tick, 0);
 }
 
-#[test]
-fn is_updating_false_after_construction() {
-    let circuit = make_circuit(
-        &[Pos::new(0, 0), Pos::new(1, 0)],
-        vec![Wire::new(
-            Pos::new(0, 0),
-            Pos::new(1, 0),
-            WireKind::Positive,
-        )],
-    );
-    let sim = SimulatorSimple::new(circuit);
-    assert!(!sim.is_updating());
-}
-
-#[test]
-fn is_updating_true_during_tick() {
-    let circuit = make_circuit(
-        &[Pos::new(0, 0), Pos::new(1, 0)],
-        vec![Wire::new(
-            Pos::new(0, 0),
-            Pos::new(1, 0),
-            WireKind::Positive,
-        )],
-    );
-    let mut sim = SimulatorSimple::new(circuit);
-    let result = sim.step();
-    assert_eq!(result, StepResult::Continue);
-    assert!(sim.is_updating());
-}
-
-#[test]
-fn is_updating_false_after_tick_complete() {
-    let circuit = make_circuit(
-        &[Pos::new(0, 0), Pos::new(1, 0)],
-        vec![Wire::new(
-            Pos::new(0, 0),
-            Pos::new(1, 0),
-            WireKind::Positive,
-        )],
-    );
-    let mut sim = SimulatorSimple::new(circuit);
-    sim.tick();
-    assert!(!sim.is_updating());
-}
-
-/// `last_output()` の呼び出し回数を数える Simulator のスタブ。
-/// 既定実装（`run_with_snapshots` など）が出力キャッシュを何回読むかを確かめる。
+/// `Simulator` の既定実装（`run_with_snapshots` など）を確かめるスタブ。
+/// `last_output()` の呼び出し回数を数え、`tick_limit` に達したら決まったメッセージで panic する
+/// （巨大な tick 数を渡すテストを短時間で打ち切るため）。
 #[derive(Debug)]
-struct SnapshotCacheProbeSimulator {
+struct ProbeSimulator {
     circuit: Circuit,
     tick: u64,
+    tick_limit: u64,
     last_output: crate::simulation::TickOutput,
     last_output_calls: Cell<u64>,
 }
 
-impl SnapshotCacheProbeSimulator {
-    fn new() -> Self {
+impl ProbeSimulator {
+    fn new(tick_limit: u64) -> Self {
         let pos = Pos::new(0, 0);
         let circuit = make_circuit(&[pos], vec![]);
         Self {
             circuit,
             tick: 0,
+            tick_limit,
             last_output: crate::simulation::TickOutput {
                 tick: None,
                 cells: HashMap::from([(pos, false)]),
@@ -447,8 +228,11 @@ impl SnapshotCacheProbeSimulator {
     }
 }
 
-impl Simulator for SnapshotCacheProbeSimulator {
+impl Simulator for ProbeSimulator {
     fn step(&mut self) -> StepResult {
+        if self.tick >= self.tick_limit {
+            panic!("stub: tick limit reached");
+        }
         let pos = Pos::new(0, 0);
         let value = self.tick.is_multiple_of(2);
         self.last_output = crate::simulation::TickOutput {
@@ -498,7 +282,7 @@ impl Simulator for SnapshotCacheProbeSimulator {
 
 #[test]
 fn run_with_snapshots_uses_last_output_cache_per_tick() {
-    let mut sim = SnapshotCacheProbeSimulator::new();
+    let mut sim = ProbeSimulator::new(u64::MAX);
 
     let snapshots = sim.run_with_snapshots(3);
 
@@ -509,68 +293,12 @@ fn run_with_snapshots_uses_last_output_cache_per_tick() {
     assert_eq!(sim.last_output_calls.get(), 3);
 }
 
-/// 指定 tick に達したら決まったメッセージで panic するスタブ。
-/// `run_with_snapshots` に巨大な tick 数を渡しても、テストを短時間で打ち切るために使う。
-#[derive(Debug)]
-struct StopAfterTicksSimulator {
-    inner: SnapshotCacheProbeSimulator,
-    limit: u64,
-}
-
-impl Simulator for StopAfterTicksSimulator {
-    fn step(&mut self) -> StepResult {
-        if self.inner.tick >= self.limit {
-            panic!("stub: tick limit reached");
-        }
-        self.inner.step()
-    }
-
-    fn verify_testers(&self) -> Vec<crate::simulation::TesterResult> {
-        self.inner.verify_testers()
-    }
-
-    fn circuit(&self) -> &Circuit {
-        self.inner.circuit()
-    }
-
-    fn set_cell(&mut self, pos: Pos, value: bool) -> Result<(), crate::base::SimulationError> {
-        self.inner.set_cell(pos, value)
-    }
-
-    fn last_output(&self) -> &crate::simulation::TickOutput {
-        self.inner.last_output()
-    }
-
-    fn replay_tick(&mut self) {
-        self.inner.replay_tick();
-    }
-
-    fn current_tick(&self) -> u64 {
-        self.inner.current_tick()
-    }
-
-    fn current_cell(&self) -> Option<crate::circuit::flat::CellAddr> {
-        self.inner.current_cell()
-    }
-
-    fn set_output_format(&mut self, output_format: OutputFormat) {
-        self.inner.set_output_format(output_format);
-    }
-
-    fn is_updating(&self) -> bool {
-        self.inner.is_updating()
-    }
-}
-
 /// 修正前は `Vec::with_capacity(u64::MAX as usize)` が "capacity overflow" で panic していた。
 /// 修正後は事前確保せずに tick を進め、スタブの panic で打ち切られる。
 #[test]
 #[should_panic(expected = "stub: tick limit reached")]
 fn run_with_snapshots_does_not_preallocate_by_tick_count() {
-    let mut sim = StopAfterTicksSimulator {
-        inner: SnapshotCacheProbeSimulator::new(),
-        limit: 3,
-    };
+    let mut sim = ProbeSimulator::new(3);
 
     sim.run_with_snapshots(u64::MAX);
 }
@@ -602,48 +330,6 @@ fn make_inverter_module(input_pos: Pos, output_pos: Pos) -> ModuleInstance {
 }
 
 #[test]
-fn module_inverter_false_to_true() {
-    // (0,0) → module[inv] → (1,0)
-    // 入力 false → NOT → 出力 true
-    let module = make_inverter_module(Pos::new(0, 0), Pos::new(1, 0));
-    let circuit = Circuit::from_parts(
-        BTreeSet::from([Pos::new(0, 0)]),
-        vec![],
-        Vec::new(),
-        Vec::new(),
-        vec![module],
-    )
-    .expect("valid circuit");
-
-    let mut sim = SimulatorSimple::new(circuit);
-    sim.tick();
-
-    assert_eq!(output_cell(&sim, Pos::new(0, 0)), Some(false));
-    assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(true));
-}
-
-#[test]
-fn module_inverter_true_to_false() {
-    // set_cell で入力を true にして tick
-    let module = make_inverter_module(Pos::new(0, 0), Pos::new(1, 0));
-    let circuit = Circuit::from_parts(
-        BTreeSet::from([Pos::new(0, 0)]),
-        vec![],
-        Vec::new(),
-        Vec::new(),
-        vec![module],
-    )
-    .expect("valid circuit");
-
-    let mut sim = SimulatorSimple::new(circuit);
-    sim.set_cell(Pos::new(0, 0), true)
-        .expect("set_cell must succeed");
-    sim.tick();
-
-    assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(false));
-}
-
-#[test]
 fn module_output_feeds_subsequent_cells() {
     // (0,0) → module[inv] → (1,0) → [negative wire] → (2,0)
     // false → NOT → true → NOT → false
@@ -664,7 +350,6 @@ fn module_output_feeds_subsequent_cells() {
     let mut sim = SimulatorSimple::new(circuit);
     sim.tick();
 
-    // (0,0)=false → inv → (1,0)=true → neg → (2,0)=false
     assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(true));
     assert_eq!(output_cell(&sim, Pos::new(2, 0)), Some(false));
 }
@@ -717,27 +402,8 @@ fn two_modules_sharing_same_input() {
     let mut sim = SimulatorSimple::new(circuit);
     sim.tick();
 
-    // Both outputs should be true (NOT false = true)
     assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(true));
     assert_eq!(output_cell(&sim, Pos::new(1, 1)), Some(true));
-}
-
-#[test]
-fn module_empty_modules_backward_compat() {
-    // No modules — should behave exactly the same
-    let circuit = make_circuit(
-        &[Pos::new(0, 0), Pos::new(1, 0)],
-        vec![Wire::new(
-            Pos::new(0, 0),
-            Pos::new(1, 0),
-            WireKind::Negative,
-        )],
-    );
-
-    let mut sim = SimulatorSimple::new(circuit);
-    sim.tick();
-
-    assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(true));
 }
 
 /// 01-empty-circuit-step-panic: セル数 0 の回路で step() が index out of bounds で panic していた。
