@@ -1,0 +1,24 @@
+{
+  "wires": [
+    {
+      "src": [
+        0,
+        0
+      ],
+      "dst": [
+        1,
+        0
+      ],
+      "kind": "positive"
+    }
+  ],
+  "components": [
+    {
+      "type": "toggle_btn",
+      "target": [
+        1,
+        0
+      ]
+    }
+  ]
+}

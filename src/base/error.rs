@@ -114,6 +114,20 @@ pub enum CircuitError {
         instance: String,
         pos: crate::base::Pos,
     },
+
+    /// 定義の中のボタンが、定義の入力ポート・出力ポートのセルにある。
+    #[error("button {0} must not be on a definition port")]
+    ButtonOnDefPort(crate::base::Pos),
+
+    /// 定義の中の UI コンポーネントの target が、定義の本体のセルでない。
+    #[error("component target {0} does not exist in the definition body")]
+    ComponentTargetNotFound(crate::base::Pos),
+
+    /// UI コンポーネントを（中のモジュールも含めて）持つ定義のモジュールに、名前がない。
+    #[error(
+        "module of definition {def:?} must have a name because the definition contains UI components (directly or in nested modules)"
+    )]
+    UnnamedInstanceWithUiComponent { def: String },
 }
 
 /// 展開サイズの上限を超えた項目（`CircuitError::ExpansionLimitExceeded` 用）。
@@ -226,6 +240,13 @@ pub enum SimulationError {
     /// インスタンスパスがどのインスタンスも指さない。
     #[error("unknown instance path: {0:?}")]
     UnknownInstance(String),
+
+    /// インスタンスパスとローカル座標が指すセルが、ボタン（インタラクティブ入力）でない。
+    #[error("no interactive input at {pos} in instance {instance:?}")]
+    NotInteractiveInput {
+        instance: String,
+        pos: crate::base::Pos,
+    },
 }
 
 // ---- エラーコード ----
@@ -268,6 +289,11 @@ impl CircuitError {
                 "duplicate-instance-output-target"
             }
             CircuitError::InstanceCellNotFound { .. } => "instance-cell-not-found",
+            CircuitError::ButtonOnDefPort(_) => "button-on-def-port",
+            CircuitError::ComponentTargetNotFound(_) => "component-target-not-found",
+            CircuitError::UnnamedInstanceWithUiComponent { .. } => {
+                "unnamed-instance-with-ui-component"
+            }
         }
     }
 }
@@ -295,7 +321,9 @@ impl CircuitError {
             | CircuitError::InvalidPortColumn(pos)
             | CircuitError::SubInputHasIncomingWires(pos)
             | CircuitError::SubCellOutsideBand(pos)
-            | CircuitError::PortCellNotFound(pos) => Some(*pos),
+            | CircuitError::PortCellNotFound(pos)
+            | CircuitError::ButtonOnDefPort(pos)
+            | CircuitError::ComponentTargetNotFound(pos) => Some(*pos),
             CircuitError::ModuleOutputBeforeInput { .. }
             | CircuitError::SubInputCountMismatch { .. }
             | CircuitError::SubOutputCountMismatch { .. }
@@ -306,6 +334,7 @@ impl CircuitError {
             | CircuitError::InvalidModuleName(_)
             | CircuitError::DuplicateModuleName(_)
             | CircuitError::InstanceNotFound(_)
+            | CircuitError::UnnamedInstanceWithUiComponent { .. }
             | CircuitError::DuplicateInstanceOutputTarget { .. }
             // pos はインスタンスの定義のローカル座標で、ルートや定義名（sub_circuit_path）と対応しないので返さない
             | CircuitError::InstanceCellNotFound { .. } => None,
@@ -346,6 +375,7 @@ impl SimulationError {
             SimulationError::SetCellWhileUpdating(_) => "set-cell-while-updating",
             SimulationError::OutputLimitExceeded { .. } => "output-limit-exceeded",
             SimulationError::UnknownInstance(_) => "unknown-instance",
+            SimulationError::NotInteractiveInput { .. } => "not-interactive-input",
         }
     }
 }

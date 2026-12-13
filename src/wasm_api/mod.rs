@@ -4,10 +4,11 @@ mod simulator;
 mod types;
 
 pub use crate::parser::schema::{
-    CircuitJson, ComponentJson, DefJson, ModuleJson, WireJson, WireKindJson,
+    CircuitJson, ComponentJson, DefComponentJson, DefJson, ModuleJson, WireJson, WireKindJson,
 };
 pub use legacy::simulate;
 pub use simulator::WasmSimulator;
 pub use types::{
-    WasmCellState, WasmErrorInfo, WasmExpansionLimits, WasmStepRunResult, WasmTickResult,
+    WasmButtonKind, WasmCellState, WasmErrorInfo, WasmExpansionLimits, WasmInteractiveInput,
+    WasmOutputComponent, WasmOutputKind, WasmStepRunResult, WasmTickResult,
 };

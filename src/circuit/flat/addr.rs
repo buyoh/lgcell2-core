@@ -42,4 +42,6 @@ pub struct InstanceInfo {
     pub module_index: u32,
     /// インスタンスの定義。ROOT は None。
     pub def: Option<Arc<SubCircuitDef>>,
+    /// モジュールの名前（インスタンスパスの 1 段）。ROOT と名前のないモジュールは None。
+    pub name: Option<Box<str>>,
 }

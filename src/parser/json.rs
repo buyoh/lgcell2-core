@@ -4,7 +4,8 @@
 
 use crate::base::ParseError;
 use crate::circuit::{
-    Circuit, CircuitBuilder, ExpansionLimits, Generator, Input, Output, Tester, Wire,
+    Button, ButtonKind, CellLight, Circuit, CircuitBuilder, ExpansionLimits, Generator, Input,
+    Output, Tester, Wire,
 };
 use crate::parser::convert::{parse_expected_pattern, parse_pattern, to_pos};
 use crate::parser::defs::{build_defs, build_module, validate_module_refs};
@@ -62,6 +63,24 @@ pub fn circuit_from_json(
                 let tester = Tester::new(target, expected, is_loop)?
                     .with_instance(instance.unwrap_or_default());
                 builder.add_output(Output::Tester(tester));
+            }
+            ComponentJson::ToggleBtn { target, .. } => {
+                builder.add_input(Input::Button(Button::new(
+                    ButtonKind::Toggle,
+                    to_pos(target),
+                )));
+            }
+            ComponentJson::PulseBtn { target, .. } => {
+                builder.add_input(Input::Button(Button::new(
+                    ButtonKind::Pulse,
+                    to_pos(target),
+                )));
+            }
+            ComponentJson::PushBtn { target, .. } => {
+                builder.add_input(Input::Button(Button::new(ButtonKind::Push, to_pos(target))));
+            }
+            ComponentJson::CellLight { target, .. } => {
+                builder.add_output(Output::CellLight(CellLight::new(to_pos(target))));
             }
         }
     }

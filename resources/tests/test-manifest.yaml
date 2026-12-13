@@ -404,3 +404,89 @@ tests:
     type: parse_error
     path: parse_error/tester_instance_duplicate_target
     comment: "同じインスタンスの同じセルを対象にする tester の重複（ルートの同じ座標の tester とは別のセル）。pos は返さない"
+
+  # === UI コンポーネント（ボタン・cell_light） ===
+  - name: ui_button_default
+    type: simulation
+    path: simulation/ui/button_default
+    comment: "CLI ではボタン（toggle / pulse / push）は常に false。ケースで generator に置き換えられる"
+
+  - name: ui_cell_light_no_effect
+    type: simulation
+    path: simulation/ui/cell_light_no_effect
+    comment: "cell_light は値とテスター検証に影響しない。tester と同じセルに置ける"
+
+  - name: ui_def_button_default
+    type: simulation
+    path: simulation/ui/def_button_default
+    comment: "定義の中のボタン・cell_light。CLI ではボタンは false"
+
+  - name: validation_button_incoming
+    type: parse_error
+    path: parse_error/button_incoming
+    comment: "ボタンのセルに入力ワイヤがある"
+
+  - name: validation_button_generator_duplicate_target
+    type: parse_error
+    path: parse_error/button_generator_duplicate_target
+    comment: "ボタンと generator が同じセル"
+
+  - name: validation_cell_light_duplicate_target
+    type: parse_error
+    path: parse_error/cell_light_duplicate_target
+    comment: "cell_light どうしが同じセル"
+
+  - name: validation_cell_light_instance
+    type: parse_error
+    path: parse_error/cell_light_instance
+    comment: "cell_light の instance は拒否する（黙ってルートのセルを指さない）"
+
+  - name: validation_def_button_on_port
+    type: parse_error
+    path: parse_error/def_button_on_port
+    comment: "定義の中のボタンが定義ポートにある"
+
+  - name: validation_def_button_incoming
+    type: parse_error
+    path: parse_error/def_button_incoming
+    comment: "定義の中のボタンのセルに入力ワイヤがある"
+
+  - name: validation_def_generator_component
+    type: parse_error
+    path: parse_error/def_generator_component
+    comment: "定義の components に generator は置けない（json）"
+
+  - name: validation_def_ui_unnamed_module
+    type: parse_error
+    path: parse_error/def_ui_unnamed_module
+    comment: "UI コンポーネントを持つ定義のモジュールに名前がない"
+
+  - name: validation_def_ui_unnamed_ancestor
+    type: parse_error
+    path: parse_error/def_ui_unnamed_ancestor
+    comment: "UI コンポーネントを中に持つ定義（祖先）のモジュールに名前がない"
+
+  - name: validation_button_instance
+    type: parse_error
+    path: parse_error/button_instance
+    comment: "ボタンの instance は拒否する（黙ってルートのセルを指さない）"
+
+  - name: validation_def_cell_light_instance
+    type: parse_error
+    path: parse_error/def_cell_light_instance
+    comment: "定義の中の cell_light の instance も拒否する"
+
+  - name: validation_def_cell_light_duplicate_target
+    type: parse_error
+    path: parse_error/def_cell_light_duplicate_target
+    comment: "定義の中の cell_light どうしが同じセル（sub_circuit_path に定義名）"
+
+  - name: validation_def_button_on_output_port
+    type: parse_error
+    path: parse_error/def_button_on_output_port
+    comment: "定義の中のボタンが定義の出力ポートにある"
+
+  - name: validation_def_ui_unnamed_module_in_def
+    type: parse_error
+    path: parse_error/def_ui_unnamed_module_in_def
+    comment: "定義の中の、UI コンポーネントを持つ定義のモジュールに名前がない（その定義の中で報告）"

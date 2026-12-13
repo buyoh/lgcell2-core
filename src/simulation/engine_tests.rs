@@ -1135,3 +1135,225 @@ fn tester_mismatch_in_instance_reports_instance_and_local_target() {
         }]
     );
 }
+
+// ---- ボタン（インタラクティブ入力）----
+
+/// toggle (0,0) / pulse (0,1) / push (0,2) と、それぞれの先の正ワイヤ (1,y)、ボタンでないセル (2,0)。
+fn button_circuit() -> SimulatorSimple {
+    let circuit = crate::parser::json::parse_circuit_json(
+        r#"{
+          "wires": [
+            { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
+            { "src": [0, 1], "dst": [1, 1], "kind": "positive" },
+            { "src": [0, 2], "dst": [1, 2], "kind": "positive" },
+            { "src": [1, 0], "dst": [2, 0], "kind": "positive" }
+          ],
+          "components": [
+            { "type": "toggle_btn", "target": [0, 0] },
+            { "type": "pulse_btn", "target": [0, 1] },
+            { "type": "push_btn", "target": [0, 2] }
+          ]
+        }"#,
+    )
+    .expect("valid circuit");
+    SimulatorSimple::new(circuit)
+}
+
+#[test]
+fn toggle_and_push_buttons_hold_value_until_changed() {
+    let mut sim = button_circuit();
+    for (x, y) in [(0, 0), (0, 2)] {
+        sim.set_button("", Pos::new(x, y), true).expect("button");
+        // 値は保持され、次の tick の開始時にセルへ書き込まれる
+        assert!(sim.buttons().any(|b| b.target == Pos::new(x, y) && b.value));
+        sim.tick();
+        assert_eq!(output_cell(&sim, Pos::new(x + 1, y)), Some(true));
+        sim.tick();
+        assert_eq!(output_cell(&sim, Pos::new(x + 1, y)), Some(true));
+
+        sim.set_button("", Pos::new(x, y), false).expect("button");
+        sim.tick();
+        assert_eq!(output_cell(&sim, Pos::new(x + 1, y)), Some(false));
+    }
+}
+
+#[test]
+fn pulse_button_is_true_for_one_tick() {
+    let mut sim = button_circuit();
+    let pulse = Pos::new(0, 1);
+    // 2 回続けて押しても 1 tick だけ
+    sim.set_button("", pulse, true).expect("button");
+    sim.set_button("", pulse, true).expect("button");
+    sim.tick();
+    assert_eq!(output_cell(&sim, Pos::new(1, 1)), Some(true));
+    // 書き込んだ時点で false に戻る
+    assert!(sim.buttons().any(|b| b.target == pulse && !b.value));
+    sim.tick();
+    assert_eq!(output_cell(&sim, Pos::new(1, 1)), Some(false));
+
+    // tick の前に false を設定すると取り消される
+    sim.set_button("", pulse, true).expect("button");
+    sim.set_button("", pulse, false).expect("button");
+    sim.tick();
+    assert_eq!(output_cell(&sim, Pos::new(1, 1)), Some(false));
+}
+
+/// tick の途中の set_button は、その tick の apply_inputs が済んでいるので次の tick から効く。
+#[test]
+fn set_button_while_updating_applies_from_next_tick() {
+    let mut sim = button_circuit();
+    assert_eq!(sim.step(), StepResult::Continue);
+    assert!(sim.is_updating());
+    sim.set_button("", Pos::new(0, 0), true)
+        .expect("set_button is allowed while updating");
+    sim.tick(); // 途中の tick の残り
+    assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(false));
+    sim.tick();
+    assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(true));
+}
+
+#[test]
+fn set_button_rejects_non_button_cells_and_unknown_instances() {
+    use crate::base::SimulationError;
+    let mut sim = button_circuit();
+    for pos in [Pos::new(2, 0), Pos::new(9, 9)] {
+        assert!(matches!(
+            sim.set_button("", pos, true),
+            Err(SimulationError::NotInteractiveInput { ref instance, pos: p }) if instance.is_empty() && p == pos
+        ));
+    }
+    assert!(matches!(
+        sim.set_button("missing", Pos::new(0, 0), true),
+        Err(SimulationError::UnknownInstance(_))
+    ));
+}
+
+/// 定義の中のボタンはインスタンスごとに実体化し、値は独立する。
+/// また、ルートのボタンを置いたモジュールの入力ポートは、子の定義の入力ポートの座標では押せない。
+#[test]
+fn def_buttons_are_independent_per_instance() {
+    use crate::base::SimulationError;
+    let circuit = crate::parser::json::parse_circuit_json(
+        r#"{
+          "wires": [],
+          "components": [ { "type": "toggle_btn", "target": [0, 0] } ],
+          "modules": [
+            { "name": "a", "def": "panel", "in": [[0, 0]], "out": [[1, 0]] },
+            { "name": "b", "def": "panel", "in": [[0, 2]], "out": [[1, 2]] }
+          ],
+          "defs": {
+            "panel": {
+              "wires": [ { "src": [1, 0], "dst": [2, 0], "kind": "positive" } ],
+              "in": [[0, 0]], "out": [[2, 0]],
+              "components": [ { "type": "push_btn", "target": [1, 0] } ]
+            }
+          }
+        }"#,
+    )
+    .expect("valid circuit");
+    let mut sim = SimulatorSimple::new(circuit);
+    let listed: Vec<(String, Pos)> = sim
+        .buttons()
+        .map(|b| (b.instance.to_string(), b.target))
+        .collect();
+    assert_eq!(
+        listed,
+        vec![
+            (String::new(), Pos::new(0, 0)),
+            ("a".to_string(), Pos::new(1, 0)),
+            ("b".to_string(), Pos::new(1, 0)),
+        ]
+    );
+
+    sim.set_button("b", Pos::new(1, 0), true).expect("button");
+    sim.tick();
+    assert_eq!(output_cell(&sim, Pos::new(1, 0)), Some(false));
+    assert_eq!(output_cell(&sim, Pos::new(1, 2)), Some(true));
+    assert_eq!(
+        sim.instance_cell("a", Pos::new(1, 0)).ok(),
+        Some(Some(false))
+    );
+    assert_eq!(
+        sim.instance_cell("b", Pos::new(1, 0)).ok(),
+        Some(Some(true))
+    );
+
+    // a の定義の入力ポート (0,0) は、ルートのボタン (0,0) と同じ展開セル
+    assert!(matches!(
+        sim.set_button("a", Pos::new(0, 0), true),
+        Err(SimulationError::NotInteractiveInput { .. })
+    ));
+}
+
+/// ネストしたインスタンスのボタン・ライト: パス（`o/i`）での指定、一覧の順序（ルート、続いてパス順）、
+/// 子の定義の入力ポートの座標で親の定義のボタンを押せないこと。
+#[test]
+fn nested_def_buttons_are_addressed_by_path() {
+    use crate::base::SimulationError;
+    use crate::circuit::OutputKind;
+    // outer: ボタン (1,0) を inner の入力ポートにつなぐ。inner: ボタン (1,0)・ライト (2,0)
+    let circuit = crate::parser::json::parse_circuit_json(
+        r#"{
+          "wires": [],
+          "modules": [ { "name": "o", "def": "outer", "in": [[0, 0]], "out": [[1, 0]] } ],
+          "defs": {
+            "inner": {
+              "wires": [
+                { "src": [0, 0], "dst": [2, 0], "kind": "positive" },
+                { "src": [1, 0], "dst": [2, 0], "kind": "positive" }
+              ],
+              "in": [[0, 0]], "out": [[2, 0]],
+              "components": [
+                { "type": "toggle_btn", "target": [1, 0] },
+                { "type": "cell_light", "target": [2, 0] }
+              ]
+            },
+            "outer": {
+              "wires": [],
+              "modules": [ { "name": "i", "def": "inner", "in": [[1, 0]], "out": [[2, 0]] } ],
+              "in": [[0, 0]], "out": [[3, 0]],
+              "components": [ { "type": "push_btn", "target": [1, 0] } ]
+            }
+          }
+        }"#,
+    )
+    .expect("valid circuit");
+    let mut sim = SimulatorSimple::new(circuit);
+
+    let buttons: Vec<(String, Pos)> = sim
+        .buttons()
+        .map(|b| (b.instance.to_string(), b.target))
+        .collect();
+    assert_eq!(
+        buttons,
+        vec![
+            ("o".to_string(), Pos::new(1, 0)),
+            ("o/i".to_string(), Pos::new(1, 0)),
+        ]
+    );
+    let outputs: Vec<(OutputKind, String, Pos)> = sim
+        .output_components()
+        .map(|c| (c.kind, c.instance.to_string(), c.target))
+        .collect();
+    assert_eq!(
+        outputs,
+        vec![(OutputKind::CellLight, "o/i".to_string(), Pos::new(2, 0))]
+    );
+
+    sim.set_button("o/i", Pos::new(1, 0), true).expect("button");
+    sim.tick();
+    assert_eq!(
+        sim.instance_cell("o/i", Pos::new(2, 0)).ok(),
+        Some(Some(true))
+    );
+    assert_eq!(
+        sim.instance_cell("o", Pos::new(1, 0)).ok(),
+        Some(Some(false))
+    );
+
+    // o/i の定義の入力ポート (0,0) は、o のボタン (1,0) と同じ展開セル
+    assert!(matches!(
+        sim.set_button("o/i", Pos::new(0, 0), true),
+        Err(SimulationError::NotInteractiveInput { .. })
+    ));
+}

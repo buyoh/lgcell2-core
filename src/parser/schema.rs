@@ -13,7 +13,7 @@ use serde::{Deserialize, Deserializer};
 #[cfg_attr(feature = "wasm", derive(tsify_next::Tsify), tsify(hashmap_as_object))]
 pub struct CircuitJson {
     pub wires: Vec<WireJson>,
-    /// generator / tester。
+    /// generator / tester / ボタン（toggle_btn・pulse_btn・push_btn）/ cell_light。
     #[serde(default)]
     pub components: Vec<ComponentJson>,
     #[serde(default)]
@@ -99,6 +99,9 @@ pub struct DefJson {
     /// ネストしたモジュール。
     #[serde(default)]
     pub modules: Vec<ModuleJson>,
+    /// 定義の中の UI コンポーネント（ボタン・cell_light）。インスタンスごとに実体化される。
+    #[serde(default)]
+    pub components: Vec<DefComponentJson>,
 
     // 旧スキーマのフィールド。
     #[serde(default, rename = "sub_input", deserialize_with = "reject_sub_input")]
@@ -149,21 +152,118 @@ pub enum ComponentJson {
         #[cfg_attr(feature = "wasm", tsify(optional))]
         instance: Option<String>,
     },
+    /// 押す度に値が切り替わるボタン（GUI から操作する。CLI では常に false）。
+    ToggleBtn {
+        target: [i32; 2],
+        /// UI コンポーネントは `instance` を持たない（`reject_ui_instance`）。
+        #[serde(default, rename = "instance", deserialize_with = "reject_ui_instance")]
+        #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+        unsupported_instance: Option<LegacyField>,
+    },
+    /// 押したあと 1 tick だけ true を出力するボタン。
+    PulseBtn {
+        target: [i32; 2],
+        /// UI コンポーネントは `instance` を持たない（`reject_ui_instance`）。
+        #[serde(default, rename = "instance", deserialize_with = "reject_ui_instance")]
+        #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+        unsupported_instance: Option<LegacyField>,
+    },
+    /// 押している間だけ true を出力するボタン。
+    PushBtn {
+        target: [i32; 2],
+        /// UI コンポーネントは `instance` を持たない（`reject_ui_instance`）。
+        #[serde(default, rename = "instance", deserialize_with = "reject_ui_instance")]
+        #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+        unsupported_instance: Option<LegacyField>,
+    },
+    /// 対象セルが true のとき点灯するライト（表示の指定だけで、シミュレーションに影響しない）。
+    CellLight {
+        target: [i32; 2],
+        /// UI コンポーネントは `instance` を持たない（`reject_ui_instance`）。
+        #[serde(default, rename = "instance", deserialize_with = "reject_ui_instance")]
+        #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+        unsupported_instance: Option<LegacyField>,
+    },
 }
 
 impl ComponentJson {
     /// 対象セルの座標。
     pub fn target(&self) -> [i32; 2] {
         match self {
-            ComponentJson::Generator { target, .. } | ComponentJson::Tester { target, .. } => {
-                *target
-            }
+            ComponentJson::Generator { target, .. }
+            | ComponentJson::Tester { target, .. }
+            | ComponentJson::ToggleBtn { target, .. }
+            | ComponentJson::PulseBtn { target, .. }
+            | ComponentJson::PushBtn { target, .. }
+            | ComponentJson::CellLight { target, .. } => *target,
+        }
+    }
+
+    /// 観測対象のインスタンスパス。tester の `instance` だけが持ち、ほかは空。
+    pub fn instance(&self) -> &str {
+        match self {
+            ComponentJson::Tester { instance, .. } => instance.as_deref().unwrap_or(""),
+            ComponentJson::Generator { .. }
+            | ComponentJson::ToggleBtn { .. }
+            | ComponentJson::PulseBtn { .. }
+            | ComponentJson::PushBtn { .. }
+            | ComponentJson::CellLight { .. } => "",
+        }
+    }
+
+    /// 入力コンポーネント（generator・ボタン）なら true、出力（tester・cell_light）なら false。
+    pub fn is_input(&self) -> bool {
+        match self {
+            ComponentJson::Generator { .. }
+            | ComponentJson::ToggleBtn { .. }
+            | ComponentJson::PulseBtn { .. }
+            | ComponentJson::PushBtn { .. } => true,
+            ComponentJson::Tester { .. } | ComponentJson::CellLight { .. } => false,
         }
     }
 }
 
-/// 旧スキーマのフィールドの型。値を持たない（`Option<LegacyField>` は常に None）。
-#[derive(Debug)]
+/// 定義（`defs.<name>.components`）の中に置ける UI コンポーネント（`type` で区別する）。
+///
+/// generator / tester はルートだけに置ける。この enum に含めないことで、serde の未知の variant
+/// （コード `json`）として拒否し、TS の型でも書けないようにする。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+#[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
+pub enum DefComponentJson {
+    ToggleBtn {
+        target: [i32; 2],
+        /// UI コンポーネントは `instance` を持たない（`reject_ui_instance`）。
+        #[serde(default, rename = "instance", deserialize_with = "reject_ui_instance")]
+        #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+        unsupported_instance: Option<LegacyField>,
+    },
+    PulseBtn {
+        target: [i32; 2],
+        /// UI コンポーネントは `instance` を持たない（`reject_ui_instance`）。
+        #[serde(default, rename = "instance", deserialize_with = "reject_ui_instance")]
+        #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+        unsupported_instance: Option<LegacyField>,
+    },
+    PushBtn {
+        target: [i32; 2],
+        /// UI コンポーネントは `instance` を持たない（`reject_ui_instance`）。
+        #[serde(default, rename = "instance", deserialize_with = "reject_ui_instance")]
+        #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+        unsupported_instance: Option<LegacyField>,
+    },
+    CellLight {
+        target: [i32; 2],
+        /// UI コンポーネントは `instance` を持たない（`reject_ui_instance`）。
+        #[serde(default, rename = "instance", deserialize_with = "reject_ui_instance")]
+        #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+        unsupported_instance: Option<LegacyField>,
+    },
+}
+
+/// 受け付けないフィールドの型。値を持たない（`Option<LegacyField>` は常に None）。
+/// 旧スキーマのフィールドと、UI コンポーネントの `instance` の拒否に使う。
+#[derive(Debug, Clone, Copy)]
 pub enum LegacyField {}
 
 /// 旧スキーマのフィールドを拒否する関数を定義する。値は読まずにエラーを返す。
@@ -197,6 +297,16 @@ legacy_field_rejector!(reject_module_input, "input", "in");
 legacy_field_rejector!(reject_module_output, "output", "out");
 legacy_field_rejector!(reject_sub_input, "sub_input", "in");
 legacy_field_rejector!(reject_sub_output, "sub_output", "out");
+
+/// UI コンポーネント（ボタン・cell_light）の `instance` を拒否する。値は読まずにエラーを返す。
+///
+/// tester と同じつもりで `instance` を書くと、無視した場合はルートのセル（新しく作られる孤立したセルを
+/// 含む）を指してしまう。インスタンスの中に置くには定義の `components` に置く。
+fn reject_ui_instance<'de, D: Deserializer<'de>>(_: D) -> Result<Option<LegacyField>, D::Error> {
+    Err(serde::de::Error::custom(
+        "UI components (buttons, cell_light) do not support 'instance'; place them in the definition's components instead",
+    ))
+}
 
 /// `defs` を、キーの重複を拒否してデシリアライズする。
 ///

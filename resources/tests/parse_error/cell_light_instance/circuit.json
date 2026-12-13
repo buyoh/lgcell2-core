@@ -1,0 +1,13 @@
+{
+  "wires": [],
+  "components": [
+    {
+      "type": "cell_light",
+      "target": [
+        0,
+        0
+      ],
+      "instance": "a"
+    }
+  ]
+}

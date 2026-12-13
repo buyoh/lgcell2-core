@@ -1,0 +1,13 @@
+{
+  "ticks": 2,
+  "cases": [
+    {
+      "name": "def_button_outputs_false_in_cli",
+      "comment": "定義の中のボタンも CLI では false を出力し、定義の出力ポートを経てルートに伝わる",
+      "expected": {
+        "1,0": false,
+        "2,0": true
+      }
+    }
+  ]
+}

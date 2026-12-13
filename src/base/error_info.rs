@@ -78,6 +78,12 @@ impl SimulationError {
             SimulationError::UnknownCell(pos) | SimulationError::SetCellWhileUpdating(pos) => {
                 info.pos = Some(*pos)
             }
+            // pos はルートの座標として扱われるので、インスタンスのローカル座標は返さない
+            SimulationError::NotInteractiveInput { instance, pos } => {
+                if instance.is_empty() {
+                    info.pos = Some(*pos)
+                }
+            }
             SimulationError::OutputLimitExceeded { .. } | SimulationError::UnknownInstance(_) => {}
         }
         info

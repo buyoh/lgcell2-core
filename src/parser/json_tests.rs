@@ -78,6 +78,7 @@ fn parse_generators_and_apply_default_loop_false() {
             assert_eq!(generator.pattern(), &[true, false]);
             assert!(!generator.is_loop());
         }
+        other => panic!("expected generator, got {other:?}"),
     }
 }
 
@@ -188,6 +189,9 @@ fn parse_sub_circuit_backward_compatible_without_subs() {
 
 // ---- 未知フィールドは無視される（spec-doc-alignment/01） ----
 
+/// 定義の `components` は以前は未知のフィールドとして無視していたが、UI コンポーネント
+/// （ui-components）で意味を持つようになったので、ここでは扱わない
+/// （定義の中の generator の拒否は resources/tests/parse_error/def_generator_component）。
 #[test]
 fn unknown_fields_are_ignored_in_every_object() {
     let with_unknown = r#"
@@ -205,7 +209,6 @@ fn unknown_fields_are_ignored_in_every_object() {
           "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "negative", "note": "w" } ],
           "in": [ [0, 0] ],
           "out": [ [1, 0] ],
-          "components": [ { "type": "generator", "target": [0, 0], "pattern": "1" } ],
           "note": "s"
         }
       },
@@ -240,7 +243,7 @@ fn unknown_fields_are_ignored_in_every_object() {
     assert_eq!(a.outputs(), b.outputs());
     // 打ち間違えた `lop` は無視され、loop は既定値 false のまま
     assert!(matches!(&a.inputs()[0], crate::circuit::Input::Generator(g) if !g.is_loop()));
-    // defs.<name> の components（定義はコンポーネントを持たない）は無視され、定義の本体は同じになる
+    // 定義の未知のフィールド（note）は無視され、定義の本体は同じになる
     assert_eq!(
         a.modules()[0].def().body().cells(),
         b.modules()[0].def().body().cells()

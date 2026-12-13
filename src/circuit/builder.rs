@@ -71,7 +71,8 @@ impl CircuitBuilder {
         )
     }
 
-    /// 定義の本体を構築する。コンポーネントは使わない（定義はコンポーネントを持たない）。
+    /// 定義の本体を構築する。コンポーネントは使わない（定義の UI コンポーネントは
+    /// `SubCircuitDef::with_components` で足す。target のセルは `add_cell` で先に加えておく）。
     pub fn build_body(self) -> Result<CircuitBody, CircuitError> {
         debug_assert!(
             self.inputs.is_empty() && self.outputs.is_empty(),

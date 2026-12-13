@@ -1,0 +1,4 @@
+{
+  "error_contains": "must have a name because the definition contains UI components",
+  "code": "unnamed-instance-with-ui-component"
+}

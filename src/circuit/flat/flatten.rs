@@ -26,6 +26,7 @@ pub fn flatten(circuit: &Circuit) -> FlatCircuit {
             parent: None,
             module_index: 0,
             def: None,
+            name: None,
         }],
         local: Vec::new(),
         local_base: vec![0],
@@ -115,6 +116,15 @@ pub fn flatten(circuit: &Circuit) -> FlatCircuit {
     for input in circuit.inputs() {
         let i = index[&CellAddr::new(InstanceId::ROOT, input.target())];
         kinds[i as usize] = FlatCellKind::External;
+    }
+    // 定義の中のボタンは、インスタンスごとに外部駆動セルになる。ボタンは定義ポートに置けないので
+    // （SubCircuitDef::with_components）、そのインスタンスのアドレスがそのまま正規アドレス
+    for (id, info) in instances.iter().enumerate() {
+        let Some(def) = &info.def else { continue };
+        for button in def.buttons() {
+            let addr = CellAddr::new(InstanceId::new(to_u32(id)), button.target());
+            kinds[index[&addr] as usize] = FlatCellKind::External;
+        }
     }
     merge_equivalent_cells(&mut kinds, &incoming_start, &incoming);
 
@@ -266,6 +276,7 @@ impl OrderBuilder<'_> {
                     parent: Some(inst),
                     module_index: to_u32(module_index),
                     def: Some(Arc::clone(def)),
+                    name: module.name().map(Into::into),
                 });
                 self.local_base.push(0); // 子の訪問の最後に決まる
                 self.children.push(Vec::new());

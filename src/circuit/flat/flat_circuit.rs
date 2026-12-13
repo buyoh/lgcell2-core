@@ -52,7 +52,7 @@ impl FlatWire {
 pub enum FlatCellKind {
     /// 入力ワイヤがあり、`Alias` でない。OR 合成で計算する。
     Computed,
-    /// 外部駆動セル（generator の target）。tick の開始時に書き込まれた値のまま。
+    /// 外部駆動セル（入力コンポーネント（generator・ボタン）の target）。tick の開始時に書き込まれた値のまま。
     External,
     /// 入力ワイヤがなく、外部駆動でもない。前 tick の値を保持する。
     Held,
@@ -127,6 +127,19 @@ impl FlatCircuit {
         let i = cells.binary_search(&addr.pos).ok()?;
         let base = self.local_base[addr.instance.index()] as usize;
         Some(self.local_index[base + i] as usize)
+    }
+
+    /// インスタンスのパス（モジュール名を `/` でつないだもの。ROOT は空文字列）を返す。
+    /// 自身か祖先に名前のないモジュールがあれば（パスで指せないので）None。
+    pub fn path_of(&self, instance: InstanceId) -> Option<String> {
+        let mut names: Vec<&str> = Vec::new();
+        let mut current = &self.instances[instance.index()];
+        while let Some(parent) = current.parent {
+            names.push(current.name.as_deref()?);
+            current = &self.instances[parent.index()];
+        }
+        names.reverse();
+        Some(names.join(PATH_SEPARATOR.encode_utf8(&mut [0; 4])))
     }
 
     /// インスタンスパス（モジュール名を `/` でつないだもの。空ならルート）からインスタンスを引く。

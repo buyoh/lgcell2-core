@@ -1,0 +1,11 @@
+{
+  "error_contains": "must not have incoming wires",
+  "code": "input-target-has-incoming-wires",
+  "sub_circuit_path": [
+    "panel"
+  ],
+  "pos": [
+    1,
+    0
+  ]
+}

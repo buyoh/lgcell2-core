@@ -84,6 +84,9 @@ sim.free();
 | `getCell(x: number, y: number): boolean \| undefined` | 指定セルの値を返す。セルがなければ `undefined` |
 | `getInstanceCell(path: string, x: number, y: number): boolean \| undefined` | インスタンスパス（例: `"adder0/ha1"`。空文字列はルート。[sub-circuit.md](sub-circuit.md#インスタンス名とインスタンスパス)）が指すインスタンスの、定義のローカル座標のセルの値を返す。値は直近に完了した tick のもの。セルがなければ `undefined`、パスがどのインスタンスも指さないなら例外（`unknown-instance`） |
 | `setCell(x: number, y: number, value: boolean): void` | 指定セルの値を設定する（入力注入用）。現在の値と前 tick の値の両方を設定する。ワイヤで駆動されるセルの値は次の tick で再計算されるが、そのセルを入力元とする遅延ワイヤは設定した値を読む（順序回路の初期状態に使える）。存在しないセルなら例外（`unknown-cell`）、tick の途中（`isUpdating`）なら例外（`set-cell-while-updating`） |
+| `setInteractiveInput(path: string, x: number, y: number, value: boolean): void` | インスタンスパス（空文字列はルート）の、定義のローカル座標のボタン（`toggle_btn` / `pulse_btn` / `push_btn`）の値を設定する。値は次の tick の開始時に対象セルへ書き込まれ、すぐには `getCell()` などに反映されない。tick の途中（`isUpdating`）でも呼べ、次の tick から効く。`pulse_btn` は書き込んだ 1 tick だけ `true` で、その後 `false` に戻る。`toggle_btn` の反転は呼び出し側で行う（現在の値は `getInteractiveInputs()`）。パスがどのインスタンスも指さないなら例外（`unknown-instance`）、ボタンでないなら例外（`not-interactive-input`） |
+| `getInteractiveInputs(): WasmInteractiveInput[]` | ボタンの一覧と現在の値（次の tick で書き込まれる値）。ルートのボタン（`components` の順）、続いて各インスタンスの定義のボタン（インスタンスパス、座標の順） |
+| `getOutputComponents(): WasmOutputComponent[]` | 出力コンポーネント（tester・cell_light）の一覧。ルートの出力（`components` の順）、続いて各インスタンスの定義の cell_light（インスタンスパス、座標の順）。cell_light の点灯状態は `getCell()` / `getInstanceCell()` で読む |
 | `free(): void` | wasm 側のメモリを解放する |
 
 ### 入力型
@@ -94,9 +97,10 @@ sim.free();
 |---|---|
 | `CircuitJson` | `wires: WireJson[]`、`components?: ComponentJson[]`、`modules?: ModuleJson[]`、`defs?: Record<string, DefJson>`。旧スキーマのフィールド（`input` / `output` / `subs` / `generators` / `testers` / `sub_circuits`）は `never` で、値が `undefined` でもキーがあればエラーになる |
 | `WireJson` | `src: [number, number]`、`dst: [number, number]`、`kind: WireKindJson`（`"positive" \| "negative"`） |
-| `ComponentJson` | `{ type: "generator"; target: [number, number]; pattern: string; loop?: boolean }` または `{ type: "tester"; target: [number, number]; expected: string; loop?: boolean; instance?: string }` |
+| `ComponentJson` | `{ type: "generator"; target: [number, number]; pattern: string; loop?: boolean }`、`{ type: "tester"; target: [number, number]; expected: string; loop?: boolean; instance?: string }`、`{ type: "toggle_btn" \| "pulse_btn" \| "push_btn"; target: [number, number] }`、`{ type: "cell_light"; target: [number, number] }` のいずれか |
+| `DefComponentJson` | `{ type: "toggle_btn" \| "pulse_btn" \| "push_btn"; target: [number, number] }` または `{ type: "cell_light"; target: [number, number] }` |
 | `ModuleJson` | `name?: string`、`def: string`、`in: [number, number][]`、`out: [number, number][]` |
-| `DefJson` | `wires: WireJson[]`、`in: [number, number][]`、`out: [number, number][]`、`modules?: ModuleJson[]` |
+| `DefJson` | `wires: WireJson[]`、`in: [number, number][]`、`out: [number, number][]`、`modules?: ModuleJson[]`、`components?: DefComponentJson[]` |
 | `WasmExpansionLimits` | `cells?: number`、`wires?: number`、`instances?: number`、`depth?: number` |
 
 tester（`type: "tester"`）も指定できますが、検証結果は WASM の出力に含まれません。
@@ -108,10 +112,12 @@ tester（`type: "tester"`）も指定できますが、検証結果は WASM の�
 | `WasmTickResult` | `tick: bigint`（完了 tick 数。`currentTick` と同じ）、`cells: WasmCellState[]` |
 | `WasmStepRunResult` | `steps_executed: number`、`ticks_completed: number`（0 または 1）、`completed: boolean` |
 | `WasmCellState` | `x: number`、`y: number`、`value: boolean` |
+| `WasmInteractiveInput` | `instance: string`（インスタンスパス。空文字列はルート）、`x: number`、`y: number`（定義のローカル座標）、`kind: "toggle_btn" \| "pulse_btn" \| "push_btn"`、`value: boolean`（次の tick で書き込まれる値。`pulse_btn` は tick の完了後 `false`） |
+| `WasmOutputComponent` | `instance: string`、`x: number`、`y: number`、`kind: "tester" \| "cell_light"` |
 
 ## エラー
 
-`simulate`、`WasmSimulator` の `constructor` / `fromJson()` / `setCell()` / `getInstanceCell()` は、失敗すると `Error` インスタンスを throw します。`message` に加えて、[構造化されたエラー情報](circuit-json.md#構造化されたエラー情報) と同じプロパティを持ちます。TypeScript では、生成される `.d.ts` がエクスポートする `WasmErrorInfo` を使い、`Error & WasmErrorInfo` として扱えます。
+`simulate`、`WasmSimulator` の `constructor` / `fromJson()` / `setCell()` / `getInstanceCell()` / `setInteractiveInput()` は、失敗すると `Error` インスタンスを throw します。`message` に加えて、[構造化されたエラー情報](circuit-json.md#構造化されたエラー情報) と同じプロパティを持ちます。TypeScript では、生成される `.d.ts` がエクスポートする `WasmErrorInfo` を使い、`Error & WasmErrorInfo` として扱えます。
 
 ```typescript
 // 生成される WasmErrorInfo
@@ -135,6 +141,6 @@ try {
 }
 ```
 
-コードの一覧は [spec/circuit-json.md の「制約とエラー」](circuit-json.md#制約とエラー) を参照してください。ほかに、シミュレーション出力 JSON の生成失敗（`output`）、`setCell()` で存在しないセルを指定した場合（`unknown-cell`）、tick の途中に `setCell()` を呼んだ場合（`set-cell-while-updating`）、`simulate` の出力が大きすぎる場合（`output-limit-exceeded`）、`getInstanceCell()` のパスがどのインスタンスも指さない場合（`unknown-instance`）があります。
+コードの一覧は [spec/circuit-json.md の「制約とエラー」](circuit-json.md#制約とエラー) を参照してください。ほかに、シミュレーション出力 JSON の生成失敗（`output`）、`setCell()` で存在しないセルを指定した場合（`unknown-cell`）、tick の途中に `setCell()` を呼んだ場合（`set-cell-while-updating`）、`simulate` の出力が大きすぎる場合（`output-limit-exceeded`）、`getInstanceCell()` / `setInteractiveInput()` のパスがどのインスタンスも指さない場合（`unknown-instance`）、`setInteractiveInput()` で指したセルがボタンでない場合（`not-interactive-input`。`pos` はパスが空のときだけ設定され、インスタンスの中を指したときは `null`）があります。
 
 型付きコンストラクタ（`new WasmSimulator(input)`）で、`input` が型定義に合わない（必須フィールドの欠落など）場合も、コード `json` のエラーになります（`line` / `column` は `null`）。

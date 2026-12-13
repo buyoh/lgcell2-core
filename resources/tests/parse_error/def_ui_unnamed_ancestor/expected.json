@@ -1,0 +1,4 @@
+{
+  "error_contains": "module of definition \"outer\" must have a name",
+  "code": "unnamed-instance-with-ui-component"
+}

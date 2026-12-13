@@ -69,6 +69,17 @@ impl CircuitBody {
             }
         }
 
+        // UI コンポーネントは（インスタンスパス, ローカル座標）で指すので、それを（中に）持つ定義の
+        // モジュールには名前が必須。has_ui_components は中のモジュールの定義から伝わるので、
+        // 祖先のモジュールにも名前が必須になる
+        for module in &modules {
+            if module.name().is_none() && module.def().has_ui_components() {
+                return Err(CircuitError::UnnamedInstanceWithUiComponent {
+                    def: module.def().name().to_string(),
+                });
+            }
+        }
+
         let mut all_module_outputs: HashSet<Pos> = HashSet::new();
         for module in &modules {
             for &pos in module.output().as_slice() {

@@ -1,0 +1,13 @@
+{
+  "ticks": 2,
+  "cases": [
+    {
+      "name": "light_does_not_change_result",
+      "comment": "ライトは表示の指定だけで、値とテスター検証に影響しない。ライトとテスターは同じセルに置ける。generator のセルにも置ける",
+      "expected": {
+        "0,0": true,
+        "1,0": false
+      }
+    }
+  ]
+}

@@ -4,14 +4,14 @@
 
 ## 概要
 
-回路 JSON（スキーマ v2）は、ワイヤ・コンポーネント（generator / tester）・モジュール・定義で構成されます。WASM の型付きコンストラクタ（`new WasmSimulator(input)`）も、同じ形の JS オブジェクトを受け取ります（[wasm-api.md](wasm-api.md)）。
+回路 JSON（スキーマ v2）は、ワイヤ・コンポーネント（generator / tester / ボタン / cell_light）・モジュール・定義で構成されます。WASM の型付きコンストラクタ（`new WasmSimulator(input)`）も、同じ形の JS オブジェクトを受け取ります（[wasm-api.md](wasm-api.md)）。
 
 セルは明示的に定義しません。次の座標から自動的に登録されます。
 
 - ワイヤの端点（`src` / `dst`）
-- generator / tester の `target`
+- コンポーネントの `target`（tester の `instance` を指定したものを除く）
 - モジュールのポート（`modules[].in` / `out`）
-- 定義の中では、定義のポート（`defs.<name>.in` / `out`）
+- 定義の中では、定義のポート（`defs.<name>.in` / `out`）と、定義の中のコンポーネントの `target`
 
 サブ回路の概念と動作は [sub-circuit.md](sub-circuit.md) を参照してください。
 
@@ -23,7 +23,9 @@
 | 定義を親回路に配置したもの | **モジュール**（インスタンス） | `modules[]` | `ModuleInstance` |
 | 定義側のポート（定義のローカル座標） | **定義ポート** | `defs.<name>.in` / `out` | `SubCircuitDef::input()` / `output()` |
 | 親側のポート（親回路の座標） | **モジュールポート** | `modules[].in` / `out` | `ModuleInstance::input()` / `output()` |
-| generator / tester | **コンポーネント** | `components[]` | `Input` / `Output` |
+| generator / tester / ボタン / cell_light | **コンポーネント** | `components[]` | `Input` / `Output` |
+| toggle_btn / pulse_btn / push_btn | **ボタン**（UI コンポーネント） | `components[]`、`defs.<name>.components[]` | `Input::Button` |
+| cell_light | **ライト**（UI コンポーネント） | `components[]`、`defs.<name>.components[]` | `Output::CellLight` |
 
 エラーコードは互換性の対象なので、v1 の名前のまま残っています。`sub-input-*` / `sub-output-*` の `sub-input` / `sub-output` は、定義ポート（`defs.<name>.in` / `out`）を指します。`sub-circuit-not-found` の `sub-circuit` は定義を指します。
 
@@ -34,7 +36,7 @@
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
 | `wires` | `Wire[]` | はい | ワイヤ定義の配列 |
-| `components` | `Component[]` | いいえ | コンポーネント（generator / tester）の配列。既定値 `[]` |
+| `components` | `Component[]` | いいえ | コンポーネント（generator / tester / ボタン / cell_light）の配列。既定値 `[]` |
 | `modules` | `Module[]` | いいえ | モジュールの配列。既定値 `[]` |
 | `defs` | `{ [name: string]: Def }` | いいえ | 定義のマップ（キー: 定義名）。既定値 `{}`。キーの重複はエラー |
 
@@ -89,6 +91,48 @@
 - `loop: false` で `t ≥ len` のときは検証しません
 - 検証結果は CLI の JSON 出力にも WASM の出力にも**含まれません**。ライブラリ API の `Simulator::run_with_verification` と、`resources/tests` のテストハーネスだけが使います
 
+#### toggle_btn / pulse_btn / push_btn（ボタン）
+
+```json
+{ "type": "toggle_btn", "target": [0, 0] }
+```
+
+| フィールド | 型 | 必須 | 説明 |
+|---|---|---|---|
+| `type` | `string` | はい | `"toggle_btn"` / `"pulse_btn"` / `"push_btn"` |
+| `target` | `[i32, i32]` | はい | 値を書き込むセル |
+
+GUI から操作する入力コンポーネントです。値は WASM API の `setInteractiveInput` で設定します（[wasm-api.md](wasm-api.md)）。
+
+| `type` | 挙動 |
+|---|---|
+| `toggle_btn` | 押す度に値が切り替わる。反転は GUI 側で行い、コアは設定された値を保持する |
+| `pulse_btn` | 設定された `true` を次の 1 tick だけ出力し、その後 `false` に戻る |
+| `push_btn` | 設定された値を、変えるまで出力する（押している間だけ `true`） |
+
+挙動:
+
+- 既定値は `false` です。CLI（`lgcell2`）にはボタンを操作する手段がないので、常に `false` を出力します
+- 設定した値は、次の tick の処理開始時に target のセルへ書き込まれます（tick の途中に設定した場合も次の tick から）。tick を挟まずに `true` → `false` と設定した場合、押下は反映されません
+- target は外部駆動セルです（generator と同じ制約）
+- 定義（`defs.<name>.components`）の中にも置けます（インスタンスごとに実体化されます）
+
+#### cell_light
+
+```json
+{ "type": "cell_light", "target": [1, 0] }
+```
+
+| フィールド | 型 | 必須 | 説明 |
+|---|---|---|---|
+| `type` | `string` | はい | `"cell_light"` |
+| `target` | `[i32, i32]` | はい | 表示するセル |
+
+挙動:
+
+- target のセルが `true` のとき点灯する、GUI 向けの表示の指定です。シミュレーションの結果とテスター検証には影響しません
+- `instance` は書けません（書くと `json` エラー。ボタンも同じ）。インスタンスの中のセルを表示するには、定義の `components` に置きます
+
 ### Module オブジェクト
 
 定義を親回路に配置したもの（モジュール）です。
@@ -108,8 +152,9 @@
 | `in` | `[i32, i32][]` | はい | 定義の入力ポート（定義のローカル座標） |
 | `out` | `[i32, i32][]` | はい | 定義の出力ポート（定義のローカル座標） |
 | `modules` | `Module[]` | いいえ | ネストしたモジュール。既定値 `[]` |
+| `components` | `DefComponent[]` | いいえ | 定義の中の UI コンポーネント（`toggle_btn` / `pulse_btn` / `push_btn` / `cell_light`）。既定値 `[]`。インスタンスごとに実体化される（[sub-circuit.md の「定義の中の UI コンポーネント」](sub-circuit.md#定義の中の-ui-コンポーネント)） |
 
-定義はコンポーネント（generator / tester）を持てません。
+定義は generator / tester を持てません（`components` に書くと `json` エラー）。定義の中に UI コンポーネントがあるなら、その定義を使うモジュールと、その祖先のモジュールすべてに `name` が必要です。
 
 ### kind の値
 
@@ -122,7 +167,7 @@
 
 - すべてのオブジェクトで、表にないフィールドは無視されます（エラーになりません）。ただし、次の「旧スキーマのフィールド」は例外です
 - **注意**: フィールド名を打ち間違えた場合も無視されます。省略可能なフィールド（`components`、`loop` など）を打ち間違えると、既定値が使われ、エラーにならないまま意図と違う動作になります
-- 定義（`defs.<name>`）に `components` を書いても無視されます
+- 以前は定義（`defs.<name>`）の `components` は無視されていましたが、UI コンポーネントを置く場所になりました。generator / tester を書くとエラーになります
 
 ### 旧スキーマ（v1）のフィールド
 
@@ -173,7 +218,7 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | `pos` | `[x, y]` または `null` | 関係するセル。下表のメッセージ形式に `<pos>` を含むエラーで設定され、ワイヤのエラーは `src` です。`sub_circuit_path` が空でなければ、最も内側の定義の座標系の値です |
 | `line` / `column` | 数値または `null` | `json` エラーの位置（serde_json の値）。`line` は 1 始まりの行、`column` は行頭からの**バイト数**で、ファイル末尾のエラーでは 0 になることがあります。JSON 文字列を入力したときだけ設定され、WASM の型付きコンストラクタ（JS オブジェクトの入力）では `null` です |
 
-シミュレーション中のエラーとして、存在しないセルを指定した場合の `unknown-cell`（`SimulationError::UnknownCell`。`pos` はそのセル）と、tick の途中（更新中）にセルの値を設定した場合の `set-cell-while-updating`（`SimulationError::SetCellWhileUpdating`。`pos` はそのセル）、WASM の `simulate` で出力が大きすぎる場合の `output-limit-exceeded`（`SimulationError::OutputLimitExceeded`。[wasm-api.md](wasm-api.md)）、インスタンスのセルの読み取り（`getInstanceCell`）でパスがどのインスタンスも指さない場合の `unknown-instance`（`SimulationError::UnknownInstance`）があります。
+シミュレーション中のエラーとして、存在しないセルを指定した場合の `unknown-cell`（`SimulationError::UnknownCell`。`pos` はそのセル）と、tick の途中（更新中）にセルの値を設定した場合の `set-cell-while-updating`（`SimulationError::SetCellWhileUpdating`。`pos` はそのセル）、WASM の `simulate` で出力が大きすぎる場合の `output-limit-exceeded`（`SimulationError::OutputLimitExceeded`。[wasm-api.md](wasm-api.md)）、インスタンスのセルの読み取り（`getInstanceCell`）やボタンの操作（`setInteractiveInput`）でパスがどのインスタンスも指さない場合の `unknown-instance`（`SimulationError::UnknownInstance`）、ボタンの操作で指したセルがボタンでない場合の `not-interactive-input`（`SimulationError::NotInteractiveInput`。`pos` は、パスが空（ルート）のときだけそのセルで、インスタンスの中を指したときはローカル座標なので `null`）があります。
 
 ### JSON の構文・スキーマ
 
@@ -181,6 +226,8 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 |---|---|---|---|
 | JSON として不正、必須フィールド（`modules[].def` など）の欠落、型の不一致 | `json` | `Json` | serde_json のメッセージ |
 | `components[].type` が未知の値、または `type` がない | `json` | `Json` | `` unknown variant `<type>`, expected ... `` / `` missing field `type` `` |
+| `defs.<name>.components[].type` が UI コンポーネント以外（generator / tester を含む） | `json` | `Json` | `` unknown variant `<type>`, expected ... `` |
+| ボタン・`cell_light` に `instance` がある | `json` | `Json` | `UI components (buttons, cell_light) do not support 'instance'; place them in the definition's components instead` |
 | `kind` が `positive` / `negative` 以外 | `json` | `Json` | `` unknown variant `<kind>`, expected `positive` or `negative` `` |
 | 旧スキーマ（v1）のフィールドがある | `json` | `Json` | `legacy schema field '<旧名>' is not supported; use '<新名>'` |
 | `defs` に同じ名前のキーが複数 | `json` | `Json` | `duplicate def name: <name>` |
@@ -194,20 +241,24 @@ serde_json が行・列番号をメッセージに付けます。未知のフィ
 | `src` と `dst` が同じ（self-loop） | `self-loop` | `SelfLoop` | `self-loop wire is not allowed: src=<pos>, dst=<pos>` |
 | 同じ `(src, dst)` のワイヤが複数（`kind` を問わない） | `duplicate-wire` | `DuplicateWire` | `duplicate wire is not allowed: src=<pos>, dst=<pos>` |
 
-### 入出力コンポーネント（generator / tester）
+### 入出力コンポーネント
+
+入力コンポーネント（generator・ボタン）と出力コンポーネント（tester・cell_light）の制約です。定義の中のボタン・cell_light は [定義の中の UI コンポーネント](#定義の中の-ui-コンポーネント) も参照してください。
 
 | 制約 | コード | エラー種別 | メッセージ形式 |
 |---|---|---|---|
-| generator target に入力ワイヤがある | `input-target-has-incoming-wires` | `InputTargetHasIncomingWires` | `input target <pos> must not have incoming wires` |
-| generator target の重複 | `duplicate-input-target` | `DuplicateInputTarget` | `duplicate input target is not allowed: <pos>` |
+| 入力コンポーネント（generator・ボタン）の target に入力ワイヤがある | `input-target-has-incoming-wires` | `InputTargetHasIncomingWires` | `input target <pos> must not have incoming wires` |
+| 入力コンポーネントの target の重複（generator とボタンの組み合わせを含む） | `duplicate-input-target` | `DuplicateInputTarget` | `duplicate input target is not allowed: <pos>` |
 | generator `pattern` が空 | `empty-generator-pattern` | `EmptyGeneratorPattern` | `generator pattern must not be empty: <pos>` |
 | generator `pattern` に `0` / `1` 以外 | `invalid-pattern-char` | `InvalidPatternChar` | `invalid pattern character: '<c>' (expected '0' or '1')` |
-| tester target の重複 | `duplicate-output-target` | `DuplicateOutputTarget` | `duplicate output target is not allowed: <pos>` |
+| 同じ種類の出力コンポーネント（tester どうし、cell_light どうし）の target の重複 | `duplicate-output-target` | `DuplicateOutputTarget` | `duplicate output target is not allowed: <pos>` |
 | tester `expected` が空 | `empty-tester-pattern` | `EmptyTesterPattern` | `tester expected pattern must not be empty: <pos>` |
 | tester `expected` に `0` / `1` / `x` 以外 | `invalid-expected-pattern-char` | `InvalidExpectedPatternChar` | `invalid expected pattern character: '<c>' (expected '0', '1', or 'x')` |
 | tester `instance` がどのインスタンスも指さない（名前のないモジュールは指せない） | `instance-not-found` | `InstanceNotFound` | `unknown instance path: "<path>"` |
 | `instance` を指定した tester の、`instance` と `target` の組の重複 | `duplicate-instance-output-target` | `DuplicateInstanceOutputTarget` | `duplicate output target is not allowed: <pos> in instance "<path>"` |
 | tester `instance` のインスタンスの定義に、`target` のセルがない | `instance-cell-not-found` | `InstanceCellNotFound` | `cell <pos> does not exist in instance "<path>"` |
+
+出力コンポーネントの重複は種類ごとに判定します。tester と cell_light は同じセルに置けます（表示しながら検証できるように）。入力と出力は別なので、generator・ボタンのセルにも cell_light を置けます。
 
 tester の重複は、`instance` と `target` の組で判定します。定義ポートのセルは親側のセルと同じセルですが、別の組（例: ルートの `(2, 0)` と、そこに入力ポートを置いたモジュールの中の `(0, 0)`）として書いた tester は重複とみなしません。`DuplicateInstanceOutputTarget` と `InstanceCellNotFound` の `<pos>` は定義のローカル座標なので、構造化されたエラー情報の `pos` には入れません（`null`）。
 
@@ -240,14 +291,24 @@ tester の重複は、`instance` と `target` の組で判定します。定義�
 | 制約 | コード | エラー種別 | メッセージ形式 |
 |---|---|---|---|
 | モジュール出力セルに入力ワイヤがある | `module-output-has-incoming-wires` | `ModuleOutputHasIncomingWires` | `module output <pos> must not have incoming wires` |
-| モジュール出力セルが generator target と重なる | `module-output-is-input-target` | `ModuleOutputIsInputTarget` | `module output <pos> must not be an input component target` |
+| モジュール出力セルが入力コンポーネント（generator・ボタン）の target と重なる | `module-output-is-input-target` | `ModuleOutputIsInputTarget` | `module output <pos> must not be an input component target` |
 | モジュール出力セルが複数モジュール間で重複 | `duplicate-module-output` | `DuplicateModuleOutput` | `duplicate module output: <pos>` |
 | 定義の `in` に定義の中から入力ワイヤがある | `sub-input-has-incoming-wires` | `SubInputHasIncomingWires` | `definition input port <pos> must not have incoming wires within the definition` |
 | モジュールの `in` または `out` が空（ポート配列が空の定義をインスタンス化した）。定義だけなら空でもよい | `module-port-empty` | `ModulePortEmpty` | `module input and output ports must both be non-empty` |
 
 ポートセルの重なりのうち、この表と帯制約（`sub-cell-outside-band`）に当たらないもの（モジュール入力の共有、モジュール出力を別のモジュールの入力にする連鎖など）は許可されます。許可・禁止の一覧は [sub-circuit.md の「ポートセルの重なり」](sub-circuit.md#ポートセルの重なり) を参照してください。
 
-`WireSrcNotFound` / `WireDstNotFound` と `PortCellNotFound`（コード `port-cell-not-found`、定義ポートのセルが定義の本体にない）は内部 API（`Circuit::from_parts`、`SubCircuitDef::new` 等）専用です。回路 JSON ではセルがワイヤ端点とポートから推論されるため発生しません。
+### 定義の中の UI コンポーネント
+
+| 制約 | コード | エラー種別 | メッセージ形式 |
+|---|---|---|---|
+| 定義の中のボタンが、定義の `in` / `out` のセルにある（cell_light は置ける） | `button-on-def-port` | `ButtonOnDefPort` | `button <pos> must not be on a definition port` |
+| UI コンポーネントを（中のモジュールも含めて）持つ定義のモジュールに `name` がない | `unnamed-instance-with-ui-component` | `UnnamedInstanceWithUiComponent` | `module of definition "<def>" must have a name because the definition contains UI components (directly or in nested modules)` |
+
+- 定義の中のボタン・cell_light にも、[入出力コンポーネント](#入出力コンポーネント) の制約（入力ワイヤ・重複・モジュールの出力ポート）が掛かります。`pos` は定義のローカル座標で、`sub_circuit_path` に定義名が入ります
+- `unnamed-instance-with-ui-component` は、名前のないモジュールを置いた本体（ルート、または定義）で報告し、`pos` は `null` です
+
+`WireSrcNotFound` / `WireDstNotFound` と `PortCellNotFound`（コード `port-cell-not-found`、定義ポートのセルが定義の本体にない）、`ComponentTargetNotFound`（コード `component-target-not-found`、定義の中の UI コンポーネントの target が定義の本体にない）は内部 API（`Circuit::from_parts`、`SubCircuitDef::new`、`SubCircuitDef::with_components` 等）専用です。回路 JSON ではセルがワイヤ端点とポートから推論されるため発生しません。
 
 ### 展開サイズの上限
 

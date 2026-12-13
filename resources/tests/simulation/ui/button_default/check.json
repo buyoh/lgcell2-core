@@ -1,0 +1,47 @@
+{
+  "ticks": 3,
+  "cases": [
+    {
+      "name": "buttons_output_false_in_cli",
+      "comment": "CLI ではボタンを操作できないので、常に既定値 false を出力する",
+      "expected": {
+        "0,0": false,
+        "1,0": false,
+        "0,1": false,
+        "1,1": false,
+        "0,2": false,
+        "1,2": true
+      }
+    },
+    {
+      "name": "button_replaced_by_generator",
+      "comment": "ケースの components でボタンを同じセルの generator に置き換えられる（入力は同じセルに 1 つ）",
+      "components": [
+        {
+          "type": "generator",
+          "target": [
+            0,
+            1
+          ],
+          "pattern": "1"
+        }
+      ],
+      "expected": {
+        "1,1": true,
+        "1,0": false
+      }
+    },
+    {
+      "name": "initial_value_of_button_cell_is_overwritten",
+      "comment": "ボタンのセルに set_cell した値は、次の tick の開始時にボタンの値で上書きされる",
+      "ticks": 1,
+      "initial": {
+        "0,0": true
+      },
+      "expected": {
+        "0,0": false,
+        "1,0": false
+      }
+    }
+  ]
+}

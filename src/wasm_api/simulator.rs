@@ -7,7 +7,10 @@ use crate::parser::schema::CircuitJson;
 use crate::simulation::{Simulator, SimulatorSimple, StepResult};
 
 use super::error::to_js_error;
-use super::types::{WasmCellState, WasmExpansionLimits, WasmStepRunResult, WasmTickResult};
+use super::types::{
+    WasmCellState, WasmExpansionLimits, WasmInteractiveInput, WasmOutputComponent,
+    WasmStepRunResult, WasmTickResult,
+};
 
 /// JavaScript から利用可能なステートフルシミュレータ。
 /// 内部に `SimulatorSimple` を保持するオパーク型。
@@ -162,6 +165,54 @@ impl WasmSimulator {
     pub fn set_cell(&mut self, x: i32, y: i32, value: bool) -> Result<(), JsValue> {
         self.try_set_cell(x, y, value)
             .map_err(|e| to_js_error(e.info()))
+    }
+
+    /// インスタンスパス `path`（空文字列はルート）の、定義のローカル座標 (x, y) のボタンの値を設定する。
+    /// 値は次の tick の開始時に対象セルへ書き込まれる（tick の途中でも呼べ、次の tick から効く）。
+    /// パスがどのインスタンスも指さないなら `unknown-instance`、ボタンでないなら
+    /// `not-interactive-input` を throw する。
+    #[wasm_bindgen(js_name = "setInteractiveInput")]
+    pub fn set_interactive_input(
+        &mut self,
+        path: &str,
+        x: i32,
+        y: i32,
+        value: bool,
+    ) -> Result<(), JsValue> {
+        self.simulator
+            .set_button(path, Pos::new(x, y), value)
+            .map_err(|e| to_js_error(e.info()))
+    }
+
+    /// ボタンの一覧と現在の値（次の tick で書き込まれる値）を返す。
+    /// ルートのボタン、続いて各インスタンスの定義のボタン。
+    #[wasm_bindgen(js_name = "getInteractiveInputs")]
+    pub fn get_interactive_inputs(&self) -> Vec<WasmInteractiveInput> {
+        self.simulator
+            .buttons()
+            .map(|b| WasmInteractiveInput {
+                instance: b.instance.to_string(),
+                x: b.target.x,
+                y: b.target.y,
+                kind: b.kind.into(),
+                value: b.value,
+            })
+            .collect()
+    }
+
+    /// 出力コンポーネント（tester・ライト）の一覧を返す。
+    /// ルートの出力、続いて各インスタンスの定義のライト。
+    #[wasm_bindgen(js_name = "getOutputComponents")]
+    pub fn get_output_components(&self) -> Vec<WasmOutputComponent> {
+        self.simulator
+            .output_components()
+            .map(|c| WasmOutputComponent {
+                instance: c.instance.to_string(),
+                x: c.target.x,
+                y: c.target.y,
+                kind: c.kind.into(),
+            })
+            .collect()
     }
 
     // ---- 内部ヘルパー ----
@@ -596,5 +647,72 @@ mod tests {
             ExpansionLimits::from(WasmExpansionLimits::default()),
             ExpansionLimits::DEFAULT
         );
+    }
+
+    /// ボタン・ライトを含む回路（ルートと、定義の中をインスタンスごと）のメタデータと、ボタンの操作。
+    /// （エラーの throw は JsValue を作るため、wasm32 以外では確かめない）
+    #[test]
+    fn interactive_inputs_and_output_components_are_listed_and_operable() {
+        use super::super::types::{WasmButtonKind, WasmOutputKind};
+
+        let mut sim = typed(json!({
+            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+            "components": [
+                { "type": "toggle_btn", "target": [0, 0] },
+                { "type": "cell_light", "target": [1, 0] },
+                { "type": "tester", "target": [1, 0], "expected": "x" }
+            ],
+            "modules": [{ "name": "p", "def": "panel", "in": [[0, 2]], "out": [[1, 2]] }],
+            "defs": {
+                "panel": {
+                    "wires": [{ "src": [1, 0], "dst": [2, 0], "kind": "positive" }],
+                    "in": [[0, 0]],
+                    "out": [[2, 0]],
+                    "components": [
+                        { "type": "pulse_btn", "target": [1, 0] },
+                        { "type": "cell_light", "target": [2, 0] }
+                    ]
+                }
+            }
+        }))
+        .unwrap();
+
+        let inputs: Vec<_> = sim
+            .get_interactive_inputs()
+            .into_iter()
+            .map(|i| (i.instance, i.x, i.y, i.kind, i.value))
+            .collect();
+        assert_eq!(
+            inputs,
+            vec![
+                (String::new(), 0, 0, WasmButtonKind::ToggleBtn, false),
+                ("p".to_string(), 1, 0, WasmButtonKind::PulseBtn, false),
+            ]
+        );
+        let outputs: Vec<_> = sim
+            .get_output_components()
+            .into_iter()
+            .map(|o| (o.instance, o.x, o.y, o.kind))
+            .collect();
+        assert_eq!(
+            outputs,
+            vec![
+                (String::new(), 1, 0, WasmOutputKind::CellLight),
+                (String::new(), 1, 0, WasmOutputKind::Tester),
+                ("p".to_string(), 2, 0, WasmOutputKind::CellLight),
+            ]
+        );
+
+        assert!(sim.set_interactive_input("", 0, 0, true).is_ok());
+        assert!(sim.set_interactive_input("p", 1, 0, true).is_ok());
+        assert!(sim.get_interactive_inputs()[0].value);
+        sim.run(1);
+        assert_eq!(sim.get_cell(1, 0), Some(true));
+        assert_eq!(sim.get_cell(1, 2), Some(true));
+        // pulse は 1 tick だけ
+        assert!(!sim.get_interactive_inputs()[1].value);
+        sim.run(1);
+        assert_eq!(sim.get_cell(1, 0), Some(true));
+        assert_eq!(sim.get_cell(1, 2), Some(false));
     }
 }

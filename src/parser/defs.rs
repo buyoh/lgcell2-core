@@ -5,9 +5,12 @@ use std::collections::{BTreeSet, BinaryHeap, HashMap};
 use std::sync::Arc;
 
 use crate::base::ParseError;
-use crate::circuit::{CircuitBuilder, ExpansionLimits, ModuleInstance, SubCircuitDef, Wire};
-use crate::parser::convert::to_positions;
-use crate::parser::schema::{DefJson, ModuleJson};
+use crate::circuit::{
+    Button, ButtonKind, CellLight, CircuitBuilder, ExpansionLimits, ModuleInstance, SubCircuitDef,
+    Wire,
+};
+use crate::parser::convert::{to_pos, to_positions};
+use crate::parser::schema::{DefComponentJson, DefJson, ModuleJson};
 
 /// 全モジュール（root と全 `defs.<name>`）の参照先の定義が存在することを検証する。
 /// トポロジカルソートの前に呼び、未定義の参照が循環エラーとして報告されるのを防ぐ。
@@ -177,12 +180,31 @@ fn build_def(
         builder.add_cell(pos);
     }
 
+    // UI コンポーネントの target は、ルートと同じく本体のセルに加える
+    let mut buttons = Vec::new();
+    let mut lights = Vec::new();
+    for component in &def_json.components {
+        let (kind, target) = match component {
+            DefComponentJson::ToggleBtn { target, .. } => (Some(ButtonKind::Toggle), target),
+            DefComponentJson::PulseBtn { target, .. } => (Some(ButtonKind::Pulse), target),
+            DefComponentJson::PushBtn { target, .. } => (Some(ButtonKind::Push), target),
+            DefComponentJson::CellLight { target, .. } => (None, target),
+        };
+        let target = to_pos(*target);
+        builder.add_cell(target);
+        match kind {
+            Some(kind) => buttons.push(Button::new(kind, target)),
+            None => lights.push(CellLight::new(target)),
+        }
+    }
+
     for module_json in &def_json.modules {
         builder.add_module(build_module(module_json, defs)?);
     }
 
     let body = builder.build_body()?;
-    let def = SubCircuitDef::new(name.to_string(), body, input, output)?;
+    let def = SubCircuitDef::new(name.to_string(), body, input, output)?
+        .with_components(buttons, lights)?;
     limits.check(&def.instantiated_size())?;
     Ok(def)
 }

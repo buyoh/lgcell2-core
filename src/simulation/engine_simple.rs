@@ -2,16 +2,19 @@ use std::sync::OnceLock;
 
 use crate::base::SimulationError;
 use crate::circuit::flat::{CellAddr, FlatCellKind, FlatCircuit, flatten};
-use crate::circuit::{Circuit, InputComponent, Pos};
+use crate::circuit::{Circuit, Input, InputComponent, Pos};
+use crate::simulation::button::{ButtonInputs, ButtonState};
 use crate::simulation::engine::{OutputFormat, Simulator, StepResult, TesterResult, TickOutput};
 use crate::simulation::output::OutputProjector;
+use crate::simulation::output_components::{OutputComponentInfo, OutputComponents};
 use crate::simulation::tester::TesterVerifier;
 
 /// 中断可能シミュレーションエンジン。
 ///
 /// 構築時に回路を `FlatCircuit`（サブ回路をインライン展開した回路）に変換し、
 /// 展開セルを 1 個ずつ（`step()`）処理する。外部 API はルートのセルだけを扱う。
-/// 出力の切り出しは `OutputProjector`、テスター検証は `TesterVerifier` に任せ、
+/// 出力の切り出しは `OutputProjector`、テスター検証は `TesterVerifier`、ボタンの値は `ButtonInputs`、
+/// 出力コンポーネントの一覧は `OutputComponents` に任せ、
 /// このエンジンは展開セルの値の計算と、tick の進行だけを持つ。
 ///
 /// tick 内の途中状態（`cell_index > 0`）を「更新中」と呼ぶ。
@@ -19,7 +22,7 @@ use crate::simulation::tester::TesterVerifier;
 /// 状態の読み取りには注意が必要。
 #[derive(Debug, Clone)]
 pub struct SimulatorSimple {
-    /// ルート回路。外部 API（circuit()、tester、generator）用。不変。
+    /// ルート回路。外部 API（circuit()、入出力コンポーネント）用。不変。
     circuit: Circuit,
     /// 展開済みの回路。不変。
     flat: FlatCircuit,
@@ -27,10 +30,15 @@ pub struct SimulatorSimple {
     prev_cell_values: Vec<bool>,
     /// 展開セルの現在の値（処理順で添字づけ）。
     cell_values: Vec<bool>,
-    /// circuit.inputs() と同じ順の、generator の target の展開セル。不変。
-    input_cells: Vec<usize>,
+    /// generator ごとの（circuit.inputs() の添字, target の展開セル）。不変。
+    /// ボタンのセルは ButtonInputs だけが書く（同じセルを 2 か所から書かない）。
+    generator_cells: Vec<(usize, usize)>,
+    /// ボタンの値と対象の展開セル（定義の中のボタンはインスタンスごと）。値は set_button で変わる。
+    buttons: ButtonInputs,
     /// テスター検証（対象の展開セルを解決済み）。不変。
     testers: TesterVerifier,
+    /// 出力コンポーネント（tester・ライト）の一覧。GUI 向け。不変。
+    output_components: OutputComponents,
     tick: u64,
     cell_index: usize,
     /// 出力キャッシュ。空なら、`last_output()` で読まれたときに直近に完了した tick の値
@@ -57,15 +65,21 @@ impl SimulatorSimple {
     pub fn with_output_format(circuit: Circuit, output_format: OutputFormat) -> Self {
         let flat = flatten(&circuit);
         let cell_count = flat.len();
-        let input_cells = circuit
+        let generator_cells = circuit
             .inputs()
             .iter()
-            .map(|input| {
-                flat.root_index(input.target())
-                    .expect("generator target must be a root cell")
+            .enumerate()
+            .filter(|(_, input)| matches!(input, Input::Generator(_)))
+            .map(|(i, input)| {
+                let cell = flat
+                    .root_index(input.target())
+                    .expect("generator target must be a root cell");
+                (i, cell)
             })
             .collect();
+        let buttons = ButtonInputs::new(circuit.inputs(), &flat);
         let testers = TesterVerifier::new(circuit.outputs(), &flat);
+        let output_components = OutputComponents::new(circuit.outputs(), &flat);
         let projector = OutputProjector::new(circuit.cells(), flat.root_cells(), &output_format);
 
         Self {
@@ -73,8 +87,10 @@ impl SimulatorSimple {
             flat,
             prev_cell_values: vec![false; cell_count],
             cell_values: vec![false; cell_count],
-            input_cells,
+            generator_cells,
+            buttons,
             testers,
+            output_components,
             tick: 0,
             cell_index: 0,
             last_output: OnceLock::new(),
@@ -105,10 +121,58 @@ impl SimulatorSimple {
             .map(|index| self.prev_cell_values[index]))
     }
 
-    fn apply_inputs(&mut self) {
-        for (input, &index) in self.circuit.inputs().iter().zip(&self.input_cells) {
-            self.cell_values[index] = input.value_at(self.tick);
+    /// インスタンスパス `path`（空ならルート）の、定義のローカル座標 `pos` のボタンの値を設定する。
+    ///
+    /// 値は次の tick の開始時（apply_inputs）に対象セルへ書き込まれる。出力キャッシュ
+    /// （last_output）とセルの値はすぐには変わらない。tick の途中（is_updating）でも呼べ、
+    /// そのときも次の tick から効く（現在の tick の apply_inputs は済んでいるため）。
+    /// `set_cell` と違い途中を拒否しないのは、値を保持するだけで、効く tick が一意に決まるため。
+    ///
+    /// パスがどのインスタンスも指さないなら `UnknownInstance`、
+    /// 指したセルがボタンでなければ（セルがない場合も）`NotInteractiveInput`。
+    pub fn set_button(&mut self, path: &str, pos: Pos, value: bool) -> Result<(), SimulationError> {
+        let instance = self
+            .flat
+            .instance_by_path(path)
+            .ok_or_else(|| SimulationError::UnknownInstance(path.to_string()))?;
+        let addr = CellAddr::new(instance, pos);
+        // 定義ポートのセルは親側の展開セルに解決される（index_of）。親側のセルのボタンを
+        // 子のローカル座標で押せないよう、解決した展開セルの正規アドレスが指定と一致する場合だけ受け付ける
+        // （ボタンは定義ポートに置けないので、ボタンの正規アドレスは自分のアドレス）
+        let found = self
+            .flat
+            .index_of(addr)
+            .filter(|&cell| self.flat.addr(cell) == addr)
+            .is_some_and(|cell| self.buttons.set(cell, value));
+        if found {
+            Ok(())
+        } else {
+            Err(SimulationError::NotInteractiveInput {
+                instance: path.to_string(),
+                pos,
+            })
         }
+    }
+
+    /// ボタンの一覧と現在の値（次の tick で書き込まれる値）。
+    /// ルートのボタン、続いて各インスタンスの定義のボタン（パス, 座標の順）。
+    pub fn buttons(&self) -> impl Iterator<Item = ButtonState<'_>> {
+        self.buttons.iter()
+    }
+
+    /// 出力コンポーネント（tester・ライト）の一覧。
+    /// ルートの出力、続いて各インスタンスの定義のライト（パス, 座標の順）。
+    pub fn output_components(&self) -> impl Iterator<Item = OutputComponentInfo<'_>> {
+        self.output_components.iter()
+    }
+
+    fn apply_inputs(&mut self) {
+        let inputs = self.circuit.inputs();
+        for &(input, cell) in &self.generator_cells {
+            self.cell_values[cell] = inputs[input].value_at(self.tick);
+        }
+        // ボタンのセルは generator のセルと重ならない（DuplicateInputTarget）
+        self.buttons.apply(&mut self.cell_values);
     }
 
     fn complete_tick(&mut self) {

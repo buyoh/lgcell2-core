@@ -123,6 +123,15 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             },
             "instance-cell-not-found",
         ),
+        (CircuitError::ButtonOnDefPort(p()), "button-on-def-port"),
+        (
+            CircuitError::ComponentTargetNotFound(p()),
+            "component-target-not-found",
+        ),
+        (
+            CircuitError::UnnamedInstanceWithUiComponent { def: "d".into() },
+            "unnamed-instance-with-ui-component",
+        ),
     ];
     let format = [
         (FormatError::InvalidPatternChar('x'), "invalid-pattern-char"),
@@ -156,6 +165,13 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
         (
             SimulationError::UnknownInstance("a".into()),
             "unknown-instance",
+        ),
+        (
+            SimulationError::NotInteractiveInput {
+                instance: String::new(),
+                pos: p(),
+            },
+            "not-interactive-input",
         ),
     ];
     let other = [(ErrorInfo::output("x").code, "output")];
@@ -236,4 +252,21 @@ fn info_serializes_pos_as_array() {
             "column": null,
         })
     );
+}
+
+/// NotInteractiveInput の pos はルート（パスが空）のときだけ。インスタンスのローカル座標は
+/// ルートの座標として扱われてしまうので返さない。
+#[test]
+fn not_interactive_input_has_pos_only_for_root() {
+    let root = SimulationError::NotInteractiveInput {
+        instance: String::new(),
+        pos: p(),
+    };
+    assert_eq!(root.info().pos, Some(p()));
+
+    let inner = SimulationError::NotInteractiveInput {
+        instance: "a".into(),
+        pos: p(),
+    };
+    assert_eq!(inner.info().pos, None);
 }

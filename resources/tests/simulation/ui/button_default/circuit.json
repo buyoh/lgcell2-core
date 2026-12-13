@@ -1,0 +1,60 @@
+{
+  "wires": [
+    {
+      "src": [
+        0,
+        0
+      ],
+      "dst": [
+        1,
+        0
+      ],
+      "kind": "positive"
+    },
+    {
+      "src": [
+        0,
+        1
+      ],
+      "dst": [
+        1,
+        1
+      ],
+      "kind": "positive"
+    },
+    {
+      "src": [
+        0,
+        2
+      ],
+      "dst": [
+        1,
+        2
+      ],
+      "kind": "negative"
+    }
+  ],
+  "components": [
+    {
+      "type": "toggle_btn",
+      "target": [
+        0,
+        0
+      ]
+    },
+    {
+      "type": "pulse_btn",
+      "target": [
+        0,
+        1
+      ]
+    },
+    {
+      "type": "push_btn",
+      "target": [
+        0,
+        2
+      ]
+    }
+  ]
+}

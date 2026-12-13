@@ -1,0 +1,7 @@
+{
+  "error_contains": "module of definition \"panel\" must have a name",
+  "code": "unnamed-instance-with-ui-component",
+  "sub_circuit_path": [
+    "outer"
+  ]
+}

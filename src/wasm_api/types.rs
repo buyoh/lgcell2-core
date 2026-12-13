@@ -37,6 +37,68 @@ impl From<WasmExpansionLimits> for crate::circuit::ExpansionLimits {
     }
 }
 
+/// ボタンの種類（回路 JSON の `type` と同じ文字列）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Tsify)]
+#[serde(rename_all = "snake_case")]
+pub enum WasmButtonKind {
+    ToggleBtn,
+    PulseBtn,
+    PushBtn,
+}
+
+impl From<crate::circuit::ButtonKind> for WasmButtonKind {
+    fn from(kind: crate::circuit::ButtonKind) -> Self {
+        match kind {
+            crate::circuit::ButtonKind::Toggle => Self::ToggleBtn,
+            crate::circuit::ButtonKind::Pulse => Self::PulseBtn,
+            crate::circuit::ButtonKind::Push => Self::PushBtn,
+        }
+    }
+}
+
+/// ボタン（インタラクティブ入力）の情報（`getInteractiveInputs`）。
+#[derive(Debug, Serialize, Tsify)]
+#[tsify(into_wasm_abi)]
+pub struct WasmInteractiveInput {
+    /// インスタンスパス。空文字列ならルート。
+    pub instance: String,
+    /// インスタンスの定義のローカル座標。
+    pub x: i32,
+    pub y: i32,
+    pub kind: WasmButtonKind,
+    /// 現在の値（次の tick で書き込まれる値）。pulse は tick の完了後 false。
+    pub value: bool,
+}
+
+/// 出力コンポーネントの種類（回路 JSON の `type` と同じ文字列）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Tsify)]
+#[serde(rename_all = "snake_case")]
+pub enum WasmOutputKind {
+    Tester,
+    CellLight,
+}
+
+impl From<crate::circuit::OutputKind> for WasmOutputKind {
+    fn from(kind: crate::circuit::OutputKind) -> Self {
+        match kind {
+            crate::circuit::OutputKind::Tester => Self::Tester,
+            crate::circuit::OutputKind::CellLight => Self::CellLight,
+        }
+    }
+}
+
+/// 出力コンポーネントの情報（`getOutputComponents`）。
+#[derive(Debug, Serialize, Tsify)]
+#[tsify(into_wasm_abi)]
+pub struct WasmOutputComponent {
+    /// インスタンスパス。空文字列ならルート（tester の `instance`、または定義の中のライトのインスタンス）。
+    pub instance: String,
+    /// インスタンスの定義のローカル座標。
+    pub x: i32,
+    pub y: i32,
+    pub kind: WasmOutputKind,
+}
+
 /// 単一セルの状態。
 #[derive(Debug, Serialize, Tsify)]
 #[tsify(into_wasm_abi)]

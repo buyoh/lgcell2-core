@@ -138,3 +138,22 @@ fn def_rejects_port_cell_missing_from_body() {
         CircuitError::PortCellNotFound(Pos { x: 1, y: 0 })
     ));
 }
+
+/// 定義の本体は構築済みで UI コンポーネントの target を加えられない。パーサは先にセルを加えるが、
+/// Rust API から本体の外の target を渡すと、検証しなければ flatten・シミュレータの解決で panic する。
+#[test]
+fn with_components_rejects_target_outside_body() {
+    use crate::circuit::{Button, ButtonKind, CellLight};
+
+    let def = Arc::try_unwrap(inverters_def(1)).expect("unique");
+    let err = def
+        .with_components(vec![Button::new(ButtonKind::Push, Pos::new(5, 5))], vec![])
+        .expect_err("must reject");
+    assert!(matches!(err, CircuitError::ComponentTargetNotFound(p) if p == Pos::new(5, 5)));
+
+    let def = Arc::try_unwrap(inverters_def(1)).expect("unique");
+    let err = def
+        .with_components(vec![], vec![CellLight::new(Pos::new(5, 5))])
+        .expect_err("must reject");
+    assert!(matches!(err, CircuitError::ComponentTargetNotFound(p) if p == Pos::new(5, 5)));
+}

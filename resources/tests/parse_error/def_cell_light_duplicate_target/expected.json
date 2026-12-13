@@ -1,0 +1,11 @@
+{
+  "error_contains": "duplicate output target",
+  "code": "duplicate-output-target",
+  "sub_circuit_path": [
+    "panel"
+  ],
+  "pos": [
+    1,
+    0
+  ]
+}
