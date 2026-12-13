@@ -115,9 +115,9 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
 
 /// ケース固有のコンポーネントを、circuit.json の components に上書きマージする。
 /// 分類・インスタンスパス・target が同じものは circuit.json 側を取り除き、ケース側を使う。
-/// 分類は、入力（generator・ボタン）なら 1 つ、出力なら種類ごと（tester・cell_light）。
-/// 入力は同じセルに 1 つしか置けないので、ケースでボタンを generator に置き換えられる。
-/// 出力は種類が違えば同じセルに置けるので、tester と cell_light は互いを置き換えない。
+/// 分類は、入力（generator・ボタン・rand_in）なら 1 つ、出力なら種類ごと（tester・cell_light・cell_color3_light）。
+/// 入力は同じセルに 1 つしか置けないので、ケースでボタン・rand_in を generator に置き換えられる。
+/// 出力は種類が違えば同じセルに置けるので、tester と表示コンポーネントは互いを置き換えない。
 /// ケース側で同じものを 2 回書いた場合は、`Circuit::try_from` が重複として拒否する。
 fn merge_case_components(circuit_json: &mut CircuitJson, case_components: Vec<ComponentJson>) {
     // tester はインスタンスの中も指せるので、インスタンスパスもキーに含める

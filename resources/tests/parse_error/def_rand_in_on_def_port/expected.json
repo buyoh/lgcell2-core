@@ -1,0 +1,11 @@
+{
+  "error_contains": "must not be on a definition port",
+  "code": "random-input-on-def-port",
+  "sub_circuit_path": [
+    "panel"
+  ],
+  "pos": [
+    0,
+    0
+  ]
+}

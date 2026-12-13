@@ -1,0 +1,42 @@
+{
+  "wires": [
+    {
+      "src": [
+        0,
+        0
+      ],
+      "dst": [
+        1,
+        0
+      ],
+      "kind": "negative"
+    }
+  ],
+  "components": [
+    {
+      "type": "cell_color3_light",
+      "target": [
+        1,
+        0
+      ]
+    },
+    {
+      "type": "tester",
+      "target": [
+        1,
+        0
+      ],
+      "expected": "1",
+      "loop": true
+    },
+    {
+      "type": "tester",
+      "target": [
+        2,
+        0
+      ],
+      "expected": "0",
+      "loop": true
+    }
+  ]
+}

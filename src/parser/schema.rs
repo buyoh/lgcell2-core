@@ -13,7 +13,7 @@ use serde::{Deserialize, Deserializer};
 #[cfg_attr(feature = "wasm", derive(tsify_next::Tsify), tsify(hashmap_as_object))]
 pub struct CircuitJson {
     pub wires: Vec<WireJson>,
-    /// generator / tester / ボタン（toggle_btn・pulse_btn・push_btn）/ cell_light。
+    /// generator / tester / ボタン（toggle_btn・pulse_btn・push_btn）/ rand_in / cell_light / cell_color3_light。
     #[serde(default)]
     pub components: Vec<ComponentJson>,
     #[serde(default)]
@@ -99,7 +99,7 @@ pub struct DefJson {
     /// ネストしたモジュール。
     #[serde(default)]
     pub modules: Vec<ModuleJson>,
-    /// 定義の中の UI コンポーネント（ボタン・cell_light）。インスタンスごとに実体化される。
+    /// 定義の中の UI コンポーネント（ボタン・rand_in・cell_light・cell_color3_light）。インスタンスごとに実体化される。
     #[serde(default)]
     pub components: Vec<DefComponentJson>,
 
@@ -184,6 +184,23 @@ pub enum ComponentJson {
         #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
         unsupported_instance: Option<LegacyField>,
     },
+    /// tick ごとに true / false を等確率で出力するランダム入力。値はシミュレータのシードで決まる。
+    RandIn {
+        target: [i32; 2],
+        /// UI コンポーネントは `instance` を持たない（`reject_ui_instance`）。
+        #[serde(default, rename = "instance", deserialize_with = "reject_ui_instance")]
+        #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+        unsupported_instance: Option<LegacyField>,
+    },
+    /// 3 端子（R = target、G = 右、B = 下）の値を 8 色で表示する 2×2 のライト（右下は端子のないマス）。
+    CellColor3Light {
+        /// 左上の座標（R 端子）。
+        target: [i32; 2],
+        /// UI コンポーネントは `instance` を持たない（`reject_ui_instance`）。
+        #[serde(default, rename = "instance", deserialize_with = "reject_ui_instance")]
+        #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+        unsupported_instance: Option<LegacyField>,
+    },
 }
 
 impl ComponentJson {
@@ -195,7 +212,9 @@ impl ComponentJson {
             | ComponentJson::ToggleBtn { target, .. }
             | ComponentJson::PulseBtn { target, .. }
             | ComponentJson::PushBtn { target, .. }
-            | ComponentJson::CellLight { target, .. } => *target,
+            | ComponentJson::CellLight { target, .. }
+            | ComponentJson::RandIn { target, .. }
+            | ComponentJson::CellColor3Light { target, .. } => *target,
         }
     }
 
@@ -207,18 +226,24 @@ impl ComponentJson {
             | ComponentJson::ToggleBtn { .. }
             | ComponentJson::PulseBtn { .. }
             | ComponentJson::PushBtn { .. }
-            | ComponentJson::CellLight { .. } => "",
+            | ComponentJson::CellLight { .. }
+            | ComponentJson::RandIn { .. }
+            | ComponentJson::CellColor3Light { .. } => "",
         }
     }
 
-    /// 入力コンポーネント（generator・ボタン）なら true、出力（tester・cell_light）なら false。
+    /// 入力コンポーネント（generator・ボタン・rand_in）なら true、
+    /// 出力（tester・cell_light・cell_color3_light）なら false。
     pub fn is_input(&self) -> bool {
         match self {
             ComponentJson::Generator { .. }
             | ComponentJson::ToggleBtn { .. }
             | ComponentJson::PulseBtn { .. }
-            | ComponentJson::PushBtn { .. } => true,
-            ComponentJson::Tester { .. } | ComponentJson::CellLight { .. } => false,
+            | ComponentJson::PushBtn { .. }
+            | ComponentJson::RandIn { .. } => true,
+            ComponentJson::Tester { .. }
+            | ComponentJson::CellLight { .. }
+            | ComponentJson::CellColor3Light { .. } => false,
         }
     }
 }
@@ -253,6 +278,23 @@ pub enum DefComponentJson {
         unsupported_instance: Option<LegacyField>,
     },
     CellLight {
+        target: [i32; 2],
+        /// UI コンポーネントは `instance` を持たない（`reject_ui_instance`）。
+        #[serde(default, rename = "instance", deserialize_with = "reject_ui_instance")]
+        #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+        unsupported_instance: Option<LegacyField>,
+    },
+    /// tick ごとに true / false を等確率で出力するランダム入力。値はシミュレータのシードで決まる。
+    RandIn {
+        target: [i32; 2],
+        /// UI コンポーネントは `instance` を持たない（`reject_ui_instance`）。
+        #[serde(default, rename = "instance", deserialize_with = "reject_ui_instance")]
+        #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+        unsupported_instance: Option<LegacyField>,
+    },
+    /// 3 端子（R = target、G = 右、B = 下）の値を 8 色で表示する 2×2 のライト（右下は端子のないマス）。
+    CellColor3Light {
+        /// 左上の座標（R 端子）。
         target: [i32; 2],
         /// UI コンポーネントは `instance` を持たない（`reject_ui_instance`）。
         #[serde(default, rename = "instance", deserialize_with = "reject_ui_instance")]
@@ -298,13 +340,13 @@ legacy_field_rejector!(reject_module_output, "output", "out");
 legacy_field_rejector!(reject_sub_input, "sub_input", "in");
 legacy_field_rejector!(reject_sub_output, "sub_output", "out");
 
-/// UI コンポーネント（ボタン・cell_light）の `instance` を拒否する。値は読まずにエラーを返す。
+/// UI コンポーネント（ボタン・rand_in・cell_light・cell_color3_light）の `instance` を拒否する。値は読まずにエラーを返す。
 ///
 /// tester と同じつもりで `instance` を書くと、無視した場合はルートのセル（新しく作られる孤立したセルを
 /// 含む）を指してしまう。インスタンスの中に置くには定義の `components` に置く。
 fn reject_ui_instance<'de, D: Deserializer<'de>>(_: D) -> Result<Option<LegacyField>, D::Error> {
     Err(serde::de::Error::custom(
-        "UI components (buttons, cell_light) do not support 'instance'; place them in the definition's components instead",
+        "UI components (buttons, rand_in, cell_light, cell_color3_light) do not support 'instance'; place them in the definition's components instead",
     ))
 }
 

@@ -490,3 +490,144 @@ tests:
     type: parse_error
     path: parse_error/def_ui_unnamed_module_in_def
     comment: "定義の中の、UI コンポーネントを持つ定義のモジュールに名前がない（その定義の中で報告）"
+
+  # === UI コンポーネント（rand_in・cell_color3_light。docs-ai/task/more-ui-components） ===
+  - name: ui_rand_in_invariant
+    type: simulation
+    path: simulation/ui/rand_in_invariant
+    comment: "rand_in の値によらない不変条件（r OR NOT r は常に true）。ケースで generator に置き換えられる"
+
+  - name: ui_def_rand_in
+    type: simulation
+    path: simulation/ui/def_rand_in
+    comment: "定義の中の rand_in でも同じ不変条件"
+
+  - name: ui_color_light_no_effect
+    type: simulation
+    path: simulation/ui/color_light_no_effect
+    comment: "cell_color3_light は値とテスター検証に影響しない。端子のセルを作り、端子に tester を置ける"
+
+  - name: ui_def_color_light
+    type: simulation
+    path: simulation/ui/def_color_light
+    comment: "定義の中の cell_color3_light（R 端子が定義ポート）"
+
+  - name: validation_rand_in_incoming
+    type: parse_error
+    path: parse_error/rand_in_incoming
+    comment: "rand_in のセルに入力ワイヤがある"
+
+  - name: validation_rand_in_generator_duplicate_target
+    type: parse_error
+    path: parse_error/rand_in_generator_duplicate_target
+    comment: "rand_in と generator が同じセル"
+
+  - name: validation_rand_in_module_output
+    type: parse_error
+    path: parse_error/rand_in_module_output
+    comment: "rand_in がモジュールの出力ポートにある"
+
+  - name: validation_rand_in_instance
+    type: parse_error
+    path: parse_error/rand_in_instance
+    comment: "rand_in の instance は拒否する"
+
+  - name: validation_def_rand_in_on_def_port
+    type: parse_error
+    path: parse_error/def_rand_in_on_def_port
+    comment: "定義の中の rand_in が定義ポートにある"
+
+  - name: validation_def_rand_in_unnamed_module
+    type: parse_error
+    path: parse_error/def_rand_in_unnamed_module
+    comment: "rand_in を持つ定義のモジュールに名前がない"
+
+  - name: validation_def_rand_in_outside_band
+    type: parse_error
+    path: parse_error/def_rand_in_outside_band
+    comment: "定義の中の rand_in が出力ポートより後ろ（帯制約）"
+
+  - name: validation_color_light_duplicate_target
+    type: parse_error
+    path: parse_error/color_light_duplicate_target
+    comment: "cell_color3_light どうしが同じ左上"
+
+  - name: validation_color_light_overlap
+    type: parse_error
+    path: parse_error/color_light_overlap
+    comment: "2 つの cell_color3_light が端子のマスを共有する"
+
+  - name: validation_color_light_cell_light_overlap
+    type: parse_error
+    path: parse_error/color_light_cell_light_overlap
+    comment: "cell_light が cell_color3_light の端子にある"
+
+  - name: validation_color_light_blank_occupied_wire
+    type: parse_error
+    path: parse_error/color_light_blank_occupied_wire
+    comment: "cell_color3_light の右下にワイヤのセルがある"
+
+  - name: validation_color_light_blank_occupied_module_port
+    type: parse_error
+    path: parse_error/color_light_blank_occupied_module_port
+    comment: "cell_color3_light の右下にモジュールのポートがある"
+
+  - name: validation_color_light_blank_occupied_tester
+    type: parse_error
+    path: parse_error/color_light_blank_occupied_tester
+    comment: "cell_color3_light の右下にルートの tester がある（tester の target はセルになる）"
+
+  - name: validation_color_light_blank_occupied_cell_light
+    type: parse_error
+    path: parse_error/color_light_blank_occupied_cell_light
+    comment: "cell_color3_light の右下に cell_light がある"
+
+  - name: validation_color_light_blank_occupied_color_light
+    type: parse_error
+    path: parse_error/color_light_blank_occupied_color_light
+    comment: "cell_color3_light の右下に別の cell_color3_light の端子がある"
+
+  - name: validation_color_light_blank_occupied_color_light_reversed
+    type: parse_error
+    path: parse_error/color_light_blank_occupied_color_light_reversed
+    comment: "上と同じ配置を逆の順に書いても、右下の検査が先に当たる（走査の順によらない）"
+
+  - name: validation_color_light_cell_light_overlap_reversed
+    type: parse_error
+    path: parse_error/color_light_cell_light_overlap_reversed
+    comment: "cell_light を cell_color3_light より前に書いても、端子との重なりを検出する"
+
+  - name: validation_color_light_out_of_range_x
+    type: parse_error
+    path: parse_error/color_light_out_of_range_x
+    comment: "cell_color3_light の左上の x が i32::MAX（右のマスが作れない）"
+
+  - name: validation_color_light_out_of_range_y
+    type: parse_error
+    path: parse_error/color_light_out_of_range_y
+    comment: "cell_color3_light の左上の y が i32::MAX（下のマスが作れない）"
+
+  - name: validation_color_light_instance
+    type: parse_error
+    path: parse_error/color_light_instance
+    comment: "cell_color3_light の instance は拒否する"
+
+  - name: validation_def_color_light_blank_occupied
+    type: parse_error
+    path: parse_error/def_color_light_blank_occupied
+    comment: "定義の中の cell_color3_light の右下にセルがある"
+
+  - name: validation_def_color_light_cell_light_overlap
+    type: parse_error
+    path: parse_error/def_color_light_cell_light_overlap
+    comment: "定義の中で cell_light が cell_color3_light の端子にある"
+
+  - name: validation_def_color_light_outside_band
+    type: parse_error
+    path: parse_error/def_color_light_outside_band
+    comment: "定義の中の cell_color3_light の G 端子が出力ポートより後ろ（帯制約）"
+
+  - name: validation_def_color_light_out_of_range
+    type: parse_error
+    path: parse_error/def_color_light_out_of_range
+    comment: "定義の中の cell_color3_light の左上の x が i32::MAX（sub_circuit_path に定義名）"

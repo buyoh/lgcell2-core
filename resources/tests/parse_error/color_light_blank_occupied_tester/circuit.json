@@ -1,0 +1,20 @@
+{
+  "wires": [],
+  "components": [
+    {
+      "type": "cell_color3_light",
+      "target": [
+        0,
+        0
+      ]
+    },
+    {
+      "type": "tester",
+      "target": [
+        1,
+        1
+      ],
+      "expected": "x"
+    }
+  ]
+}

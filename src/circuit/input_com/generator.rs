@@ -57,10 +57,6 @@ impl InputComponent for Generator {
     fn target(&self) -> Pos {
         self.target()
     }
-
-    fn value_at(&self, tick: u64) -> bool {
-        self.value_at(tick)
-    }
 }
 
 #[cfg(test)]

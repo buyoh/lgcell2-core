@@ -1,0 +1,11 @@
+{
+  "error_contains": "display components must not overlap",
+  "code": "display-footprint-overlap",
+  "sub_circuit_path": [
+    "panel"
+  ],
+  "pos": [
+    1,
+    1
+  ]
+}

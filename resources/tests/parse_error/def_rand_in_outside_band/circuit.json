@@ -1,0 +1,59 @@
+{
+  "wires": [],
+  "modules": [
+    {
+      "name": "p",
+      "def": "panel",
+      "in": [
+        [
+          0,
+          0
+        ]
+      ],
+      "out": [
+        [
+          1,
+          0
+        ]
+      ]
+    }
+  ],
+  "defs": {
+    "panel": {
+      "wires": [
+        {
+          "src": [
+            1,
+            0
+          ],
+          "dst": [
+            2,
+            0
+          ],
+          "kind": "positive"
+        }
+      ],
+      "in": [
+        [
+          0,
+          0
+        ]
+      ],
+      "out": [
+        [
+          2,
+          0
+        ]
+      ],
+      "components": [
+        {
+          "type": "rand_in",
+          "target": [
+            3,
+            0
+          ]
+        }
+      ]
+    }
+  }
+}

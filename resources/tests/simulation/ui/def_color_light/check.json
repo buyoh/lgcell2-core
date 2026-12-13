@@ -1,0 +1,13 @@
+{
+  "ticks": 3,
+  "cases": [
+    {
+      "name": "def_color_light_does_not_change_result",
+      "comment": "定義の中の cell_color3_light（R 端子は定義の入力ポート、B 端子は作られたセル）は値に影響しない",
+      "expected": {
+        "0,0": false,
+        "1,0": true
+      }
+    }
+  ]
+}

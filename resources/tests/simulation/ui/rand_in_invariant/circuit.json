@@ -1,0 +1,66 @@
+{
+  "wires": [
+    {
+      "src": [
+        0,
+        0
+      ],
+      "dst": [
+        1,
+        0
+      ],
+      "kind": "positive"
+    },
+    {
+      "src": [
+        0,
+        0
+      ],
+      "dst": [
+        1,
+        1
+      ],
+      "kind": "negative"
+    },
+    {
+      "src": [
+        1,
+        0
+      ],
+      "dst": [
+        2,
+        0
+      ],
+      "kind": "positive"
+    },
+    {
+      "src": [
+        1,
+        1
+      ],
+      "dst": [
+        2,
+        0
+      ],
+      "kind": "positive"
+    }
+  ],
+  "components": [
+    {
+      "type": "rand_in",
+      "target": [
+        0,
+        0
+      ]
+    },
+    {
+      "type": "tester",
+      "target": [
+        2,
+        0
+      ],
+      "expected": "1",
+      "loop": true
+    }
+  ]
+}

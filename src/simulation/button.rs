@@ -58,7 +58,7 @@ impl ButtonInputs {
                     instance: String::new(),
                     target: button.target(),
                 }),
-                Input::Generator(_) => None,
+                Input::Generator(_) | Input::Random(_) => None,
             })
             .collect();
         let root_count = slots.len();

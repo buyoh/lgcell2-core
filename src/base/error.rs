@@ -128,6 +128,22 @@ pub enum CircuitError {
         "module of definition {def:?} must have a name because the definition contains UI components (directly or in nested modules)"
     )]
     UnnamedInstanceWithUiComponent { def: String },
+
+    /// 定義の中の rand_in が、定義の入力ポート・出力ポートのセルにある。
+    #[error("rand_in {0} must not be on a definition port")]
+    RandomInputOnDefPort(crate::base::Pos),
+
+    /// cell_color3_light の左上の x または y が `i32::MAX`（右・下のマスの座標が作れない）。
+    #[error("cell_color3_light at {0} is out of range: its right and bottom cells must fit in i32")]
+    ColorLightOutOfRange(crate::base::Pos),
+
+    /// 表示コンポーネント（cell_light・cell_color3_light）の占有マスが重なる。pos は重なったマス。
+    #[error("display components must not overlap: {0}")]
+    DisplayFootprintOverlap(crate::base::Pos),
+
+    /// cell_color3_light の右下（端子のないマス）にセルがある。pos は右下のマス。
+    #[error("cell {0} must be empty because it is the blank cell of a cell_color3_light")]
+    ColorLightBlankOccupied(crate::base::Pos),
 }
 
 /// 展開サイズの上限を超えた項目（`CircuitError::ExpansionLimitExceeded` 用）。
@@ -294,6 +310,10 @@ impl CircuitError {
             CircuitError::UnnamedInstanceWithUiComponent { .. } => {
                 "unnamed-instance-with-ui-component"
             }
+            CircuitError::RandomInputOnDefPort(_) => "random-input-on-def-port",
+            CircuitError::ColorLightOutOfRange(_) => "color-light-out-of-range",
+            CircuitError::DisplayFootprintOverlap(_) => "display-footprint-overlap",
+            CircuitError::ColorLightBlankOccupied(_) => "color-light-blank-occupied",
         }
     }
 }
@@ -323,7 +343,11 @@ impl CircuitError {
             | CircuitError::SubCellOutsideBand(pos)
             | CircuitError::PortCellNotFound(pos)
             | CircuitError::ButtonOnDefPort(pos)
-            | CircuitError::ComponentTargetNotFound(pos) => Some(*pos),
+            | CircuitError::ComponentTargetNotFound(pos)
+            | CircuitError::RandomInputOnDefPort(pos)
+            | CircuitError::ColorLightOutOfRange(pos)
+            | CircuitError::DisplayFootprintOverlap(pos)
+            | CircuitError::ColorLightBlankOccupied(pos) => Some(*pos),
             CircuitError::ModuleOutputBeforeInput { .. }
             | CircuitError::SubInputCountMismatch { .. }
             | CircuitError::SubOutputCountMismatch { .. }

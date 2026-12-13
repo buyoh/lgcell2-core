@@ -1023,3 +1023,118 @@ fn nested_def_buttons_are_addressed_by_path() {
         Err(SimulationError::NotInteractiveInput { .. })
     ));
 }
+
+// ---- rand_in（docs-ai/task/more-ui-components/02-rand-in.md） ----
+
+/// rand_in の期待値（random_bits の関数で直接計算する）。
+fn expected_random_bit(seed: u64, instance: &str, target: Pos, tick: u64) -> bool {
+    use crate::simulation::random_bits::{random_bit, stream_id, stream_key};
+    random_bit(stream_key(seed, stream_id(instance, target)), tick)
+}
+
+fn rand_in_circuit() -> Circuit {
+    crate::parser::json::parse_circuit_json(
+        r#"{
+          "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "positive" } ],
+          "components": [ { "type": "rand_in", "target": [0, 0] } ],
+          "modules": [
+            { "name": "a", "def": "noise", "in": [[0, 2]], "out": [[1, 2]] },
+            { "name": "b", "def": "noise", "in": [[0, 4]], "out": [[1, 4]] }
+          ],
+          "defs": {
+            "noise": {
+              "wires": [ { "src": [1, 0], "dst": [2, 0], "kind": "positive" } ],
+              "in": [[0, 0]], "out": [[2, 0]],
+              "components": [ { "type": "rand_in", "target": [1, 0] } ]
+            }
+          }
+        }"#,
+    )
+    .expect("valid circuit")
+}
+
+/// rand_in のセルの値は、tick ごとに random_bit(stream_key(seed, stream_id(パス, 座標)), tick)。
+/// 定義の中の rand_in はインスタンスごとに別のパスの系列になる。
+#[test]
+fn rand_in_writes_random_bit_of_each_stream() {
+    use crate::simulation::DEFAULT_RANDOM_SEED;
+    let mut sim = SimulatorSimple::new(rand_in_circuit());
+    assert_eq!(sim.random_seed(), DEFAULT_RANDOM_SEED);
+    let (root, inner) = (Pos::new(0, 0), Pos::new(1, 0));
+    let mut differs = false;
+    for tick in 0..64 {
+        sim.tick();
+        let seed = DEFAULT_RANDOM_SEED;
+        assert_eq!(
+            output_cell(&sim, root),
+            Some(expected_random_bit(seed, "", root, tick))
+        );
+        let a = sim.instance_cell("a", inner).unwrap().unwrap();
+        let b = sim.instance_cell("b", inner).unwrap().unwrap();
+        assert_eq!(a, expected_random_bit(seed, "a", inner, tick));
+        assert_eq!(b, expected_random_bit(seed, "b", inner, tick));
+        differs |= a != b;
+    }
+    assert!(differs, "instances must have different streams");
+}
+
+/// set_random_seed は次の tick から効く。tick の途中で呼んでも、その tick の値は変わらない。
+#[test]
+fn set_random_seed_takes_effect_from_next_tick() {
+    let target = Pos::new(0, 0);
+    let mut sim = SimulatorSimple::new(rand_in_circuit());
+    sim.tick();
+
+    // tick 1 の途中で変える
+    assert_eq!(sim.step(), StepResult::Continue);
+    sim.set_random_seed(42);
+    assert_eq!(sim.random_seed(), 42);
+    while sim.step() == StepResult::Continue {}
+    assert_eq!(
+        output_cell(&sim, target),
+        Some(expected_random_bit(0, "", target, 1))
+    );
+
+    for tick in 2..34 {
+        sim.tick();
+        assert_eq!(
+            output_cell(&sim, target),
+            Some(expected_random_bit(42, "", target, tick))
+        );
+    }
+}
+
+/// 同じシードの 2 つのシミュレータと、clone したものは同じ値になる。
+#[test]
+fn rand_in_is_reproducible_with_same_seed_and_clone() {
+    let mut a = SimulatorSimple::new(rand_in_circuit());
+    let mut b = SimulatorSimple::new(rand_in_circuit());
+    a.set_random_seed(7);
+    b.set_random_seed(7);
+    a.run(5);
+    b.run(5);
+    let mut c = a.clone();
+    for _ in 0..32 {
+        a.tick();
+        b.tick();
+        c.tick();
+        assert_eq!(a.last_output().cells, b.last_output().cells);
+        assert_eq!(a.last_output().cells, c.last_output().cells);
+        assert_eq!(
+            a.instance_cell("b", Pos::new(1, 0)).ok(),
+            c.instance_cell("b", Pos::new(1, 0)).ok()
+        );
+    }
+}
+
+/// rand_in は操作できる入力ではないので、ボタンの一覧に含めず、set_button も受け付けない。
+#[test]
+fn rand_in_is_not_an_interactive_input() {
+    use crate::base::SimulationError;
+    let mut sim = SimulatorSimple::new(rand_in_circuit());
+    assert_eq!(sim.buttons().count(), 0);
+    assert!(matches!(
+        sim.set_button("", Pos::new(0, 0), true),
+        Err(SimulationError::NotInteractiveInput { .. })
+    ));
+}

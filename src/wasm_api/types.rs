@@ -76,6 +76,8 @@ pub struct WasmInteractiveInput {
 pub enum WasmOutputKind {
     Tester,
     CellLight,
+    /// 3 bit カラーライト。座標は左上（R 端子）。
+    CellColor3Light,
 }
 
 impl From<crate::circuit::OutputKind> for WasmOutputKind {
@@ -83,6 +85,7 @@ impl From<crate::circuit::OutputKind> for WasmOutputKind {
         match kind {
             crate::circuit::OutputKind::Tester => Self::Tester,
             crate::circuit::OutputKind::CellLight => Self::CellLight,
+            crate::circuit::OutputKind::CellColor3Light => Self::CellColor3Light,
         }
     }
 }
@@ -91,9 +94,9 @@ impl From<crate::circuit::OutputKind> for WasmOutputKind {
 #[derive(Debug, Serialize, Tsify)]
 #[tsify(into_wasm_abi)]
 pub struct WasmOutputComponent {
-    /// インスタンスパス。空文字列ならルート（tester の `instance`、または定義の中のライトのインスタンス）。
+    /// インスタンスパス。空文字列ならルート（tester の `instance`、または定義の中の表示コンポーネントのインスタンス）。
     pub instance: String,
-    /// インスタンスの定義のローカル座標。
+    /// インスタンスの定義のローカル座標。cell_color3_light は左上（R 端子）。
     pub x: i32,
     pub y: i32,
     pub kind: WasmOutputKind,

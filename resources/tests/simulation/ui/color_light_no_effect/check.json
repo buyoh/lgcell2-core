@@ -1,0 +1,25 @@
+{
+  "ticks": 3,
+  "cases": [
+    {
+      "name": "color_light_does_not_change_result",
+      "comment": "R 端子はワイヤの先、G・B 端子は cell_color3_light が作るセル（false）。R・G に tester を置ける",
+      "expected": {
+        "0,0": false,
+        "1,0": true,
+        "2,0": false,
+        "1,1": false
+      }
+    },
+    {
+      "name": "initial_value_of_created_terminal_is_kept",
+      "comment": "端子として作られたセルは保持セル（Held）で、初期値を保つ",
+      "initial": {
+        "1,1": true
+      },
+      "expected": {
+        "1,1": true
+      }
+    }
+  ]
+}

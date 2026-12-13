@@ -1,0 +1,11 @@
+{
+  "error_contains": "blank cell of a cell_color3_light",
+  "code": "color-light-blank-occupied",
+  "sub_circuit_path": [
+    "panel"
+  ],
+  "pos": [
+    2,
+    1
+  ]
+}

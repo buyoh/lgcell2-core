@@ -1,7 +1,7 @@
 use std::collections::{BTreeSet, HashSet};
 
 use crate::base::CircuitError;
-use crate::circuit::component_check::check_input_targets;
+use crate::circuit::component_check::{check_display_footprints, check_input_targets};
 use crate::circuit::{
     CircuitBody, ExpansionLimits, Input, InputComponent, ModuleInstance, Output, OutputComponent,
     OutputKind, Pos, Wire,
@@ -10,7 +10,8 @@ use crate::circuit::{
 /// 実行できるルート回路。`CircuitBody`（セル・ワイヤ・モジュール）に入出力コンポーネントを加えたもの。
 /// 構築後は不変。全セルの初期値は 0 (false) 固定。
 ///
-/// 構築時に、コンポーネントの制約と、展開サイズの上限（`ExpansionLimits::DEFAULT`）を検証する。
+/// 構築時に、コンポーネントの制約（入力の target・出力の重複・表示コンポーネントの占有マス）と、
+/// 展開サイズの上限（`ExpansionLimits::DEFAULT`）を検証する。
 /// 構築の入口は `from_parts` と `CircuitBuilder`（ワイヤからセルを推論する）の 2 つ。
 #[derive(Debug, Clone)]
 pub struct Circuit {
@@ -30,13 +31,8 @@ impl Circuit {
         modules: Vec<ModuleInstance>,
     ) -> Result<Self, CircuitError> {
         cells.extend(inputs.iter().map(|i| i.target()));
-        // インスタンスの中を観測する Output の target は、そのインスタンスの定義のセルなので加えない
-        cells.extend(
-            outputs
-                .iter()
-                .filter(|o| o.instance().is_empty())
-                .map(|o| o.target()),
-        );
+        // インスタンスの中を観測する Output の target は、そのインスタンスの定義のセルなので加えない（Output::cells）
+        cells.extend(outputs.iter().flat_map(Output::cells));
         let body = CircuitBody::new(cells, wires, modules)?;
 
         check_input_targets(&body, inputs.iter().map(|i| i.target()))?;
@@ -69,6 +65,18 @@ impl Circuit {
                 });
             }
         }
+        // 表示コンポーネントはルートのセルだけを指す（instance を持たない）
+        check_display_footprints(
+            &body,
+            outputs.iter().filter_map(|output| match output {
+                Output::CellLight(light) => Some(light.target()),
+                Output::Tester(_) | Output::CellColor3Light(_) => None,
+            }),
+            outputs.iter().filter_map(|output| match output {
+                Output::CellColor3Light(light) => Some(light),
+                Output::Tester(_) | Output::CellLight(_) => None,
+            }),
+        )?;
 
         ExpansionLimits::DEFAULT.check(body.expanded())?;
 

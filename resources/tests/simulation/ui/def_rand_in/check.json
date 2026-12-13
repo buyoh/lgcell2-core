@@ -1,0 +1,12 @@
+{
+  "ticks": 64,
+  "cases": [
+    {
+      "name": "def_r_or_not_r_is_always_true",
+      "comment": "定義の中の rand_in でも r OR NOT r は常に true",
+      "expected": {
+        "1,0": true
+      }
+    }
+  ]
+}

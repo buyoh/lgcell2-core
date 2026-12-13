@@ -1,0 +1,120 @@
+{
+  "wires": [],
+  "components": [
+    {
+      "type": "generator",
+      "target": [
+        0,
+        0
+      ],
+      "pattern": "0"
+    },
+    {
+      "type": "tester",
+      "target": [
+        1,
+        0
+      ],
+      "expected": "1",
+      "loop": true
+    },
+    {
+      "type": "tester",
+      "instance": "p",
+      "target": [
+        1,
+        0
+      ],
+      "expected": "1",
+      "loop": true
+    },
+    {
+      "type": "tester",
+      "instance": "p",
+      "target": [
+        0,
+        1
+      ],
+      "expected": "0",
+      "loop": true
+    }
+  ],
+  "modules": [
+    {
+      "name": "p",
+      "def": "panel",
+      "in": [
+        [
+          0,
+          0
+        ]
+      ],
+      "out": [
+        [
+          1,
+          0
+        ]
+      ]
+    }
+  ],
+  "defs": {
+    "panel": {
+      "wires": [
+        {
+          "src": [
+            0,
+            0
+          ],
+          "dst": [
+            1,
+            0
+          ],
+          "kind": "negative"
+        },
+        {
+          "src": [
+            1,
+            0
+          ],
+          "dst": [
+            2,
+            0
+          ],
+          "kind": "positive"
+        },
+        {
+          "src": [
+            2,
+            0
+          ],
+          "dst": [
+            3,
+            0
+          ],
+          "kind": "positive"
+        }
+      ],
+      "in": [
+        [
+          0,
+          0
+        ]
+      ],
+      "out": [
+        [
+          3,
+          0
+        ]
+      ],
+      "components": [
+        {
+          "type": "cell_color3_light",
+          "target": [
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  }
+}

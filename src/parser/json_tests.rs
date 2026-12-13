@@ -335,3 +335,30 @@ fn ten_thousand_level_chain_reports_depth_limit_instead_of_overflow() {
     assert_eq!(info.code, "nesting-depth-limit-exceeded");
     assert_eq!(info.sub_circuit_path, vec!["c64".to_string()]);
 }
+
+/// rand_in / cell_color3_light の instance は拒否する（ルートと定義の両方）。メッセージに種類の名前を含む。
+/// `type` の文字列（`cell_color3_light`。serde の snake_case は数字の前に `_` を入れない）も確かめる。
+#[test]
+fn new_ui_components_reject_instance() {
+    for ty in ["rand_in", "cell_color3_light"] {
+        let root = format!(
+            r#"{{ "wires": [], "components": [ {{ "type": "{ty}", "target": [0, 0], "instance": "a" }} ] }}"#
+        );
+        let def = format!(
+            r#"{{ "wires": [], "defs": {{ "d": {{ "wires": [], "in": [], "out": [],
+              "components": [ {{ "type": "{ty}", "target": [0, 0], "instance": "a" }} ] }} }} }}"#
+        );
+        for input in [root, def] {
+            let err = parse_circuit_json(&input).expect_err("instance must be rejected");
+            assert_eq!(err.code(), "json", "{err}");
+            let message = err.to_string();
+            assert!(message.contains("do not support 'instance'"), "{message}");
+            assert!(message.contains(ty), "{message}");
+        }
+
+        let ok = format!(
+            r#"{{ "wires": [], "components": [ {{ "type": "{ty}", "target": [0, 0] }} ] }}"#
+        );
+        assert!(parse_circuit_json(&ok).is_ok(), "{ty} must be accepted");
+    }
+}

@@ -1,0 +1,12 @@
+{
+  "wires": [],
+  "components": [
+    {
+      "type": "cell_color3_light",
+      "target": [
+        0,
+        2147483647
+      ]
+    }
+  ]
+}

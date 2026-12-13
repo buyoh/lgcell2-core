@@ -1,0 +1,8 @@
+{
+  "error_contains": "display components must not overlap",
+  "code": "display-footprint-overlap",
+  "pos": [
+    1,
+    0
+  ]
+}

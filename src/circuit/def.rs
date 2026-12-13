@@ -1,16 +1,56 @@
 use std::collections::HashSet;
 
 use crate::base::CircuitError;
-use crate::circuit::component_check::check_input_targets;
+use crate::circuit::component_check::{check_display_footprints, check_input_targets};
 use crate::circuit::{
-    Button, CellLight, CircuitBody, ExpandedSize, ExpansionLimits, PortColumn, Pos,
+    Button, CellColor3Light, CellLight, CircuitBody, ExpandedSize, ExpansionLimits, PortColumn,
+    Pos, RandomInput,
 };
+
+/// 定義の中の UI コンポーネント（定義のローカル座標）。インスタンスごとに実体化する。
+#[derive(Debug, Default)]
+pub struct DefComponents {
+    pub buttons: Vec<Button>,
+    pub random_inputs: Vec<RandomInput>,
+    pub lights: Vec<CellLight>,
+    pub color_lights: Vec<CellColor3Light>,
+}
+
+impl DefComponents {
+    /// 本体のセルである必要があるマス（ボタン・rand_in・cell_light の target、cell_color3_light の 3 端子。
+    /// cell_color3_light の右下は含まない）。パーサはこれを本体のセルに加え、`with_components` は検証する。
+    pub fn cells(&self) -> impl Iterator<Item = Pos> + '_ {
+        self.input_targets()
+            .chain(self.lights.iter().map(CellLight::target))
+            .chain(
+                self.color_lights
+                    .iter()
+                    .flat_map(CellColor3Light::terminals),
+            )
+    }
+
+    /// 外部駆動セルになる target（ボタン・rand_in）。
+    pub fn input_targets(&self) -> impl Iterator<Item = Pos> + '_ {
+        self.buttons
+            .iter()
+            .map(Button::target)
+            .chain(self.random_inputs.iter().map(RandomInput::target))
+    }
+
+    /// UI コンポーネントが 1 つもないか。
+    pub fn is_empty(&self) -> bool {
+        self.buttons.is_empty()
+            && self.random_inputs.is_empty()
+            && self.lights.is_empty()
+            && self.color_lights.is_empty()
+    }
+}
 
 /// サブ回路定義（再利用できる回路テンプレート）。構築後は不変で、インスタンス間で Arc により共有する。
 ///
 /// 構築時に、定義ポートの制約・帯制約・展開サイズの上限（`ExpansionLimits::DEFAULT`）を検証する。
 ///
-/// UI コンポーネント（ボタン・ライト）は `with_components` で足す。インスタンスごとに実体化され、
+/// UI コンポーネント（ボタン・rand_in・cell_light・cell_color3_light）は `with_components` で足す。インスタンスごとに実体化され、
 /// 外部からは（インスタンスパス, 定義のローカル座標）で指す（docs-ai/done-task/ui-components/sub-circuit-placement.md）。
 #[derive(Debug)]
 pub struct SubCircuitDef {
@@ -21,10 +61,8 @@ pub struct SubCircuitDef {
     input: PortColumn,
     /// 定義の出力ポート（定義ローカル座標）。
     output: PortColumn,
-    /// 定義の中のボタン（定義のローカル座標）。インスタンスごとに実体化する。
-    buttons: Vec<Button>,
-    /// 定義の中のライト（定義のローカル座標）。インスタンスごとに実体化する。
-    lights: Vec<CellLight>,
+    /// 定義の中の UI コンポーネント（定義のローカル座標）。インスタンスごとに実体化する。
+    components: DefComponents,
     /// この定義か、中のモジュールの定義（再帰的に）に UI コンポーネントがあるか。
     /// あれば、この定義のモジュールには名前が必須（`CircuitBody::new` が検証する）。
     has_ui_components: bool,
@@ -69,8 +107,7 @@ impl SubCircuitDef {
             body,
             input,
             output,
-            buttons: Vec::new(),
-            lights: Vec::new(),
+            components: DefComponents::default(),
             has_ui_components,
         };
 
@@ -111,51 +148,64 @@ impl SubCircuitDef {
         Ok(())
     }
 
-    /// UI コンポーネント（ボタン・ライト）を足す。target は本体のセルであること。
+    /// UI コンポーネントを足す。target（cell_color3_light は 3 端子）は本体のセルであること。
     ///
-    /// ルートの `Circuit::from_parts` と同じ入力の制約（入力ワイヤ・重複・モジュールの出力ポート）に加え、
-    /// ボタンは定義ポートに置けない（入力ポートは親側のセルと、出力ポートは親のモジュールの出力ポートと
-    /// 同じ展開セルなので、二重に駆動される）。ライトは値を読むだけなので、ポートにも置ける。
+    /// 検証（順に。最初の違反を返す）:
+    /// 1. 全コンポーネントのセルが本体のセル（`ComponentTargetNotFound`）
+    /// 2. ボタン・rand_in が定義ポートにない（`ButtonOnDefPort` / `RandomInputOnDefPort`）。
+    ///    入力ポートは親側のセルと、出力ポートは親のモジュールの出力ポートと同じ展開セルなので、二重に駆動される。
+    ///    cell_light・cell_color3_light は値を読むだけなので、ポートにも置ける
+    /// 3. ルートの `Circuit::from_parts` と同じ入力の制約（入力ワイヤ・重複・モジュールの出力ポート）
+    /// 4. cell_light の target・cell_color3_light の左上の重複（`DuplicateOutputTarget`）
+    /// 5. 表示コンポーネントの占有マス（`check_display_footprints`）
+    ///
     /// target は本体のセルなので、`new` で済ませた帯制約・展開サイズの検証はやり直さない。
     ///
     /// 1 つの定義に 1 回だけ呼ぶ（2 回目は前回の UI コンポーネントを置き換える。重複の検証は 1 回の呼び出しの中だけ）。
-    pub fn with_components(
-        mut self,
-        buttons: Vec<Button>,
-        lights: Vec<CellLight>,
-    ) -> Result<Self, CircuitError> {
+    pub fn with_components(mut self, components: DefComponents) -> Result<Self, CircuitError> {
         debug_assert!(
-            self.buttons.is_empty() && self.lights.is_empty(),
+            self.components.is_empty(),
             "with_components() must be called at most once"
         );
+        let DefComponents {
+            buttons,
+            random_inputs,
+            lights,
+            color_lights,
+        } = &components;
         // 本体は構築済みで target を加えられないので、本体の外の target を拒否する
         // （拒否しないと flatten やシミュレータの対象セルの解決で panic する）
-        let targets = buttons
-            .iter()
-            .map(Button::target)
-            .chain(lights.iter().map(CellLight::target));
-        for target in targets {
-            if !self.body.contains_cell(target) {
-                return Err(CircuitError::ComponentTargetNotFound(target));
-            }
+        if let Some(cell) = components.cells().find(|&c| !self.body.contains_cell(c)) {
+            return Err(CircuitError::ComponentTargetNotFound(cell));
         }
-        for button in &buttons {
-            let target = button.target();
-            if self.input.contains(target) || self.output.contains(target) {
-                return Err(CircuitError::ButtonOnDefPort(target));
-            }
+        let on_port = |target: Pos| self.input.contains(target) || self.output.contains(target);
+        if let Some(button) = buttons.iter().find(|b| on_port(b.target())) {
+            return Err(CircuitError::ButtonOnDefPort(button.target()));
         }
-        check_input_targets(&self.body, buttons.iter().map(Button::target))?;
+        if let Some(random) = random_inputs.iter().find(|r| on_port(r.target())) {
+            return Err(CircuitError::RandomInputOnDefPort(random.target()));
+        }
+        check_input_targets(&self.body, components.input_targets())?;
         let mut light_targets: HashSet<Pos> = HashSet::new();
-        for light in &lights {
-            if !light_targets.insert(light.target()) {
-                return Err(CircuitError::DuplicateOutputTarget(light.target()));
+        for target in lights.iter().map(CellLight::target) {
+            if !light_targets.insert(target) {
+                return Err(CircuitError::DuplicateOutputTarget(target));
             }
         }
+        let mut color_light_origins: HashSet<Pos> = HashSet::new();
+        for origin in color_lights.iter().map(CellColor3Light::origin) {
+            if !color_light_origins.insert(origin) {
+                return Err(CircuitError::DuplicateOutputTarget(origin));
+            }
+        }
+        check_display_footprints(
+            &self.body,
+            lights.iter().map(CellLight::target),
+            color_lights,
+        )?;
 
-        self.has_ui_components |= !buttons.is_empty() || !lights.is_empty();
-        self.buttons = buttons;
-        self.lights = lights;
+        self.has_ui_components |= !components.is_empty();
+        self.components = components;
         Ok(self)
     }
 
@@ -163,14 +213,29 @@ impl SubCircuitDef {
         &self.name
     }
 
-    /// 定義の中のボタン（定義のローカル座標）。
-    pub fn buttons(&self) -> &[Button] {
-        &self.buttons
+    /// 定義の中の外部駆動セルになる target（ボタン・rand_in。定義のローカル座標）。
+    pub fn input_targets(&self) -> impl Iterator<Item = Pos> + '_ {
+        self.components.input_targets()
     }
 
-    /// 定義の中のライト（定義のローカル座標）。
+    /// 定義の中のボタン（定義のローカル座標）。
+    pub fn buttons(&self) -> &[Button] {
+        &self.components.buttons
+    }
+
+    /// 定義の中の rand_in（定義のローカル座標）。
+    pub fn random_inputs(&self) -> &[RandomInput] {
+        &self.components.random_inputs
+    }
+
+    /// 定義の中の cell_light（定義のローカル座標）。
     pub fn lights(&self) -> &[CellLight] {
-        &self.lights
+        &self.components.lights
+    }
+
+    /// 定義の中の cell_color3_light（定義のローカル座標）。
+    pub fn color_lights(&self) -> &[CellColor3Light] {
+        &self.components.color_lights
     }
 
     /// この定義か、中のモジュールの定義（再帰的に）に UI コンポーネントがあるか。

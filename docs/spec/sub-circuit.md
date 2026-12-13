@@ -166,12 +166,12 @@ y が 1 ずつ連続すること（列の間を空けないこと）は、どの
 
 ### 定義の中の UI コンポーネント
 
-ボタン（`toggle_btn` / `pulse_btn` / `push_btn`）と `cell_light` は、定義の `components` にも置けます（[circuit-json.md](circuit-json.md#def-オブジェクトdefsname)）。
+ボタン（`toggle_btn` / `pulse_btn` / `push_btn`）・`rand_in`・`cell_light`・`cell_color3_light` は、定義の `components` にも置けます（[circuit-json.md](circuit-json.md#def-オブジェクトdefsname)）。
 
-- 定義の中の UI コンポーネントは、その定義を使うモジュール（インスタンス）ごとに 1 つずつ実体化されます。ボタンの値もインスタンスごとに独立します（上の「状態の独立性」と同じ）。同じ表示器を何個置いても、定義は 1 つで済みます
-- 外部からは（インスタンスパス, 定義のローカル座標）で指します。WASM の `getInteractiveInputs()` / `getOutputComponents()` は、インスタンスごとにパス付きで返します
+- 定義の中の UI コンポーネントは、その定義を使うモジュール（インスタンス）ごとに 1 つずつ実体化されます。ボタンの値もインスタンスごとに独立します（上の「状態の独立性」と同じ）。rand_in の値の系列もインスタンスごとに別になります（インスタンスパスで決まるため）。同じ表示器を何個置いても、定義は 1 つで済みます
+- 外部からは（インスタンスパス, 定義のローカル座標）で指します。WASM の `getInteractiveInputs()` / `getOutputComponents()` は、インスタンスごとにパス付きで返します（rand_in はどちらにも含まれません）
 - 定義の中に UI コンポーネントがあるなら、その定義を使うモジュールと、その祖先のモジュールすべてに `name` が必要です（`unnamed-instance-with-ui-component`）。名前のないモジュールはパスで指せないためです
-- ボタンは定義の `in` / `out` のセルに置けません（`button-on-def-port`）。入力ポートは親側のセル（親が駆動する）と、出力ポートは親のモジュールの出力ポートと同じセルなので、二重に駆動されるためです。cell_light は値を読むだけなので、ポートにも置けます
+- ボタン・rand_in は定義の `in` / `out` のセルに置けません（`button-on-def-port` / `random-input-on-def-port`）。入力ポートは親側のセル（親が駆動する）と、出力ポートは親のモジュールの出力ポートと同じセルなので、二重に駆動されるためです。cell_light・cell_color3_light の端子は値を読むだけなので、ポートにも置けます
 
 ### 外部 API とサブ回路
 

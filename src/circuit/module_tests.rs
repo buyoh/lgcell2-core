@@ -105,17 +105,45 @@ fn def_rejects_port_cell_missing_from_body() {
 /// Rust API から本体の外の target を渡すと、検証しなければ flatten・シミュレータの解決で panic する。
 #[test]
 fn with_components_rejects_target_outside_body() {
-    use crate::circuit::{Button, ButtonKind, CellLight};
+    use crate::circuit::{
+        Button, ButtonKind, CellColor3Light, CellLight, DefComponents, RandomInput,
+    };
 
-    let def = Arc::try_unwrap(inverters_def(1)).expect("unique");
-    let err = def
-        .with_components(vec![Button::new(ButtonKind::Push, Pos::new(5, 5))], vec![])
-        .expect_err("must reject");
-    assert!(matches!(err, CircuitError::ComponentTargetNotFound(p) if p == Pos::new(5, 5)));
+    let reject = |components: DefComponents| {
+        Arc::try_unwrap(inverters_def(1))
+            .expect("unique")
+            .with_components(components)
+            .expect_err("must reject")
+    };
+    let outside = Pos::new(5, 5);
+    let cases = [
+        DefComponents {
+            buttons: vec![Button::new(ButtonKind::Push, outside)],
+            ..Default::default()
+        },
+        DefComponents {
+            random_inputs: vec![RandomInput::new(outside)],
+            ..Default::default()
+        },
+        DefComponents {
+            lights: vec![CellLight::new(outside)],
+            ..Default::default()
+        },
+        DefComponents {
+            color_lights: vec![CellColor3Light::new(outside).unwrap()],
+            ..Default::default()
+        },
+    ];
+    for components in cases {
+        let err = reject(components);
+        assert!(matches!(err, CircuitError::ComponentTargetNotFound(p) if p == outside));
+    }
 
-    let def = Arc::try_unwrap(inverters_def(1)).expect("unique");
-    let err = def
-        .with_components(vec![], vec![CellLight::new(Pos::new(5, 5))])
-        .expect_err("must reject");
-    assert!(matches!(err, CircuitError::ComponentTargetNotFound(p) if p == Pos::new(5, 5)));
+    // cell_color3_light は 3 端子すべてが本体のセルであること（左上 (0, 0) は入力ポートだが、G 端子 (1, 0) は
+    // 出力ポート、B 端子 (0, 1) は本体にない）
+    let err = reject(DefComponents {
+        color_lights: vec![CellColor3Light::new(Pos::new(0, 0)).unwrap()],
+        ..Default::default()
+    });
+    assert!(matches!(err, CircuitError::ComponentTargetNotFound(p) if p == Pos::new(0, 1)));
 }

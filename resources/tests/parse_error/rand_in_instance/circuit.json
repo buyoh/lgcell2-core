@@ -1,0 +1,13 @@
+{
+  "wires": [],
+  "components": [
+    {
+      "type": "rand_in",
+      "target": [
+        0,
+        0
+      ],
+      "instance": "a"
+    }
+  ]
+}

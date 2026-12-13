@@ -1,0 +1,54 @@
+{
+  "ticks": 64,
+  "cases": [
+    {
+      "name": "r_or_not_r_is_always_true",
+      "comment": "rand_in の値によらず (2,0) = r OR NOT r は常に true",
+      "expected": {
+        "2,0": true
+      }
+    },
+    {
+      "name": "rand_in_replaced_by_generator",
+      "comment": "ケースで rand_in を generator に置き換えられる",
+      "components": [
+        {
+          "type": "generator",
+          "target": [
+            0,
+            0
+          ],
+          "pattern": "0"
+        }
+      ],
+      "expected": {
+        "0,0": false,
+        "1,0": false,
+        "1,1": true,
+        "2,0": true
+      }
+    },
+    {
+      "name": "initial_value_of_rand_in_cell_is_overwritten",
+      "comment": "set_cell で rand_in のセルに書いた値は次の tick の開始時に上書きされる（generator に置き換えて値を固定して確かめる）",
+      "initial": {
+        "0,0": true
+      },
+      "components": [
+        {
+          "type": "generator",
+          "target": [
+            0,
+            0
+          ],
+          "pattern": "0"
+        }
+      ],
+      "ticks": 1,
+      "expected": {
+        "0,0": false,
+        "1,0": false
+      }
+    }
+  ]
+}

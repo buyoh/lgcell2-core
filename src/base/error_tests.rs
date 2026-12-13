@@ -132,6 +132,22 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             CircuitError::UnnamedInstanceWithUiComponent { def: "d".into() },
             "unnamed-instance-with-ui-component",
         ),
+        (
+            CircuitError::RandomInputOnDefPort(p()),
+            "random-input-on-def-port",
+        ),
+        (
+            CircuitError::ColorLightOutOfRange(p()),
+            "color-light-out-of-range",
+        ),
+        (
+            CircuitError::DisplayFootprintOverlap(p()),
+            "display-footprint-overlap",
+        ),
+        (
+            CircuitError::ColorLightBlankOccupied(p()),
+            "color-light-blank-occupied",
+        ),
     ];
     let format = [
         (FormatError::InvalidPatternChar('x'), "invalid-pattern-char"),

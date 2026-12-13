@@ -215,8 +215,9 @@ impl WasmSimulator {
             .collect()
     }
 
-    /// 出力コンポーネント（tester・ライト）の一覧を返す。
-    /// ルートの出力、続いて各インスタンスの定義のライト。
+    /// 出力コンポーネント（tester・cell_light・cell_color3_light）の一覧を返す。
+    /// ルートの出力、続いて各インスタンスの定義の表示コンポーネント（パス, 座標の順）。
+    /// cell_color3_light の座標は左上（R 端子）。
     #[wasm_bindgen(js_name = "getOutputComponents")]
     pub fn get_output_components(&self) -> Vec<WasmOutputComponent> {
         self.simulator
@@ -228,6 +229,19 @@ impl WasmSimulator {
                 kind: c.kind.into(),
             })
             .collect()
+    }
+
+    /// rand_in のシードを設定する（JavaScript `BigInt`）。次の tick の開始時から効く
+    /// （tick の途中でも呼べ、次の tick から効く）。既定値は 0。
+    #[wasm_bindgen(js_name = "setRandomSeed")]
+    pub fn set_random_seed(&mut self, seed: u64) {
+        self.simulator.set_random_seed(seed);
+    }
+
+    /// rand_in の現在のシードを返す（JavaScript `BigInt`。0〜2^64−1）。
+    #[wasm_bindgen(js_name = "getRandomSeed")]
+    pub fn get_random_seed(&self) -> u64 {
+        self.simulator.random_seed()
     }
 }
 
@@ -576,5 +590,74 @@ mod tests {
         sim.run(1);
         assert_eq!(sim.get_cell(1, 0), Some(true));
         assert_eq!(sim.get_cell(1, 2), Some(false));
+    }
+
+    /// getRandomSeed の既定値は 0。setRandomSeed の値が読め、次の tick の rand_in の値になる。
+    #[test]
+    fn random_seed_is_settable_and_drives_rand_in() {
+        use crate::circuit::Pos;
+        use crate::simulation::random_bits::{random_bit, stream_id, stream_key};
+
+        let mut sim = typed(json!({
+            "wires": [],
+            "components": [{ "type": "rand_in", "target": [0, 0] }]
+        }))
+        .unwrap();
+        assert_eq!(sim.get_random_seed(), 0);
+        sim.set_random_seed(u64::MAX);
+        assert_eq!(sim.get_random_seed(), u64::MAX);
+
+        let key = stream_key(u64::MAX, stream_id("", Pos::new(0, 0)));
+        for tick in 0..32 {
+            sim.run(1);
+            assert_eq!(sim.get_cell(0, 0), Some(random_bit(key, tick)));
+        }
+    }
+
+    /// getOutputComponents は cell_color3_light を kind `cell_color3_light`・左上の座標で返す。
+    /// インスタンスの cell_light と cell_color3_light は（パス, 座標）の順に並ぶ。
+    #[test]
+    fn output_components_include_color_lights() {
+        use super::super::types::WasmOutputKind;
+
+        let sim = typed(json!({
+            "wires": [],
+            "components": [{ "type": "cell_color3_light", "target": [4, 0] }],
+            "modules": [{ "name": "p", "def": "panel", "in": [[0, 0]], "out": [[1, 0]] }],
+            "defs": {
+                "panel": {
+                    "wires": [],
+                    "in": [[0, 0]],
+                    "out": [[5, 0]],
+                    "components": [
+                        { "type": "cell_light", "target": [3, 0] },
+                        { "type": "cell_color3_light", "target": [1, 0] }
+                    ]
+                }
+            }
+        }))
+        .unwrap();
+        let outputs: Vec<_> = sim
+            .get_output_components()
+            .into_iter()
+            .map(|o| (o.instance, o.x, o.y, o.kind))
+            .collect();
+        assert_eq!(
+            outputs,
+            vec![
+                (String::new(), 4, 0, WasmOutputKind::CellColor3Light),
+                ("p".to_string(), 1, 0, WasmOutputKind::CellColor3Light),
+                ("p".to_string(), 3, 0, WasmOutputKind::CellLight),
+            ]
+        );
+        // ルートの 3 端子はセルになり、右下はならない
+        for (x, y) in [(4, 0), (5, 0), (4, 1)] {
+            assert_eq!(sim.get_cell(x, y), Some(false), "({x}, {y})");
+        }
+        assert_eq!(sim.get_cell(5, 1), None);
+        assert_eq!(
+            serde_json::to_value(WasmOutputKind::CellColor3Light).unwrap(),
+            json!("cell_color3_light")
+        );
     }
 }

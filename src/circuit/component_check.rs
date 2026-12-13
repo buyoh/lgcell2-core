@@ -3,9 +3,9 @@
 use std::collections::HashSet;
 
 use crate::base::CircuitError;
-use crate::circuit::{CircuitBody, Pos};
+use crate::circuit::{CellColor3Light, CircuitBody, Pos};
 
-/// 入力コンポーネント（generator・ボタン）の target の制約を検証し、target の集合を返す。
+/// 入力コンポーネント（generator・ボタン・rand_in）の target の制約を検証し、target の集合を返す。
 ///
 /// - target に入力ワイヤがない（外部駆動セルなので、ワイヤで駆動できない）
 /// - target が重複しない
@@ -34,4 +34,40 @@ pub(crate) fn check_input_targets(
         }
     }
     Ok(seen)
+}
+
+/// 表示コンポーネント（cell_light・cell_color3_light）の占有マスを検証する。
+///
+/// - cell_color3_light の右下のマスに、body のセルがない（`ColorLightBlankOccupied`）
+/// - 表示コンポーネントの占有マスが重ならない（`DisplayFootprintOverlap`）。
+///   cell_light は target の 1 マス、cell_color3_light は 4 マスを占める
+///
+/// cell_light どうし・cell_color3_light どうしの同じ target の重複は、呼び出し側で
+/// `DuplicateOutputTarget` として先に検出しておくこと（既存のエラーを保つ）。
+///
+/// 端子・cell_light の target はすべて body のセルなので、ほかの表示コンポーネントが右下に重なる場合は、
+/// 走査の順によらず右下の検査（`ColorLightBlankOccupied`）が先に当たる。
+pub(crate) fn check_display_footprints<'a>(
+    body: &CircuitBody,
+    lights: impl IntoIterator<Item = Pos>,
+    color_lights: impl IntoIterator<Item = &'a CellColor3Light>,
+) -> Result<(), CircuitError> {
+    let mut occupied: HashSet<Pos> = HashSet::new();
+    for light in color_lights {
+        let blank = light.blank();
+        if body.contains_cell(blank) {
+            return Err(CircuitError::ColorLightBlankOccupied(blank));
+        }
+        for pos in light.footprint() {
+            if !occupied.insert(pos) {
+                return Err(CircuitError::DisplayFootprintOverlap(pos));
+            }
+        }
+    }
+    for target in lights {
+        if occupied.contains(&target) {
+            return Err(CircuitError::DisplayFootprintOverlap(target));
+        }
+    }
+    Ok(())
 }

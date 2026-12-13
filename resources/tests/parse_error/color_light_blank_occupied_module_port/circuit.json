@@ -1,0 +1,58 @@
+{
+  "wires": [],
+  "components": [
+    {
+      "type": "cell_color3_light",
+      "target": [
+        0,
+        0
+      ]
+    }
+  ],
+  "modules": [
+    {
+      "def": "inverter",
+      "in": [
+        [
+          1,
+          1
+        ]
+      ],
+      "out": [
+        [
+          2,
+          1
+        ]
+      ]
+    }
+  ],
+  "defs": {
+    "inverter": {
+      "wires": [
+        {
+          "src": [
+            0,
+            0
+          ],
+          "dst": [
+            1,
+            0
+          ],
+          "kind": "negative"
+        }
+      ],
+      "in": [
+        [
+          0,
+          0
+        ]
+      ],
+      "out": [
+        [
+          1,
+          0
+        ]
+      ]
+    }
+  }
+}

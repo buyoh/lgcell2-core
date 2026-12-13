@@ -2,11 +2,12 @@ use std::sync::OnceLock;
 
 use crate::base::SimulationError;
 use crate::circuit::flat::{CellAddr, FlatCellKind, FlatCircuit, flatten};
-use crate::circuit::{Circuit, Input, InputComponent, Pos};
+use crate::circuit::{Circuit, Generator, Input, Pos};
 use crate::simulation::button::{ButtonInputs, ButtonState};
 use crate::simulation::engine::{OutputFormat, Simulator, StepResult, TesterResult, TickOutput};
 use crate::simulation::output::OutputProjector;
 use crate::simulation::output_components::{OutputComponentInfo, OutputComponents};
+use crate::simulation::random::RandomInputs;
 use crate::simulation::tester::TesterVerifier;
 
 /// 中断可能シミュレーションエンジン。
@@ -14,7 +15,7 @@ use crate::simulation::tester::TesterVerifier;
 /// 構築時に回路を `FlatCircuit`（サブ回路をインライン展開した回路）に変換し、
 /// 展開セルを 1 個ずつ（`step()`）処理する。外部 API はルートのセルだけを扱う。
 /// 出力の切り出しは `OutputProjector`、テスター検証は `TesterVerifier`、ボタンの値は `ButtonInputs`、
-/// 出力コンポーネントの一覧は `OutputComponents` に任せ、
+/// rand_in の値は `RandomInputs`、出力コンポーネントの一覧は `OutputComponents` に任せ、
 /// このエンジンは展開セルの値の計算と、tick の進行だけを持つ。
 ///
 /// tick 内の途中状態（`cell_index > 0`）を「更新中」と呼ぶ。
@@ -30,11 +31,14 @@ pub struct SimulatorSimple {
     prev_cell_values: Vec<bool>,
     /// 展開セルの現在の値（処理順で添字づけ）。
     cell_values: Vec<bool>,
-    /// generator ごとの（circuit.inputs() の添字, target の展開セル）。不変。
-    /// ボタンのセルは ButtonInputs だけが書く（同じセルを 2 か所から書かない）。
-    generator_cells: Vec<(usize, usize)>,
+    /// generator ごとの（generator, target の展開セル）。不変。
+    /// tick ごとの分岐をなくすため、`circuit.inputs()` の添字ではなく generator を複製して持つ。
+    /// ボタン・rand_in のセルは ButtonInputs・RandomInputs だけが書く（同じセルを 2 か所から書かない）。
+    generator_cells: Vec<(Generator, usize)>,
     /// ボタンの値と対象の展開セル（定義の中のボタンはインスタンスごと）。値は set_button で変わる。
     buttons: ButtonInputs,
+    /// rand_in の対象の展開セルとシード（定義の中の rand_in はインスタンスごと）。シードは set_random_seed で変わる。
+    random: RandomInputs,
     /// テスター検証（対象の展開セルを解決済み）。不変。
     testers: TesterVerifier,
     /// 出力コンポーネント（tester・ライト）の一覧。GUI 向け。不変。
@@ -65,16 +69,19 @@ impl SimulatorSimple {
         let generator_cells = circuit
             .inputs()
             .iter()
-            .enumerate()
-            .filter(|(_, input)| matches!(input, Input::Generator(_)))
-            .map(|(i, input)| {
+            .filter_map(|input| match input {
+                Input::Generator(generator) => Some(generator),
+                Input::Button(_) | Input::Random(_) => None,
+            })
+            .map(|generator| {
                 let cell = flat
-                    .root_index(input.target())
+                    .root_index(generator.target())
                     .expect("generator target must be a root cell");
-                (i, cell)
+                (generator.clone(), cell)
             })
             .collect();
         let buttons = ButtonInputs::new(circuit.inputs(), &flat);
+        let random = RandomInputs::new(circuit.inputs(), &flat);
         let testers = TesterVerifier::new(circuit.outputs(), &flat);
         let output_components = OutputComponents::new(circuit.outputs(), &flat);
         let projector = OutputProjector::new(circuit.cells(), flat.root_cells(), &output_format);
@@ -86,6 +93,7 @@ impl SimulatorSimple {
             cell_values: vec![false; cell_count],
             generator_cells,
             buttons,
+            random,
             testers,
             output_components,
             tick: 0,
@@ -156,19 +164,31 @@ impl SimulatorSimple {
         self.buttons.iter()
     }
 
-    /// 出力コンポーネント（tester・ライト）の一覧。
-    /// ルートの出力、続いて各インスタンスの定義のライト（パス, 座標の順）。
+    /// 出力コンポーネント（tester・cell_light・cell_color3_light）の一覧。
+    /// ルートの出力、続いて各インスタンスの定義の表示コンポーネント（パス, 座標の順）。
     pub fn output_components(&self) -> impl Iterator<Item = OutputComponentInfo<'_>> {
         self.output_components.iter()
     }
 
+    /// rand_in のシードを設定する。次の tick の開始時（apply_inputs）から効く。
+    /// tick の途中（is_updating）でも呼べ、そのときも次の tick から効く（現在の tick の apply_inputs は済んでいるため）。
+    /// 完了した tick の値・出力キャッシュは変わらない。
+    pub fn set_random_seed(&mut self, seed: u64) {
+        self.random.set_seed(seed);
+    }
+
+    /// rand_in の現在のシード。既定値は `DEFAULT_RANDOM_SEED`。
+    pub fn random_seed(&self) -> u64 {
+        self.random.seed()
+    }
+
     fn apply_inputs(&mut self) {
-        let inputs = self.circuit.inputs();
-        for &(input, cell) in &self.generator_cells {
-            self.cell_values[cell] = inputs[input].value_at(self.tick);
+        for (generator, cell) in &self.generator_cells {
+            self.cell_values[*cell] = generator.value_at(self.tick);
         }
-        // ボタンのセルは generator のセルと重ならない（DuplicateInputTarget）
+        // ボタン・rand_in のセルは generator のセルと重ならない（DuplicateInputTarget）
         self.buttons.apply(&mut self.cell_values);
+        self.random.apply(&mut self.cell_values, self.tick);
     }
 
     fn complete_tick(&mut self) {

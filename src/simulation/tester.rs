@@ -6,7 +6,7 @@ use crate::simulation::engine::TesterResult;
 
 /// 回路のテスターの対象の展開セルを構築時に解決しておき、値の配列から検証する。
 ///
-/// ライト（`Output::CellLight`）は表示の指定で検証しないので、構築時に除き、tick ごとの検証では走査しない。
+/// 表示コンポーネント（`Output::CellLight`・`Output::CellColor3Light`）は表示の指定で検証しないので、構築時に除き、tick ごとの検証では走査しない。
 #[derive(Debug, Clone)]
 pub struct TesterVerifier {
     /// テスターごとの（`outputs` の添字, 対象の展開セル）。インスタンスの中も含む。

@@ -1,0 +1,58 @@
+{
+  "wires": [],
+  "components": [
+    {
+      "type": "rand_in",
+      "target": [
+        3,
+        0
+      ]
+    }
+  ],
+  "modules": [
+    {
+      "def": "inverter",
+      "in": [
+        [
+          2,
+          0
+        ]
+      ],
+      "out": [
+        [
+          3,
+          0
+        ]
+      ]
+    }
+  ],
+  "defs": {
+    "inverter": {
+      "wires": [
+        {
+          "src": [
+            0,
+            0
+          ],
+          "dst": [
+            1,
+            0
+          ],
+          "kind": "negative"
+        }
+      ],
+      "in": [
+        [
+          0,
+          0
+        ]
+      ],
+      "out": [
+        [
+          1,
+          0
+        ]
+      ]
+    }
+  }
+}

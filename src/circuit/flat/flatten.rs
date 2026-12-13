@@ -117,12 +117,12 @@ pub fn flatten(circuit: &Circuit) -> FlatCircuit {
         let i = index[&CellAddr::new(InstanceId::ROOT, input.target())];
         kinds[i as usize] = FlatCellKind::External;
     }
-    // 定義の中のボタンは、インスタンスごとに外部駆動セルになる。ボタンは定義ポートに置けないので
+    // 定義の中のボタン・rand_in は、インスタンスごとに外部駆動セルになる。どちらも定義ポートに置けないので
     // （SubCircuitDef::with_components）、そのインスタンスのアドレスがそのまま正規アドレス
     for (id, info) in instances.iter().enumerate() {
         let Some(def) = &info.def else { continue };
-        for button in def.buttons() {
-            let addr = CellAddr::new(InstanceId::new(to_u32(id)), button.target());
+        for target in def.input_targets() {
+            let addr = CellAddr::new(InstanceId::new(to_u32(id)), target);
             kinds[index[&addr] as usize] = FlatCellKind::External;
         }
     }

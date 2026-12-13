@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use crate::base::ParseError;
 use crate::circuit::{
-    Button, ButtonKind, CellLight, CircuitBuilder, ExpansionLimits, ModuleInstance, SubCircuitDef,
-    Wire,
+    Button, ButtonKind, CellColor3Light, CellLight, CircuitBuilder, DefComponents, ExpansionLimits,
+    ModuleInstance, RandomInput, SubCircuitDef, Wire,
 };
 use crate::parser::convert::{to_pos, to_positions};
 use crate::parser::schema::{DefComponentJson, DefJson, ModuleJson};
@@ -174,22 +174,42 @@ fn build_def(
         builder.add_cell(pos);
     }
 
-    // UI コンポーネントの target は、ルートと同じく本体のセルに加える
-    let mut buttons = Vec::new();
-    let mut lights = Vec::new();
+    // UI コンポーネントの target（cell_color3_light は 3 端子。右下は除く）は、ルートと同じく本体のセルに加える
+    let mut components = DefComponents::default();
     for component in &def_json.components {
-        let (kind, target) = match component {
-            DefComponentJson::ToggleBtn { target, .. } => (Some(ButtonKind::Toggle), target),
-            DefComponentJson::PulseBtn { target, .. } => (Some(ButtonKind::Pulse), target),
-            DefComponentJson::PushBtn { target, .. } => (Some(ButtonKind::Push), target),
-            DefComponentJson::CellLight { target, .. } => (None, target),
-        };
-        let target = to_pos(*target);
-        builder.add_cell(target);
-        match kind {
-            Some(kind) => buttons.push(Button::new(kind, target)),
-            None => lights.push(CellLight::new(target)),
+        match component {
+            DefComponentJson::ToggleBtn { target, .. } => {
+                components
+                    .buttons
+                    .push(Button::new(ButtonKind::Toggle, to_pos(*target)));
+            }
+            DefComponentJson::PulseBtn { target, .. } => {
+                components
+                    .buttons
+                    .push(Button::new(ButtonKind::Pulse, to_pos(*target)));
+            }
+            DefComponentJson::PushBtn { target, .. } => {
+                components
+                    .buttons
+                    .push(Button::new(ButtonKind::Push, to_pos(*target)));
+            }
+            DefComponentJson::RandIn { target, .. } => {
+                components
+                    .random_inputs
+                    .push(RandomInput::new(to_pos(*target)));
+            }
+            DefComponentJson::CellLight { target, .. } => {
+                components.lights.push(CellLight::new(to_pos(*target)));
+            }
+            DefComponentJson::CellColor3Light { target, .. } => {
+                components
+                    .color_lights
+                    .push(CellColor3Light::new(to_pos(*target))?);
+            }
         }
+    }
+    for cell in components.cells() {
+        builder.add_cell(cell);
     }
 
     for module_json in &def_json.modules {
@@ -197,8 +217,8 @@ fn build_def(
     }
 
     let body = builder.build_body()?;
-    let def = SubCircuitDef::new(name.to_string(), body, input, output)?
-        .with_components(buttons, lights)?;
+    let def =
+        SubCircuitDef::new(name.to_string(), body, input, output)?.with_components(components)?;
     limits.check(&def.instantiated_size())?;
     Ok(def)
 }

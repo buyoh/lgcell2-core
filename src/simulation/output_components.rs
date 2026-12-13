@@ -1,9 +1,10 @@
-//! 出力コンポーネント（tester・ライト）の一覧。GUI が描画方法を決めるためのメタデータ。
+//! 出力コンポーネント（tester・cell_light・cell_color3_light）の一覧。GUI が描画方法を決めるためのメタデータ。
 
 use crate::circuit::flat::{FlatCircuit, InstanceId};
 use crate::circuit::{Output, OutputComponent, OutputKind, Pos};
 
-/// 出力コンポーネントの一覧。構築時に、ルートの出力と、定義の中のライトをインスタンスごとに実体化して作る。不変。
+/// 出力コンポーネントの一覧。構築時に、ルートの出力と、定義の中の表示コンポーネント（cell_light・cell_color3_light）を
+/// インスタンスごとに実体化して作る。不変。
 #[derive(Debug, Clone)]
 pub struct OutputComponents {
     entries: Vec<OutputEntry>,
@@ -30,7 +31,8 @@ pub struct OutputComponentInfo<'a> {
 }
 
 impl OutputComponents {
-    /// ルートの出力（`outputs` の順）に続けて、各インスタンスの定義のライトを（パス, 座標）の順に並べる。
+    /// ルートの出力（`outputs` の順）に続けて、各インスタンスの定義の表示コンポーネントを（パス, 座標）の順に並べる。
+    /// cell_color3_light の座標は左上（R 端子）。
     /// インスタンスの名前は回路の構築時に検証済みであること。
     pub fn new(outputs: &[Output], flat: &FlatCircuit) -> Self {
         let mut entries: Vec<OutputEntry> = outputs
@@ -45,7 +47,7 @@ impl OutputComponents {
 
         for (id, info) in flat.instances().iter().enumerate() {
             let Some(def) = &info.def else { continue };
-            if def.lights().is_empty() {
+            if def.lights().is_empty() && def.color_lights().is_empty() {
                 continue;
             }
             let path = flat
@@ -56,8 +58,14 @@ impl OutputComponents {
                 instance: path.clone(),
                 target: light.target(),
             }));
+            entries.extend(def.color_lights().iter().map(|light| OutputEntry {
+                kind: OutputKind::CellColor3Light,
+                instance: path.clone(),
+                target: light.origin(),
+            }));
         }
-        // インスタンスのライトは（パス, 座標）の順にする（ButtonInputs と同じ理由）
+        // インスタンスの表示コンポーネント（cell_light・cell_color3_light を合わせて）は（パス, 座標）の順にする
+        // （ButtonInputs と同じ理由）。占有マスが重ならないので、同じ（パス, 座標）の 2 つはない
         entries[root_count..].sort_by(|a, b| (&a.instance, a.target).cmp(&(&b.instance, b.target)));
         Self { entries }
     }

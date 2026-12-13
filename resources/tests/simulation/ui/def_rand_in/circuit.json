@@ -1,0 +1,103 @@
+{
+  "wires": [],
+  "components": [
+    {
+      "type": "tester",
+      "target": [
+        1,
+        0
+      ],
+      "expected": "1",
+      "loop": true
+    }
+  ],
+  "modules": [
+    {
+      "name": "n",
+      "def": "noise",
+      "in": [
+        [
+          0,
+          0
+        ]
+      ],
+      "out": [
+        [
+          1,
+          0
+        ]
+      ]
+    }
+  ],
+  "defs": {
+    "noise": {
+      "wires": [
+        {
+          "src": [
+            1,
+            0
+          ],
+          "dst": [
+            2,
+            0
+          ],
+          "kind": "positive"
+        },
+        {
+          "src": [
+            1,
+            0
+          ],
+          "dst": [
+            2,
+            1
+          ],
+          "kind": "negative"
+        },
+        {
+          "src": [
+            2,
+            0
+          ],
+          "dst": [
+            3,
+            0
+          ],
+          "kind": "positive"
+        },
+        {
+          "src": [
+            2,
+            1
+          ],
+          "dst": [
+            3,
+            0
+          ],
+          "kind": "positive"
+        }
+      ],
+      "in": [
+        [
+          0,
+          0
+        ]
+      ],
+      "out": [
+        [
+          3,
+          0
+        ]
+      ],
+      "components": [
+        {
+          "type": "rand_in",
+          "target": [
+            1,
+            0
+          ]
+        }
+      ]
+    }
+  }
+}
