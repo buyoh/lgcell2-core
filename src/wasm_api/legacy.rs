@@ -45,9 +45,8 @@ fn simulate_with_limit(
     let too_large = || SimulationError::OutputLimitExceeded { limit_bytes }.info();
 
     let min_bytes = ticks.saturating_mul(
-        MIN_BYTES_PER_TICK.saturating_add(
-            MIN_BYTES_PER_CELL.saturating_mul(circuit.cells().len() as u64),
-        ),
+        MIN_BYTES_PER_TICK
+            .saturating_add(MIN_BYTES_PER_CELL.saturating_mul(circuit.cells().len() as u64)),
     );
     if min_bytes > limit_bytes {
         return Err(too_large());
@@ -135,19 +134,19 @@ mod tests {
     #[test]
     fn huge_tick_count_is_rejected_before_running() {
         for circuit in [INVERTER, r#"{"wires":[]}"#] {
-            let err = simulate_with_limit(circuit, 1 << 40, SIMULATE_OUTPUT_LIMIT_BYTES)
-                .unwrap_err();
+            let err =
+                simulate_with_limit(circuit, 1 << 40, SIMULATE_OUTPUT_LIMIT_BYTES).unwrap_err();
             assert_eq!(err.code, "output-limit-exceeded");
         }
         let err = simulate_with_limit(INVERTER, u64::MAX, SIMULATE_OUTPUT_LIMIT_BYTES).unwrap_err();
         assert_eq!(err.code, "output-limit-exceeded");
     }
 
-    #[cfg(target_arch = "wasm32")]
+    // 以前は `#[cfg(target_arch = "wasm32")] #[test]` で、どこでも実行されていなかった。
+    // `simulate` は JsValue を作るため native では呼べないので、本体の `simulate_with_limit` で確かめる。
     #[test]
     fn simulate_rejects_invalid_json() {
-        let result = simulate("invalid json", 1);
-
-        assert!(result.is_err(), "invalid JSON should fail");
+        let err = simulate_with_limit("invalid json", 1, SIMULATE_OUTPUT_LIMIT_BYTES).unwrap_err();
+        assert_eq!(err.code, "json");
     }
 }

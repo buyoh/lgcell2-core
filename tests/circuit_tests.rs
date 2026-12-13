@@ -232,7 +232,10 @@ fn main() -> ExitCode {
 
     let trials = collect_trials();
     let total = trials.len();
-    let selected: Vec<Trial> = trials.into_iter().filter(|t| args.matches(&t.name)).collect();
+    let selected: Vec<Trial> = trials
+        .into_iter()
+        .filter(|t| args.matches(&t.name))
+        .collect();
     let filtered_out = total - selected.len();
 
     if args.list {
@@ -251,7 +254,11 @@ fn main() -> ExitCode {
     let mut failed: Vec<(String, String)> = Vec::new();
     for trial in selected {
         let ok = panic::catch_unwind(AssertUnwindSafe(trial.run)).is_ok();
-        println!("test {} ... {}", trial.name, if ok { "ok" } else { "FAILED" });
+        println!(
+            "test {} ... {}",
+            trial.name,
+            if ok { "ok" } else { "FAILED" }
+        );
         if !ok {
             let message = PANIC_MESSAGE
                 .lock()

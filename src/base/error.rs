@@ -264,7 +264,9 @@ impl CircuitError {
             CircuitError::InvalidModuleName(_) => "invalid-module-name",
             CircuitError::DuplicateModuleName(_) => "duplicate-module-name",
             CircuitError::InstanceNotFound(_) => "instance-not-found",
-            CircuitError::DuplicateInstanceOutputTarget { .. } => "duplicate-instance-output-target",
+            CircuitError::DuplicateInstanceOutputTarget { .. } => {
+                "duplicate-instance-output-target"
+            }
             CircuitError::InstanceCellNotFound { .. } => "instance-cell-not-found",
         }
     }

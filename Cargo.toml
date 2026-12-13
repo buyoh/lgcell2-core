@@ -2,6 +2,8 @@
 name = "lgcell2-core"
 version = "0.2.0"
 edition = "2024"
+# 最小の Rust のバージョン（let chains が 1.88 で安定化）。CI の msrv ジョブで検査する
+rust-version = "1.88"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

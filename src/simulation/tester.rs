@@ -31,7 +31,12 @@ impl TesterVerifier {
 
     /// tick `observed_tick` の完了時点の値 `values` を、`outputs`（`new` と同じもの）の期待値と比べ、
     /// 不一致を返す。
-    pub fn verify(&self, outputs: &[Output], values: &[bool], observed_tick: u64) -> Vec<TesterResult> {
+    pub fn verify(
+        &self,
+        outputs: &[Output],
+        values: &[bool],
+        observed_tick: u64,
+    ) -> Vec<TesterResult> {
         debug_assert_eq!(
             outputs.len(),
             self.cells.len(),

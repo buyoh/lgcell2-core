@@ -105,7 +105,10 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             CircuitError::DuplicateModuleName("a".into()),
             "duplicate-module-name",
         ),
-        (CircuitError::InstanceNotFound("a".into()), "instance-not-found"),
+        (
+            CircuitError::InstanceNotFound("a".into()),
+            "instance-not-found",
+        ),
         (
             CircuitError::DuplicateInstanceOutputTarget {
                 instance: "a".into(),
@@ -150,7 +153,10 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             SimulationError::OutputLimitExceeded { limit_bytes: 0 },
             "output-limit-exceeded",
         ),
-        (SimulationError::UnknownInstance("a".into()), "unknown-instance"),
+        (
+            SimulationError::UnknownInstance("a".into()),
+            "unknown-instance",
+        ),
     ];
     let other = [(ErrorInfo::output("x").code, "output")];
 

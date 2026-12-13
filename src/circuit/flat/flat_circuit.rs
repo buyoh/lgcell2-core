@@ -138,9 +138,7 @@ impl FlatCircuit {
         }
         for name in path.split(PATH_SEPARATOR) {
             let list = &self.children[current.index()];
-            let i = list
-                .binary_search_by(|(n, _)| n.as_ref().cmp(name))
-                .ok()?;
+            let i = list.binary_search_by(|(n, _)| n.as_ref().cmp(name)).ok()?;
             current = list[i].1;
         }
         Some(current)

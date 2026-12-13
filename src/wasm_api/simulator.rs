@@ -160,10 +160,8 @@ impl WasmSimulator {
     /// `set-cell-while-updating` のエラーを throw する。
     #[wasm_bindgen(js_name = "setCell")]
     pub fn set_cell(&mut self, x: i32, y: i32, value: bool) -> Result<(), JsValue> {
-        let pos = Pos::new(x, y);
-        self.simulator
-            .set_cell(pos, value)
-            .map_err(|e: SimulationError| to_js_error(e.info()))
+        self.try_set_cell(x, y, value)
+            .map_err(|e| to_js_error(e.info()))
     }
 
     // ---- 内部ヘルパー ----
@@ -202,6 +200,11 @@ impl WasmSimulator {
         Ok(WasmSimulator {
             simulator: SimulatorSimple::new(circuit),
         })
+    }
+
+    /// セルの値を設定する（`setCell` の本体）。`JsValue` を作らないので native のテストから呼べる。
+    fn try_set_cell(&mut self, x: i32, y: i32, value: bool) -> Result<(), SimulationError> {
+        self.simulator.set_cell(Pos::new(x, y), value)
     }
 
     /// JSON 文字列からシミュレータを構築する（`fromJson` の本体）。
@@ -350,11 +353,20 @@ mod tests {
         assert!(result.is_ok());
     }
 
-    #[cfg(target_arch = "wasm32")]
+    // 以前は `#[cfg(target_arch = "wasm32")] #[test]` で、native では除外され wasm32 でも
+    // 実行されていなかった（libtest は wasm32-unknown-unknown で動かない）。
+    // エラーの throw は JsValue を作るため native では呼べないので、`fromJson` の本体
+    // （`from_json_str`）が返すエラーを native で確かめる。
     #[test]
     fn from_json_rejects_invalid_json() {
-        let result = WasmSimulator::from_json("not json", None);
-        assert!(result.is_err());
+        let err = WasmSimulator::from_json_str("not json", &ExpansionLimits::DEFAULT)
+            .err()
+            .expect("invalid JSON must be rejected");
+        assert!(
+            matches!(err, ParseError::Json(_)),
+            "unexpected error: {err:?}"
+        );
+        assert_eq!(err.info().code, "json");
     }
 
     #[test]
@@ -499,12 +511,16 @@ mod tests {
         ));
     }
 
-    #[cfg(target_arch = "wasm32")]
+    // from_json_rejects_invalid_json と同じ理由で、`setCell` の本体（`try_set_cell`）を native で確かめる。
     #[test]
     fn set_cell_fails_for_unknown_cell() {
         let mut sim = make_simple();
-        let result = sim.set_cell(99, 99, true);
-        assert!(result.is_err());
+        let err = sim.try_set_cell(99, 99, true).unwrap_err();
+        assert!(
+            matches!(err, SimulationError::UnknownCell(pos) if pos == Pos::new(99, 99)),
+            "unexpected error: {err:?}"
+        );
+        assert_eq!(err.info().code, "unknown-cell");
     }
 
     #[test]

@@ -118,7 +118,8 @@ mod tests {
 
     #[test]
     fn tick_result_serializes_large_numbers_as_bigint() {
-        assert!(<WasmTickResult as Tsify>::SERIALIZATION_CONFIG.large_number_types_as_bigints);
+        // 設定は定数なので、コンパイル時に検査する（clippy::assertions_on_constants）
+        const { assert!(<WasmTickResult as Tsify>::SERIALIZATION_CONFIG.large_number_types_as_bigints) };
     }
 
     #[test]

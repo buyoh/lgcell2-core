@@ -8,10 +8,38 @@ on:
 permissions:
   contents: read
 
+# PR への新しい push で、同じ PR の古い実行をキャンセルする。
+# group が同じだと cancel-in-progress: false でも待機中の実行はキャンセルされるため、
+# main への push は commit ごとに group を分けて全て実行する。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # フォーマットと clippy。--all-features で cli・wasm 両方の feature のコードを native で検査する
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+
+  # Cargo.toml の rust-version（MSRV）でビルドできることを検査する
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.88
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check --locked --all-targets --all-features
+
   # default feature (cli) のビルドとテスト
   test-default:
     runs-on: ubuntu-latest
@@ -31,8 +59,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
+          components: clippy
       - uses: Swatinem/rust-cache@v2
       - name: Test (native, wasm feature)
         run: cargo test --no-default-features --features wasm --lib
-      - name: Check (wasm32 target)
-        run: cargo check --target wasm32-unknown-unknown --no-default-features --features wasm --lib
+      # wasm32 だけで有効なコード（cfg(target_arch)）も lint するため、check ではなく clippy にする
+      - name: Clippy (wasm32 target)
+        run: cargo clippy --target wasm32-unknown-unknown --no-default-features --features wasm --lib -- -D warnings

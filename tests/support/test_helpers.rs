@@ -135,7 +135,11 @@ fn merge_case_components(circuit_json: &mut CircuitJson, case_components: Vec<Co
             ComponentJson::Generator { .. } => "",
             ComponentJson::Tester { instance, .. } => instance.as_deref().unwrap_or(""),
         };
-        (matches!(c, ComponentJson::Generator { .. }), instance, c.target())
+        (
+            matches!(c, ComponentJson::Generator { .. }),
+            instance,
+            c.target(),
+        )
     }
     let overridden: Vec<(bool, String, [i32; 2])> = case_components
         .iter()

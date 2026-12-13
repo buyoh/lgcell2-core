@@ -75,7 +75,11 @@ impl std::io::Write for FailingWriter {
 /// panic して終了コードが 1 にならなかった。書き込みの失敗は無視する。
 #[test]
 fn report_error_ignores_write_failure() {
-    report_error(&mut FailingWriter, &self_loop_error().info(), ErrorFormat::Human);
+    report_error(
+        &mut FailingWriter,
+        &self_loop_error().info(),
+        ErrorFormat::Human,
+    );
 }
 
 #[test]

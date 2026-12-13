@@ -765,7 +765,12 @@ fn empty_circuit_advances_ticks_without_panic() {
 #[test]
 fn set_cell_while_updating_is_rejected_and_keeps_output() {
     let circuit = make_circuit_with_generators(
-        &[Pos::new(0, 0), Pos::new(1, 0), Pos::new(2, 0), Pos::new(5, 5)],
+        &[
+            Pos::new(0, 0),
+            Pos::new(1, 0),
+            Pos::new(2, 0),
+            Pos::new(5, 5),
+        ],
         vec![
             Wire::new(Pos::new(0, 0), Pos::new(1, 0), WireKind::Negative),
             Wire::new(Pos::new(1, 0), Pos::new(2, 0), WireKind::Negative),
@@ -1051,7 +1056,8 @@ fn instance_cell_reads_cells_inside_named_instances() {
     .expect("circuit must parse");
     let mut sim = SimulatorSimple::new(circuit);
     let cell = |sim: &SimulatorSimple, path: &str, x: i32, y: i32| {
-        sim.instance_cell(path, Pos::new(x, y)).expect("path must resolve")
+        sim.instance_cell(path, Pos::new(x, y))
+            .expect("path must resolve")
     };
 
     // set_cell で親側のセルに書いた値は、同一視した定義の入力ポートからすぐ読める
