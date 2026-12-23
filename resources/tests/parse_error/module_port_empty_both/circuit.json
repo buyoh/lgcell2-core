@@ -1,0 +1,17 @@
+{
+  "wires": [],
+  "modules": [
+    {
+      "def": "empty",
+      "in": [],
+      "out": []
+    }
+  ],
+  "defs": {
+    "empty": {
+      "wires": [],
+      "in": [],
+      "out": []
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "error_contains": "(tester with local target (0, 0) in instance \"a\", index 1)",
+  "code": "invalid-expected-pattern-char",
+  "pos": null
+}

@@ -1,4 +1,8 @@
 {
-  "error_contains": "definition not found",
-  "code": "sub-circuit-not-found"
+  "error_contains": "definition not found: nonexistent (module at (1, 0))",
+  "code": "sub-circuit-not-found",
+  "pos": [
+    1,
+    0
+  ]
 }

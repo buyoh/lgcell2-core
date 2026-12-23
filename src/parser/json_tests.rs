@@ -292,7 +292,7 @@ fn ref_errors_in_multiple_subs_report_smallest_name_first() {
     let err = parse_circuit_json(&input).expect_err("must reject missing references");
     assert_eq!(
         err.to_string(),
-        "in sub-circuit 'a': definition not found: missing_a"
+        "in sub-circuit 'a': definition not found: missing_a (module at (1, 0))"
     );
 }
 

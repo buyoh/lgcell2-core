@@ -50,7 +50,7 @@ lgcell2 [FILE] [-t <N> | --ticks <N>] [-v | --view] [--error-format <human|json>
 - `json`: [構造化されたエラー情報](spec/circuit-json.md#構造化されたエラー情報) を 1 行の JSON で出力します（エディタ連携用）
 
   ```json
-  {"code":"self-loop","message":"in sub-circuit 'bad': self-loop wire is not allowed: src=(1, 0), dst=(1, 0)","sub_circuit_path":["bad"],"pos":[1,0],"line":null,"column":null}
+  {"code":"self-loop","message":"in sub-circuit 'bad': self-loop wire is not allowed: src=(1, 0), dst=(1, 0)","sub_circuit_path":["bad"],"pos":[1,0],"line":null,"column":null,"console_index":null}
   ```
 
 出力の読み手が先に終了した場合（`lgcell2 ... | head -1` など、broken pipe）は、エラーを出さずに終了コード 0 で終了します。

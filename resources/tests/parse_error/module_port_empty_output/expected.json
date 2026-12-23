@@ -1,5 +1,11 @@
 {
-  "error_contains": "must both be non-empty",
+  "error_contains": "must both be non-empty (module of definition \"sink\" at (1, 0))",
   "code": "module-port-empty",
-  "sub_circuit_path": ["outer"]
+  "sub_circuit_path": [
+    "outer"
+  ],
+  "pos": [
+    1,
+    0
+  ]
 }

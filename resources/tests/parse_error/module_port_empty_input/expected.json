@@ -1,1 +1,8 @@
-{ "error_contains": "must both be non-empty", "code": "module-port-empty" }
+{
+  "error_contains": "must both be non-empty (module of definition \"source\" at (5, 0))",
+  "code": "module-port-empty",
+  "pos": [
+    5,
+    0
+  ]
+}

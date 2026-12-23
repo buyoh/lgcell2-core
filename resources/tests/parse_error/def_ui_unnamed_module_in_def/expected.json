@@ -3,5 +3,9 @@
   "code": "unnamed-instance-with-ui-component",
   "sub_circuit_path": [
     "outer"
+  ],
+  "pos": [
+    3,
+    0
   ]
 }

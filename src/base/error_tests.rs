@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
 use crate::base::{
-    CircuitError, ErrorInfo, ExpansionKind, FormatError, JsonError, ParseError, Pos,
-    SimulationError,
+    CircuitError, ErrorInfo, ExpansionKind, FormatError, InstanceReferrer, JsonError, ParseError,
+    Pos, SimulationError,
 };
 
 fn p() -> Pos {
@@ -37,7 +37,10 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             "duplicate-output-target",
         ),
         (
-            CircuitError::EmptyTesterPattern(p()),
+            CircuitError::EmptyTesterPattern {
+                pos: p(),
+                instance: String::new(),
+            },
             "empty-tester-pattern",
         ),
         (
@@ -53,7 +56,12 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             "module-output-is-input-target",
         ),
         (
-            CircuitError::ModuleOutputBeforeInput { in_x: 0, out_x: 0 },
+            CircuitError::ModuleOutputBeforeInput {
+                in_x: 0,
+                out_x: 0,
+                def: "d".into(),
+                pos: p(),
+            },
             "module-output-before-input",
         ),
         (CircuitError::InvalidPortColumn(p()), "port-column-invalid"),
@@ -61,6 +69,8 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             CircuitError::SubInputCountMismatch {
                 expected: 1,
                 actual: 2,
+                def: "d".into(),
+                pos: Some(p()),
             },
             "sub-input-count-mismatch",
         ),
@@ -68,6 +78,8 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             CircuitError::SubOutputCountMismatch {
                 expected: 1,
                 actual: 2,
+                def: "d".into(),
+                pos: Some(p()),
             },
             "sub-output-count-mismatch",
         ),
@@ -83,7 +95,13 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             CircuitError::SubCellOutsideBand(p()),
             "sub-cell-outside-band",
         ),
-        (CircuitError::ModulePortEmpty, "module-port-empty"),
+        (
+            CircuitError::ModulePortEmpty {
+                def: "d".into(),
+                pos: None,
+            },
+            "module-port-empty",
+        ),
         (CircuitError::PortCellNotFound(p()), "port-cell-not-found"),
         (
             CircuitError::ExpansionLimitExceeded {
@@ -98,15 +116,26 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             "nesting-depth-limit-exceeded",
         ),
         (
-            CircuitError::InvalidModuleName("a/b".into()),
+            CircuitError::InvalidModuleName {
+                name: "a/b".into(),
+                def: "d".into(),
+                pos: p(),
+            },
             "invalid-module-name",
         ),
         (
-            CircuitError::DuplicateModuleName("a".into()),
+            CircuitError::DuplicateModuleName {
+                name: "a".into(),
+                def: "d".into(),
+                pos: p(),
+            },
             "duplicate-module-name",
         ),
         (
-            CircuitError::InstanceNotFound("a".into()),
+            CircuitError::InstanceNotFound {
+                instance: "a".into(),
+                referrer: InstanceReferrer::Tester { target: p() },
+            },
             "instance-not-found",
         ),
         (
@@ -129,7 +158,10 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             "component-target-not-found",
         ),
         (
-            CircuitError::UnnamedInstanceWithUiComponent { def: "d".into() },
+            CircuitError::UnnamedInstanceWithUiComponent {
+                def: "d".into(),
+                pos: p(),
+            },
             "unnamed-instance-with-ui-component",
         ),
         (
@@ -182,9 +214,21 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
         ),
     ];
     let format = [
-        (FormatError::InvalidPatternChar('x'), "invalid-pattern-char"),
         (
-            FormatError::InvalidExpectedPatternChar('y'),
+            FormatError::InvalidPatternChar {
+                ch: 'x',
+                index: 0,
+                target: p(),
+            },
+            "invalid-pattern-char",
+        ),
+        (
+            FormatError::InvalidExpectedPatternChar {
+                ch: 'y',
+                index: 0,
+                target: p(),
+                instance: String::new(),
+            },
             "invalid-expected-pattern-char",
         ),
     ];
@@ -192,7 +236,10 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
     let parse = [
         (ParseError::from(json_err), "json"),
         (
-            ParseError::SubCircuitNotFound("a".into()),
+            ParseError::SubCircuitNotFound {
+                name: "a".into(),
+                pos: None,
+            },
             "sub-circuit-not-found",
         ),
         (
@@ -298,6 +345,7 @@ fn info_serializes_pos_as_array() {
             "pos": [3, 4],
             "line": null,
             "column": null,
+            "console_index": null,
         })
     );
 }

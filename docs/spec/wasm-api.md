@@ -168,6 +168,7 @@ interface WasmErrorInfo {
   pos: [number, number] | null;    // 関係するセル（サブ回路内なら定義内の座標）
   line: number | null;             // JSON エラーの行（1 始まり）。JSON 文字列の入力のときだけ
   column: number | null;           // 行頭からのバイト数（EOF では 0 もありうる）
+  console_index: number | null;    // 関係するコンソール部品の添字（console.components の 0 始まり）
 }
 ```
 

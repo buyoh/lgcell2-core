@@ -33,8 +33,12 @@ pub enum CircuitError {
     #[error("duplicate output target is not allowed: {0}")]
     DuplicateOutputTarget(crate::base::Pos),
 
-    #[error("tester expected pattern must not be empty: {0}")]
-    EmptyTesterPattern(crate::base::Pos),
+    /// tester の期待パターンが空。pos は観測対象（instance が空でなければ、そのインスタンスの定義のローカル座標）。
+    #[error("tester expected pattern must not be empty: {pos}{}", in_instance(.instance))]
+    EmptyTesterPattern {
+        pos: crate::base::Pos,
+        instance: String,
+    },
 
     #[error("module output {0} must not have incoming wires")]
     ModuleOutputHasIncomingWires(crate::base::Pos),
@@ -45,19 +49,45 @@ pub enum CircuitError {
     #[error("module output {0} must not be an input component target")]
     ModuleOutputIsInputTarget(crate::base::Pos),
 
-    #[error("module output column x ({out_x}) must be greater than module input column x ({in_x})")]
-    ModuleOutputBeforeInput { in_x: i32, out_x: i32 },
+    /// pos はモジュールの位置（`module_anchor`）。def は参照する定義名。
+    #[error(
+        "module output column x ({out_x}) must be greater than module input column x ({in_x}){}",
+        module_location(.def, Some(*.pos))
+    )]
+    ModuleOutputBeforeInput {
+        in_x: i32,
+        out_x: i32,
+        def: String,
+        pos: crate::base::Pos,
+    },
 
     #[error(
         "port column constraint violated at {0}: ports must share same x and have y ascending by 1 in array order"
     )]
     InvalidPortColumn(crate::base::Pos),
 
-    #[error("module input port count mismatch: definition has {expected}, module has {actual}")]
-    SubInputCountMismatch { expected: usize, actual: usize },
+    /// pos はモジュールの位置（`module_anchor`。ポートが両方空なら None）。def は参照する定義名。
+    #[error(
+        "module input port count mismatch: definition has {expected}, module has {actual}{}",
+        module_location(.def, *.pos)
+    )]
+    SubInputCountMismatch {
+        expected: usize,
+        actual: usize,
+        def: String,
+        pos: Option<crate::base::Pos>,
+    },
 
-    #[error("module output port count mismatch: definition has {expected}, module has {actual}")]
-    SubOutputCountMismatch { expected: usize, actual: usize },
+    #[error(
+        "module output port count mismatch: definition has {expected}, module has {actual}{}",
+        module_location(.def, *.pos)
+    )]
+    SubOutputCountMismatch {
+        expected: usize,
+        actual: usize,
+        def: String,
+        pos: Option<crate::base::Pos>,
+    },
 
     #[error(
         "definition output column x ({out_x}) must be greater than definition input column x ({in_x})"
@@ -72,8 +102,15 @@ pub enum CircuitError {
     )]
     SubCellOutsideBand(crate::base::Pos),
 
-    #[error("module input and output ports must both be non-empty")]
-    ModulePortEmpty,
+    /// pos はモジュールの位置（`module_anchor`。ポートが両方空なら None）。def は参照する定義名。
+    #[error(
+        "module input and output ports must both be non-empty{}",
+        module_location(.def, *.pos)
+    )]
+    ModulePortEmpty {
+        def: String,
+        pos: Option<crate::base::Pos>,
+    },
 
     #[error("port cell {0} does not exist in the definition body")]
     PortCellNotFound(crate::base::Pos),
@@ -88,17 +125,33 @@ pub enum CircuitError {
     #[error("module nesting depth exceeds limit {limit}")]
     NestingDepthLimitExceeded { limit: u32 },
 
-    /// モジュール名が空、または `/`（インスタンスパスの区切り）を含む。
-    #[error("invalid module name {0:?}: must be non-empty and must not contain '/'")]
-    InvalidModuleName(String),
+    /// モジュール名が空、または `/`（インスタンスパスの区切り）を含む。pos はモジュールの位置。
+    #[error(
+        "invalid module name {name:?}: must be non-empty and must not contain '/'{}",
+        module_location(.def, Some(*.pos))
+    )]
+    InvalidModuleName {
+        name: String,
+        def: String,
+        pos: crate::base::Pos,
+    },
 
     /// 同じ本体（ルートまたは 1 つの定義）の中で、モジュール名が重複している。
-    #[error("duplicate module name: {0}")]
-    DuplicateModuleName(String),
+    /// def・pos は重複した 2 つ目（配列で後ろ）のモジュールのもの。
+    #[error("duplicate module name: {name}{}", module_location(.def, Some(*.pos)))]
+    DuplicateModuleName {
+        name: String,
+        def: String,
+        pos: crate::base::Pos,
+    },
 
     /// インスタンスパス（モジュール名を `/` でつないだもの）がどのインスタンスも指さない。
-    #[error("unknown instance path: {0:?}")]
-    InstanceNotFound(String),
+    /// referrer はパスを参照した要素（tester・コンソールの部品）。
+    #[error("unknown instance path: {instance:?} ({referrer})")]
+    InstanceNotFound {
+        instance: String,
+        referrer: InstanceReferrer,
+    },
 
     /// 同じインスタンスの同じセルを対象にする Output が複数ある（インスタンスの中を指すもの）。
     /// ルートのセルの重複は `DuplicateOutputTarget`。
@@ -123,11 +176,12 @@ pub enum CircuitError {
     #[error("component target {0} does not exist in the definition body")]
     ComponentTargetNotFound(crate::base::Pos),
 
-    /// UI コンポーネントを（中のモジュールも含めて）持つ定義のモジュールに、名前がない。
+    /// UI コンポーネントを（中のモジュールも含めて）持つ定義のモジュールに、名前がない。pos はモジュールの位置。
     #[error(
-        "module of definition {def:?} must have a name because the definition contains UI components (directly or in nested modules)"
+        "module of definition {def:?} must have a name because the definition contains UI components (directly or in nested modules){}",
+        module_at(Some(*.pos))
     )]
-    UnnamedInstanceWithUiComponent { def: String },
+    UnnamedInstanceWithUiComponent { def: String, pos: crate::base::Pos },
 
     /// 定義の中の rand_in が、定義の入力ポート・出力ポートのセルにある。
     #[error("rand_in {0} must not be on a definition port")]
@@ -192,6 +246,54 @@ fn in_instance(instance: &str) -> String {
     }
 }
 
+/// モジュールのエラーの発生元の部分: ` (module of definition "<def>" at <pos>)`、
+/// pos がなければ ` (module of definition "<def>")`。
+fn module_location(def: &str, pos: Option<crate::base::Pos>) -> String {
+    match pos {
+        Some(pos) => format!(" (module of definition {def:?} at {pos})"),
+        None => format!(" (module of definition {def:?})"),
+    }
+}
+
+/// 位置だけのモジュールの発生元の部分: ` (module at <pos>)`、pos がなければ空文字列。
+/// 定義名をメッセージの別の場所で言うか、定義がない（`SubCircuitNotFound`）エラー用。
+fn module_at(pos: Option<crate::base::Pos>) -> String {
+    pos.map(|pos| format!(" (module at {pos})"))
+        .unwrap_or_default()
+}
+
+/// tester の位置の表記。ルートなら `tester at <pos>`、インスタンスなら
+/// `tester with local target <pos> in instance "<path>"`（`InstanceReferrer::Tester` の表記とそろえる）。
+fn tester_location(target: &crate::base::Pos, instance: &str) -> String {
+    if instance.is_empty() {
+        format!("tester at {target}")
+    } else {
+        let referrer = InstanceReferrer::Tester { target: *target };
+        format!("{referrer}{}", in_instance(instance))
+    }
+}
+
+/// インスタンスパスを参照する要素（`CircuitError::InstanceNotFound` の発生元）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InstanceReferrer {
+    /// `instance` を指定した tester。target はインスタンスの定義のローカル座標。
+    Tester { target: crate::base::Pos },
+    /// コンソールの button。index は `console.components` の添字。
+    ConsoleButton { index: usize },
+    /// コンソールの light。index は `console.components` の添字。
+    ConsoleLight { index: usize },
+}
+
+impl std::fmt::Display for InstanceReferrer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            InstanceReferrer::Tester { target } => write!(f, "tester with local target {target}"),
+            InstanceReferrer::ConsoleButton { index } => write!(f, "console button #{index}"),
+            InstanceReferrer::ConsoleLight { index } => write!(f, "console light #{index}"),
+        }
+    }
+}
+
 /// 展開サイズの上限を超えた項目（`CircuitError::ExpansionLimitExceeded` 用）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExpansionKind {
@@ -210,14 +312,31 @@ impl std::fmt::Display for ExpansionKind {
     }
 }
 
-/// Errors that occur during format conversion (pattern strings).
+/// パターン文字列の変換のエラー。どのコンポーネントのパターンか（target。tester はインスタンスパスも）と、
+/// 不正な文字の位置（index。0 始まり、`char` 単位）を持つ。
 #[derive(Debug, thiserror::Error)]
 pub enum FormatError {
-    #[error("invalid pattern character: '{0}' (expected '0' or '1')")]
-    InvalidPatternChar(char),
+    /// generator の pattern の不正な文字。target はルートの座標。
+    #[error(
+        "invalid pattern character: '{ch}' (expected '0' or '1') (generator at {target}, index {index})"
+    )]
+    InvalidPatternChar {
+        ch: char,
+        index: usize,
+        target: crate::base::Pos,
+    },
 
-    #[error("invalid expected pattern character: '{0}' (expected '0', '1', or 'x')")]
-    InvalidExpectedPatternChar(char),
+    /// tester の expected の不正な文字。instance が空でなければ target はその定義のローカル座標。
+    #[error(
+        "invalid expected pattern character: '{ch}' (expected '0', '1', or 'x') ({}, index {index})",
+        tester_location(.target, .instance)
+    )]
+    InvalidExpectedPatternChar {
+        ch: char,
+        index: usize,
+        target: crate::base::Pos,
+        instance: String,
+    },
 }
 
 /// Errors that occur during JSON parsing and circuit construction.
@@ -233,8 +352,13 @@ pub enum ParseError {
     #[error(transparent)]
     Circuit(#[from] CircuitError),
 
-    #[error("definition not found: {0}")]
-    SubCircuitNotFound(String),
+    /// モジュールの参照する定義がない。name は参照した定義名、pos はモジュールの位置
+    /// （`module_anchor`。ポートが両方空なら None）。
+    #[error("definition not found: {name}{}", module_at(*.pos))]
+    SubCircuitNotFound {
+        name: String,
+        pos: Option<crate::base::Pos>,
+    },
 
     #[error("circular dependency detected in definitions: {0}")]
     CircularDependency(String),
@@ -329,7 +453,7 @@ impl CircuitError {
             CircuitError::DuplicateInputTarget(_) => "duplicate-input-target",
             CircuitError::EmptyGeneratorPattern(_) => "empty-generator-pattern",
             CircuitError::DuplicateOutputTarget(_) => "duplicate-output-target",
-            CircuitError::EmptyTesterPattern(_) => "empty-tester-pattern",
+            CircuitError::EmptyTesterPattern { .. } => "empty-tester-pattern",
             CircuitError::ModuleOutputHasIncomingWires(_) => "module-output-has-incoming-wires",
             CircuitError::DuplicateModuleOutput(_) => "duplicate-module-output",
             CircuitError::ModuleOutputIsInputTarget(_) => "module-output-is-input-target",
@@ -340,13 +464,13 @@ impl CircuitError {
             CircuitError::SubOutputBeforeSubInput { .. } => "sub-output-before-sub-input",
             CircuitError::SubInputHasIncomingWires(_) => "sub-input-has-incoming-wires",
             CircuitError::SubCellOutsideBand(_) => "sub-cell-outside-band",
-            CircuitError::ModulePortEmpty => "module-port-empty",
+            CircuitError::ModulePortEmpty { .. } => "module-port-empty",
             CircuitError::PortCellNotFound(_) => "port-cell-not-found",
             CircuitError::ExpansionLimitExceeded { .. } => "expansion-limit-exceeded",
             CircuitError::NestingDepthLimitExceeded { .. } => "nesting-depth-limit-exceeded",
-            CircuitError::InvalidModuleName(_) => "invalid-module-name",
-            CircuitError::DuplicateModuleName(_) => "duplicate-module-name",
-            CircuitError::InstanceNotFound(_) => "instance-not-found",
+            CircuitError::InvalidModuleName { .. } => "invalid-module-name",
+            CircuitError::DuplicateModuleName { .. } => "duplicate-module-name",
+            CircuitError::InstanceNotFound { .. } => "instance-not-found",
             CircuitError::DuplicateInstanceOutputTarget { .. } => {
                 "duplicate-instance-output-target"
             }
@@ -388,7 +512,6 @@ impl CircuitError {
             | CircuitError::DuplicateInputTarget(pos)
             | CircuitError::EmptyGeneratorPattern(pos)
             | CircuitError::DuplicateOutputTarget(pos)
-            | CircuitError::EmptyTesterPattern(pos)
             | CircuitError::ModuleOutputHasIncomingWires(pos)
             | CircuitError::DuplicateModuleOutput(pos)
             | CircuitError::ModuleOutputIsInputTarget(pos)
@@ -402,22 +525,25 @@ impl CircuitError {
             | CircuitError::ColorLightOutOfRange(pos)
             | CircuitError::DisplayFootprintOverlap(pos)
             | CircuitError::ColorLightBlankOccupied(pos) => Some(*pos),
+            // モジュールの位置（module_anchor）
+            CircuitError::ModuleOutputBeforeInput { pos, .. }
+            | CircuitError::InvalidModuleName { pos, .. }
+            | CircuitError::DuplicateModuleName { pos, .. }
+            | CircuitError::UnnamedInstanceWithUiComponent { pos, .. } => Some(*pos),
+            CircuitError::SubInputCountMismatch { pos, .. }
+            | CircuitError::SubOutputCountMismatch { pos, .. }
+            | CircuitError::ModulePortEmpty { pos, .. } => *pos,
             // ルートならルートの座標。インスタンスのローカル座標はルートの座標として扱われてしまうので返さない
             CircuitError::ConsoleTargetNotButton { instance, pos, .. }
-            | CircuitError::ConsoleTargetNotLight { instance, pos, .. } => {
+            | CircuitError::ConsoleTargetNotLight { instance, pos, .. }
+            | CircuitError::EmptyTesterPattern { instance, pos } => {
                 instance.is_empty().then_some(*pos)
             }
-            CircuitError::ModuleOutputBeforeInput { .. }
-            | CircuitError::SubInputCountMismatch { .. }
-            | CircuitError::SubOutputCountMismatch { .. }
-            | CircuitError::SubOutputBeforeSubInput { .. }
-            | CircuitError::ModulePortEmpty
+            CircuitError::SubOutputBeforeSubInput { .. }
             | CircuitError::ExpansionLimitExceeded { .. }
             | CircuitError::NestingDepthLimitExceeded { .. }
-            | CircuitError::InvalidModuleName(_)
-            | CircuitError::DuplicateModuleName(_)
-            | CircuitError::InstanceNotFound(_)
-            | CircuitError::UnnamedInstanceWithUiComponent { .. }
+            // 参照元の tester の target はローカル座標、コンソールの部品はグリッドの外なので pos はない
+            | CircuitError::InstanceNotFound { .. }
             | CircuitError::DuplicateInstanceOutputTarget { .. }
             // pos はインスタンスの定義のローカル座標で、ルートや定義名（sub_circuit_path）と対応しないので返さない
             | CircuitError::InstanceCellNotFound { .. }
@@ -429,12 +555,43 @@ impl CircuitError {
     }
 }
 
+impl CircuitError {
+    /// エラーに関係するコンソール部品の添字（`console.components` の 0 始まり）を返す（あれば）。
+    /// コンソールの部品のエラーだけが持つ（`InvalidConsoleViewport` はコンソール全体のエラーなので持たない）。
+    pub fn console_index(&self) -> Option<usize> {
+        match self {
+            CircuitError::InvalidConsoleComponentRect { index }
+            | CircuitError::ConsoleComponentOutOfViewport { index }
+            | CircuitError::InvalidConsoleWindowRegion { index }
+            | CircuitError::ConsoleTargetNotButton { index, .. }
+            | CircuitError::ConsoleTargetNotLight { index, .. } => Some(*index),
+            CircuitError::InstanceNotFound {
+                referrer:
+                    InstanceReferrer::ConsoleButton { index } | InstanceReferrer::ConsoleLight { index },
+                ..
+            } => Some(*index),
+            _ => None,
+        }
+    }
+}
+
 impl FormatError {
+    /// エラーに関係するセルを返す。generator は target、tester はルートを指すときだけ target
+    /// （インスタンスを指す tester の target はローカル座標なので返さない）。
+    pub fn pos(&self) -> Option<crate::base::Pos> {
+        match self {
+            FormatError::InvalidPatternChar { target, .. } => Some(*target),
+            FormatError::InvalidExpectedPatternChar {
+                target, instance, ..
+            } => instance.is_empty().then_some(*target),
+        }
+    }
+
     /// 安定したエラーコードを返す。
     pub fn code(&self) -> &'static str {
         match self {
-            FormatError::InvalidPatternChar(_) => "invalid-pattern-char",
-            FormatError::InvalidExpectedPatternChar(_) => "invalid-expected-pattern-char",
+            FormatError::InvalidPatternChar { .. } => "invalid-pattern-char",
+            FormatError::InvalidExpectedPatternChar { .. } => "invalid-expected-pattern-char",
         }
     }
 }
@@ -447,7 +604,7 @@ impl ParseError {
             ParseError::Format(e) => e.code(),
             ParseError::Json(_) => "json",
             ParseError::Circuit(e) => e.code(),
-            ParseError::SubCircuitNotFound(_) => "sub-circuit-not-found",
+            ParseError::SubCircuitNotFound { .. } => "sub-circuit-not-found",
             ParseError::CircularDependency(_) => "circular-dependency",
             ParseError::InSubCircuit { source, .. } => source.code(),
         }

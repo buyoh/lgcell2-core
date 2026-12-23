@@ -172,8 +172,13 @@ pub fn test_validation_case(test_dir: &str) {
         /// `InSubCircuit` をたどった定義名（外側から）。省略時はトップレベルのエラー（空）。
         #[serde(default)]
         sub_circuit_path: Vec<String>,
-        /// 関係するセル `[x, y]`（`ErrorInfo::pos`）。省略時は検証しない。
-        pos: Option<[i32; 2]>,
+        /// 関係するセル `[x, y]`（`ErrorInfo::pos`）。キーがなければ検証しない、
+        /// `null` なら `None` であること、`[x, y]` ならその値であること。
+        #[serde(default, deserialize_with = "present")]
+        pos: Option<Option<[i32; 2]>>,
+        /// コンソール部品の添字（`ErrorInfo::console_index`）。`pos` と同じ 3 状態。
+        #[serde(default, deserialize_with = "present")]
+        console_index: Option<Option<usize>>,
     }
 
     let expected: ExpectedError = serde_json::from_str(&expected_content)
@@ -202,12 +207,29 @@ pub fn test_validation_case(test_dir: &str) {
         "sub_circuit_path mismatch in {}",
         test_dir
     );
-    if let Some([x, y]) = expected.pos {
+    if let Some(pos) = expected.pos {
         assert_eq!(
             info.pos,
-            Some(Pos::new(x, y)),
+            pos.map(|[x, y]| Pos::new(x, y)),
             "pos mismatch in {}",
             test_dir
         );
     }
+    if let Some(console_index) = expected.console_index {
+        assert_eq!(
+            info.console_index, console_index,
+            "console_index mismatch in {}",
+            test_dir
+        );
+    }
+}
+
+/// キーがあれば `Some(値)`（`null` は `Some(None)`）。キーがなければ `#[serde(default)]` で `None`。
+/// 「検証しない」（キーなし）と「`None` であること」（`null`）を区別するために使う。
+fn present<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::Deserialize<'de>,
+{
+    <Option<T> as serde::Deserialize>::deserialize(deserializer).map(Some)
 }

@@ -1,6 +1,6 @@
 use std::collections::{BTreeSet, HashSet};
 
-use crate::base::CircuitError;
+use crate::base::{CircuitError, InstanceReferrer};
 use crate::circuit::component_check::{check_display_footprints, check_input_targets};
 use crate::circuit::console::{ConsoleLayout, check_console_refs};
 use crate::circuit::{
@@ -48,10 +48,16 @@ impl Circuit {
         let mut output_targets: HashSet<(OutputKind, &str, Pos)> = HashSet::new();
         for output in &outputs {
             let (instance, target) = (output.instance(), output.target());
-            if !instance.is_empty() {
-                let def_body = body
-                    .resolve_path(instance)
-                    .ok_or_else(|| CircuitError::InstanceNotFound(instance.to_string()))?;
+            // instance が空でない出力は tester だけ（表示コンポーネントは instance を持たない）
+            if let Output::Tester(_) = output
+                && !instance.is_empty()
+            {
+                let def_body =
+                    body.resolve_path(instance)
+                        .ok_or_else(|| CircuitError::InstanceNotFound {
+                            instance: instance.to_string(),
+                            referrer: InstanceReferrer::Tester { target },
+                        })?;
                 if !def_body.contains_cell(target) {
                     return Err(CircuitError::InstanceCellNotFound {
                         instance: instance.to_string(),

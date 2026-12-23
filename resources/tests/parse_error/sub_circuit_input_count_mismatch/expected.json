@@ -1,4 +1,8 @@
 {
-  "error_contains": "module input port count mismatch: definition has 1, module has 2",
-  "code": "sub-input-count-mismatch"
+  "error_contains": "module input port count mismatch: definition has 1, module has 2 (module of definition \"inverter\" at (1, 0))",
+  "code": "sub-input-count-mismatch",
+  "pos": [
+    1,
+    0
+  ]
 }

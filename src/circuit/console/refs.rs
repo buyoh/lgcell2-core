@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use crate::base::CircuitError;
+use crate::base::{CircuitError, InstanceReferrer};
 use crate::circuit::console::{ConsoleCellRef, ConsoleComponentKind, ConsoleLayout};
 use crate::circuit::{ButtonKind, Circuit, Input, Output, OutputKind, Pos, SubCircuitDef};
 
@@ -110,7 +110,7 @@ impl<'a> UiComponentLookup<'a> {
         index: usize,
         target: &ConsoleCellRef,
     ) -> Result<ButtonKind, CircuitError> {
-        self.targets(&target.instance)?
+        self.targets(&target.instance, InstanceReferrer::ConsoleButton { index })?
             .buttons
             .get(&target.target)
             .copied()
@@ -128,7 +128,7 @@ impl<'a> UiComponentLookup<'a> {
         index: usize,
         target: &ConsoleCellRef,
     ) -> Result<OutputKind, CircuitError> {
-        self.targets(&target.instance)?
+        self.targets(&target.instance, InstanceReferrer::ConsoleLight { index })?
             .lights
             .get(&target.target)
             .copied()
@@ -139,17 +139,22 @@ impl<'a> UiComponentLookup<'a> {
             })
     }
 
-    /// インスタンスパスの本体の表。空ならルート。
-    fn targets(&mut self, instance: &str) -> Result<&UiTargets, CircuitError> {
+    /// インスタンスパスの本体の表。空ならルート。referrer はパスを参照した部品（`InstanceNotFound` に入れる）。
+    fn targets(
+        &mut self,
+        instance: &str,
+        referrer: InstanceReferrer,
+    ) -> Result<&UiTargets, CircuitError> {
         if instance.is_empty() {
             return Ok(&self.root);
         }
         if !self.instances.contains_key(instance) {
-            let def = self
-                .circuit
-                .body()
-                .resolve_def(instance)
-                .ok_or_else(|| CircuitError::InstanceNotFound(instance.to_string()))?;
+            let def = self.circuit.body().resolve_def(instance).ok_or_else(|| {
+                CircuitError::InstanceNotFound {
+                    instance: instance.to_string(),
+                    referrer,
+                }
+            })?;
             self.instances
                 .insert(instance.to_string(), UiTargets::of_def(def));
         }

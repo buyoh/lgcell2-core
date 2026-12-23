@@ -1,4 +1,8 @@
 {
-  "error_contains": "invalid pattern character",
-  "code": "invalid-pattern-char"
+  "error_contains": "invalid pattern character: 'x' (expected '0' or '1') (generator at (2, 0), index 2)",
+  "code": "invalid-pattern-char",
+  "pos": [
+    2,
+    0
+  ]
 }

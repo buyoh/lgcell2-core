@@ -102,6 +102,11 @@ tests:
     path: parse_error/tester_invalid_expected_pattern_char
     comment: "Invalid tester expected pattern character is rejected"
 
+  - name: validation_tester_instance_invalid_expected_pattern_char
+    type: parse_error
+    path: parse_error/tester_instance_invalid_expected_pattern_char
+    comment: "インスタンスを指す tester の expected の不正な文字。pos はローカル座標なので null"
+
   - name: validation_tester_duplicate_target
     type: parse_error
     path: parse_error/tester_duplicate_target
@@ -313,6 +318,11 @@ tests:
     path: parse_error/module_port_empty_output
     comment: "出力ポート配列が空の定義のインスタンス化を拒否（以前は黙って一度も評価されなかった）"
 
+  - name: validation_module_port_empty_both
+    type: parse_error
+    path: parse_error/module_port_empty_both
+    comment: "ポートが両方空のモジュール。位置がないので pos は null"
+
   # === 展開サイズの上限（sub-circuit-flatten/08, spec-review 02） ===
   - name: validation_expansion_limit_cells
     type: parse_error
@@ -389,6 +399,11 @@ tests:
     type: parse_error
     path: parse_error/tester_unknown_instance
     comment: "tester の instance がどのインスタンスも指さない"
+
+  - name: validation_tester_instance_empty_pattern
+    type: parse_error
+    path: parse_error/tester_instance_empty_pattern
+    comment: "インスタンスを指す tester の expected が空。pos はローカル座標なので null（以前はルートの座標として返していた）"
 
   - name: validation_tester_instance_unnamed_module
     type: parse_error
@@ -490,6 +505,11 @@ tests:
     type: parse_error
     path: parse_error/def_ui_unnamed_module_in_def
     comment: "定義の中の、UI コンポーネントを持つ定義のモジュールに名前がない（その定義の中で報告）"
+
+  - name: validation_def_ui_unnamed_second_module
+    type: parse_error
+    path: parse_error/def_ui_unnamed_second_module
+    comment: "入力ポートを共有する同じ定義の 2 つ目のモジュールに名前がない。pos は 2 つ目の出力ポート"
 
   # === UI コンポーネント（rand_in・cell_color3_light。docs-ai/task/more-ui-components） ===
   - name: ui_rand_in_invariant
@@ -712,6 +732,11 @@ tests:
     type: parse_error
     path: parse_error/console_instance_not_found
     comment: "コンソールボタンが存在しないモジュールのパスを指す"
+
+  - name: validation_console_light_instance_not_found
+    type: parse_error
+    path: parse_error/console_light_instance_not_found
+    comment: "コンソールライトが存在しないモジュールのパスを指す。console_index は部品の添字"
 
   - name: validation_console_instance_unnamed_module
     type: parse_error

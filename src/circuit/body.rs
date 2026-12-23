@@ -60,9 +60,14 @@ impl CircuitBody {
         }
 
         let mut names: HashSet<&str> = HashSet::new();
-        for name in modules.iter().filter_map(ModuleInstance::name) {
+        for module in &modules {
+            let Some(name) = module.name() else { continue };
             if !names.insert(name) {
-                return Err(CircuitError::DuplicateModuleName(name.to_string()));
+                return Err(CircuitError::DuplicateModuleName {
+                    name: name.to_string(),
+                    def: module.def().name().to_string(),
+                    pos: module.anchor(),
+                });
             }
         }
 
@@ -73,6 +78,7 @@ impl CircuitBody {
             if module.name().is_none() && module.def().has_ui_components() {
                 return Err(CircuitError::UnnamedInstanceWithUiComponent {
                     def: module.def().name().to_string(),
+                    pos: module.anchor(),
                 });
             }
         }

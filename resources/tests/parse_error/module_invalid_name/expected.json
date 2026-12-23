@@ -1,4 +1,8 @@
 {
-  "error_contains": "invalid module name \"a/b\"",
-  "code": "invalid-module-name"
+  "error_contains": "invalid module name \"a/b\": must be non-empty and must not contain '/' (module of definition \"inv\" at (1, 0))",
+  "code": "invalid-module-name",
+  "pos": [
+    1,
+    0
+  ]
 }

@@ -3,7 +3,10 @@ pub mod error_info;
 pub mod pos;
 pub mod rect;
 
-pub use error::{CircuitError, ExpansionKind, FormatError, JsonError, ParseError, SimulationError};
+pub use error::{
+    CircuitError, ExpansionKind, FormatError, InstanceReferrer, JsonError, ParseError,
+    SimulationError,
+};
 pub use error_info::ErrorInfo;
 pub use pos::Pos;
 pub use rect::Rect;

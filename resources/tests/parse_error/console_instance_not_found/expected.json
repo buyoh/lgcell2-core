@@ -1,4 +1,5 @@
 {
-  "error_contains": "unknown instance path: \"missing\"",
-  "code": "instance-not-found"
+  "error_contains": "unknown instance path: \"missing\" (console button #0)",
+  "code": "instance-not-found",
+  "console_index": 0
 }

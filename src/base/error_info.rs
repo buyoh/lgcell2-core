@@ -20,6 +20,8 @@ pub struct ErrorInfo {
     pub line: Option<usize>,
     /// `json` エラーの位置（serde_json の値。行頭からのバイト数で、EOF では 0 もありうる）。
     pub column: Option<usize>,
+    /// エラーに関係するコンソール部品の添字（`console.components` の 0 始まり）。コンソールの部品のエラーだけが持つ。
+    pub console_index: Option<usize>,
 }
 
 impl ErrorInfo {
@@ -32,6 +34,7 @@ impl ErrorInfo {
             pos: None,
             line: None,
             column: None,
+            console_index: None,
         }
     }
 
@@ -58,7 +61,12 @@ impl ParseError {
             current = source;
         }
         match current {
-            ParseError::Circuit(e) => info.pos = e.pos(),
+            ParseError::Circuit(e) => {
+                info.pos = e.pos();
+                info.console_index = e.console_index();
+            }
+            ParseError::Format(e) => info.pos = e.pos(),
+            ParseError::SubCircuitNotFound { pos, .. } => info.pos = *pos,
             // serde_json は位置と結び付かないエラー（I/O 等）で line = 0 を返す
             ParseError::Json(JsonError::Text(e)) if e.line() > 0 => {
                 info.line = Some(e.line());

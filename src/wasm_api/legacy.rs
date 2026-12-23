@@ -36,6 +36,9 @@ pub fn simulate(circuit_json: &str, ticks: u64) -> Result<String, JsValue> {
 /// 1. 出力の大きさの下限が上限を超えるなら、実行せずに拒否する
 /// 2. 書き込みのたびに大きさを数え、上限を超えた時点で止める（tick あたりの大きさは
 ///    セル数・座標の桁数で変わり、事前には決まらないため）
+// ErrorInfo は構造化されたエラー情報のフィールドを持つので大きいが、エラーは JS へ throw する直前の
+// 1 回きりの経路なので、Box にせずそのまま返す
+#[allow(clippy::result_large_err)]
 fn simulate_with_limit(
     circuit_json: &str,
     ticks: u64,

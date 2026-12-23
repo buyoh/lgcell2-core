@@ -5,6 +5,7 @@ use std::collections::{BTreeSet, BinaryHeap, HashMap};
 use std::sync::Arc;
 
 use crate::base::ParseError;
+use crate::circuit::module::module_anchor;
 use crate::circuit::{
     Button, ButtonKind, CellColor3Light, CellLight, CircuitBuilder, DefComponents, ExpansionLimits,
     ModuleInstance, RandomInput, SubCircuitDef, Wire,
@@ -39,7 +40,10 @@ fn check_module_ref(
     defs: &HashMap<String, DefJson>,
 ) -> Result<(), ParseError> {
     if !defs.contains_key(&module.def) {
-        return Err(ParseError::SubCircuitNotFound(module.def.clone()));
+        return Err(ParseError::SubCircuitNotFound {
+            name: module.def.clone(),
+            pos: module_anchor(&to_positions(&module.input), &to_positions(&module.output)),
+        });
     }
     Ok(())
 }

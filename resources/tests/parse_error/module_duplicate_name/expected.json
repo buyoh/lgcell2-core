@@ -1,4 +1,8 @@
 {
-  "error_contains": "duplicate module name: a",
-  "code": "duplicate-module-name"
+  "error_contains": "duplicate module name: a (module of definition \"inv\" at (1, 2))",
+  "code": "duplicate-module-name",
+  "pos": [
+    1,
+    2
+  ]
 }

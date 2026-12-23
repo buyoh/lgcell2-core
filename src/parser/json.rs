@@ -50,7 +50,7 @@ pub fn circuit_from_json(
                 is_loop,
             } => {
                 let target = to_pos(target);
-                let pattern = parse_pattern(&pattern)?;
+                let pattern = parse_pattern(&pattern, target)?;
                 builder.add_input(Input::Generator(Generator::new(target, pattern, is_loop)?));
             }
             ComponentJson::Tester {
@@ -60,9 +60,9 @@ pub fn circuit_from_json(
                 instance,
             } => {
                 let target = to_pos(target);
-                let expected = parse_expected_pattern(&expected)?;
-                let tester = Tester::new(target, expected, is_loop)?
-                    .with_instance(instance.unwrap_or_default());
+                let instance = instance.unwrap_or_default();
+                let expected = parse_expected_pattern(&expected, target, &instance)?;
+                let tester = Tester::in_instance(instance, target, expected, is_loop)?;
                 builder.add_output(Output::Tester(tester));
             }
             ComponentJson::ToggleBtn { target, .. } => {

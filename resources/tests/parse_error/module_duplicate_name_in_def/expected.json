@@ -1,7 +1,11 @@
 {
-  "error_contains": "duplicate module name: x",
+  "error_contains": "duplicate module name: x (module of definition \"inv\" at (2, 1))",
   "code": "duplicate-module-name",
   "sub_circuit_path": [
     "pair"
+  ],
+  "pos": [
+    2,
+    1
   ]
 }

@@ -1,0 +1,5 @@
+{
+  "error_contains": "tester expected pattern must not be empty: (0, 0) in instance \"a\"",
+  "code": "empty-tester-pattern",
+  "pos": null
+}

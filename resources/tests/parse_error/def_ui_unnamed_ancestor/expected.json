@@ -1,4 +1,8 @@
 {
   "error_contains": "module of definition \"outer\" must have a name",
-  "code": "unnamed-instance-with-ui-component"
+  "code": "unnamed-instance-with-ui-component",
+  "pos": [
+    1,
+    0
+  ]
 }

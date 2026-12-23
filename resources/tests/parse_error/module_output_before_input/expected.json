@@ -1,4 +1,8 @@
 {
-  "error_contains": "module output column x (0) must be greater than module input column x (1)",
-  "code": "module-output-before-input"
+  "error_contains": "module output column x (0) must be greater than module input column x (1) (module of definition \"inv\" at (0, 0))",
+  "code": "module-output-before-input",
+  "pos": [
+    0,
+    0
+  ]
 }

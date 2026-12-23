@@ -14,32 +14,44 @@ pub struct Tester {
 }
 
 impl Tester {
-    /// テスターを作成する。expected が空なら `EmptyTesterPattern(target)` を返す。
-    ///
-    /// Bug fix (code-review 06): 以前は空パターンを検証せず、Rust API から空パターンの
-    /// loop テスターを作ると `expected_at` が `% 0` で panic していた。
-    /// 空でないことを型の不変条件にする。
+    /// ルート回路のセルを観測するテスターを作成する。expected が空なら `EmptyTesterPattern` を返す。
     pub fn new(
         target: Pos,
         expected: Vec<Option<bool>>,
         is_loop: bool,
     ) -> Result<Self, CircuitError> {
+        Self::in_instance(String::new(), target, expected, is_loop)
+    }
+
+    /// インスタンス（パス。空ならルート）の、定義のローカル座標 target を観測するテスターを作成する。
+    /// expected が空なら `EmptyTesterPattern` を返す。パスの検証は回路の構築時（`Circuit::from_parts`）に行う。
+    ///
+    /// Bug fix (code-review 06): 以前は空パターンを検証せず、Rust API から空パターンの
+    /// loop テスターを作ると `expected_at` が `% 0` で panic していた。
+    /// 空でないことを型の不変条件にする。
+    ///
+    /// Bug fix (error-source-identification): 以前は `new` がパスを知らずにパターンを検証し
+    /// （パスは後から `with_instance` で付けていた）、インスタンスの定義のローカル座標を
+    /// `EmptyTesterPattern` の pos に入れていた。そのため pos がルートの座標として誤って解釈された。
+    /// パスを受け取ってから検証し、エラーにパスを持たせる（パスがあれば `pos()` は None）。
+    pub fn in_instance(
+        instance: String,
+        target: Pos,
+        expected: Vec<Option<bool>>,
+        is_loop: bool,
+    ) -> Result<Self, CircuitError> {
         if expected.is_empty() {
-            return Err(CircuitError::EmptyTesterPattern(target));
+            return Err(CircuitError::EmptyTesterPattern {
+                pos: target,
+                instance,
+            });
         }
         Ok(Self {
-            instance: String::new(),
+            instance,
             target,
             expected,
             is_loop,
         })
-    }
-
-    /// 観測対象をインスタンスの中のセルにする。`target` はそのインスタンスの定義のローカル座標になる。
-    /// パスの検証は回路の構築時（`Circuit::from_parts`）に行う。
-    pub fn with_instance(mut self, instance: String) -> Self {
-        self.instance = instance;
-        self
     }
 
     /// 観測対象のインスタンスパスを返す。空ならルート回路。

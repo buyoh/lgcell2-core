@@ -1,4 +1,8 @@
 {
   "error_contains": "must have a name",
-  "code": "unnamed-instance-with-ui-component"
+  "code": "unnamed-instance-with-ui-component",
+  "pos": [
+    1,
+    0
+  ]
 }

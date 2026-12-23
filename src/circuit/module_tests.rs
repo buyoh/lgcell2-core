@@ -30,7 +30,8 @@ fn new_rejects_port_count_mismatch() {
         err,
         CircuitError::SubInputCountMismatch {
             expected: 2,
-            actual: 1
+            actual: 1,
+            ..
         }
     ));
 
@@ -44,7 +45,8 @@ fn new_rejects_port_count_mismatch() {
         err,
         CircuitError::SubOutputCountMismatch {
             expected: 1,
-            actual: 2
+            actual: 2,
+            ..
         }
     ));
 }

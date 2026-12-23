@@ -382,8 +382,13 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | `code` | 文字列 | コード（下表） |
 | `message` | 文字列 | メッセージ（`Display` と同じ。文言は互換性の対象外） |
 | `sub_circuit_path` | 文字列の配列 | エラーが見つかった定義名を外側から並べたもの。トップレベルなら空配列 |
-| `pos` | `[x, y]` または `null` | 関係するセル。下表のメッセージ形式に `<pos>` を含むエラーで設定され、ワイヤのエラーは `src` です。`sub_circuit_path` が空でなければ、最も内側の定義の座標系の値です |
+| `pos` | `[x, y]` または `null` | 関係するセル。下表のメッセージ形式に `<pos>` を含むエラーで設定され、ワイヤのエラーは `src` です。`sub_circuit_path` が空でなければ、最も内側の定義の座標系の値です。ただし、インスタンスの定義のローカル座標（メッセージで `local target` と書くもの、` in instance "<path>"` を伴うもの）は入れません（`null`）。モジュールのエラーでは[モジュールの位置](#モジュールの位置)です |
 | `line` / `column` | 数値または `null` | `json` エラーの位置（serde_json の値）。`line` は 1 始まりの行、`column` は行頭からの**バイト数**で、ファイル末尾のエラーでは 0 になることがあります。JSON 文字列を入力したときだけ設定され、WASM の型付きコンストラクタ（JS オブジェクトの入力）では `null` です |
+| `console_index` | 数値または `null` | 関係するコンソール部品の添字（`console.components` の 0 始まり）。コンソールの部品のエラー（メッセージに `#<index>` を含むもの）だけで設定されます。ほかのエラー（`invalid-console-viewport` を含む）では `null` です |
+
+#### モジュールの位置
+
+モジュールのエラー（`sub-circuit-not-found`・`sub-input-count-mismatch`・`sub-output-count-mismatch`・`invalid-module-name`・`duplicate-module-name`・`module-output-before-input`・`module-port-empty`・`unnamed-instance-with-ui-component`）の `pos` とメッセージの `<pos>` は、モジュールの最初の出力ポート（`out[0]`）、`out` が空なら最初の入力ポート（`in[0]`）です（両方空なら `pos` は `null` で、メッセージに位置を書きません）。出力ポートは本体の中で一意なので（入力ポートは共有できる）、`pos` のセルを出力ポートに持つモジュールを引けば、通常はモジュールを一意に特定できます。ただし、出力ポートの重複（`duplicate-module-output`）より先に報告されるエラー（このモジュールのエラーはすべて先に報告されます）では、同じ出力ポートのモジュールがほかにもありうるので、一意とは限りません。`out` が空で `in[0]` を使う場合も、入力ポートを共有するモジュールがありうるので一意とは限りません。メッセージの `<def>` はモジュールが参照する定義名です。
 
 シミュレーション中のエラーとして、存在しないセルを指定した場合の `unknown-cell`（`SimulationError::UnknownCell`。`pos` はそのセル）と、tick の途中（更新中）にセルの値を設定した場合の `set-cell-while-updating`（`SimulationError::SetCellWhileUpdating`。`pos` はそのセル）、WASM の `simulate` で出力が大きすぎる場合の `output-limit-exceeded`（`SimulationError::OutputLimitExceeded`。[wasm-api.md](wasm-api.md)）、インスタンスのセルの読み取り（`getInstanceCell`）やボタンの操作（`setInteractiveInput`）でパスがどのインスタンスも指さない場合の `unknown-instance`（`SimulationError::UnknownInstance`）、ボタンの操作で指したセルがボタンでない場合の `not-interactive-input`（`SimulationError::NotInteractiveInput`。`pos` は、パスが空（ルート）のときだけそのセルで、インスタンスの中を指したときはローカル座標なので `null`）があります。
 
@@ -419,11 +424,11 @@ serde_json が行・列番号をメッセージに付けます。未知のフィ
 | 入力コンポーネント（generator・ボタン・rand_in）の target に入力ワイヤがある | `input-target-has-incoming-wires` | `InputTargetHasIncomingWires` | `input target <pos> must not have incoming wires` |
 | 入力コンポーネントの target の重複（generator・ボタン・rand_in の組み合わせを含む） | `duplicate-input-target` | `DuplicateInputTarget` | `duplicate input target is not allowed: <pos>` |
 | generator `pattern` が空 | `empty-generator-pattern` | `EmptyGeneratorPattern` | `generator pattern must not be empty: <pos>` |
-| generator `pattern` に `0` / `1` 以外 | `invalid-pattern-char` | `InvalidPatternChar` | `invalid pattern character: '<c>' (expected '0' or '1')` |
+| generator `pattern` に `0` / `1` 以外 | `invalid-pattern-char` | `InvalidPatternChar` | `invalid pattern character: '<c>' (expected '0' or '1') (generator at <pos>, index <i>)` |
 | 同じ種類の出力コンポーネント（tester どうし、cell_light どうし、cell_color3_light どうし）の target の重複 | `duplicate-output-target` | `DuplicateOutputTarget` | `duplicate output target is not allowed: <pos>` |
-| tester `expected` が空 | `empty-tester-pattern` | `EmptyTesterPattern` | `tester expected pattern must not be empty: <pos>` |
-| tester `expected` に `0` / `1` / `x` 以外 | `invalid-expected-pattern-char` | `InvalidExpectedPatternChar` | `invalid expected pattern character: '<c>' (expected '0', '1', or 'x')` |
-| tester `instance` がどのインスタンスも指さない（名前のないモジュールは指せない） | `instance-not-found` | `InstanceNotFound` | `unknown instance path: "<path>"` |
+| tester `expected` が空 | `empty-tester-pattern` | `EmptyTesterPattern` | `tester expected pattern must not be empty: <pos>`。`instance` が空でなければ末尾に ` in instance "<path>"` |
+| tester `expected` に `0` / `1` / `x` 以外 | `invalid-expected-pattern-char` | `InvalidExpectedPatternChar` | `invalid expected pattern character: '<c>' (expected '0', '1', or 'x') (tester at <pos>, index <i>)`。`instance` が空でなければ `(tester with local target <pos> in instance "<path>", index <i>)` |
+| tester `instance` がどのインスタンスも指さない（名前のないモジュールは指せない） | `instance-not-found` | `InstanceNotFound` | `unknown instance path: "<path>" (tester with local target <pos>)` |
 | `instance` を指定した tester の、`instance` と `target` の組の重複 | `duplicate-instance-output-target` | `DuplicateInstanceOutputTarget` | `duplicate output target is not allowed: <pos> in instance "<path>"` |
 | tester `instance` のインスタンスの定義に、`target` のセルがない | `instance-cell-not-found` | `InstanceCellNotFound` | `cell <pos> does not exist in instance "<path>"` |
 | cell_color3_light の `target` の x または y が `2147483647`（`i32::MAX`） | `color-light-out-of-range` | `ColorLightOutOfRange` | `cell_color3_light at <pos> is out of range: its right and bottom cells must fit in i32` |
@@ -434,27 +439,29 @@ serde_json が行・列番号をメッセージに付けます。未知のフィ
 
 表示コンポーネント（cell_light・cell_color3_light）どうしは、占有マス（cell_light は target の 1 マス、cell_color3_light は右下を含む 4 マス）が重なってはいけません（`display-footprint-overlap`。同じ種類で同じ target のときは `duplicate-output-target`）。tester は表示コンポーネントではないので、cell_color3_light の端子と同じセルに置けます。ただしルートの tester の target はセルになるので、右下のマスには置けません（`color-light-blank-occupied`）。`instance` を指定した tester はルートのマスを占めないので、この制約を受けません。右下のマスにほかの表示コンポーネントが重なる場合は、`color-light-blank-occupied` になります。
 
-tester の重複は、`instance` と `target` の組で判定します。定義ポートのセルは親側のセルと同じセルですが、別の組（例: ルートの `(2, 0)` と、そこに入力ポートを置いたモジュールの中の `(0, 0)`）として書いた tester は重複とみなしません。`DuplicateInstanceOutputTarget` と `InstanceCellNotFound` の `<pos>` は定義のローカル座標なので、構造化されたエラー情報の `pos` には入れません（`null`）。
+tester の重複は、`instance` と `target` の組で判定します。定義ポートのセルは親側のセルと同じセルですが、別の組（例: ルートの `(2, 0)` と、そこに入力ポートを置いたモジュールの中の `(0, 0)`）として書いた tester は重複とみなしません。
+
+`instance` を指定した tester のエラーの `<pos>` は定義のローカル座標なので、構造化されたエラー情報の `pos` には入れません（`null`。[構造化されたエラー情報](#構造化されたエラー情報)）。`invalid-pattern-char` / `invalid-expected-pattern-char` の `<i>` は、パターン文字列の中の不正な文字の位置（0 始まり、文字単位）です。
 
 ### 定義の参照
 
 | 制約 | コード | エラー種別 | メッセージ形式 |
 |---|---|---|---|
-| `modules[].def` が `defs` にない | `sub-circuit-not-found` | `SubCircuitNotFound` | `definition not found: <name>` |
+| `modules[].def` が `defs` にない | `sub-circuit-not-found` | `SubCircuitNotFound` | `definition not found: <name> (module at <pos>)`。`in` / `out` が両方空なら `definition not found: <name>` |
 | `defs` 間の参照が循環する | `circular-dependency` | `CircularDependency` | `circular dependency detected in definitions: <a> -> <b> -> <a>` |
-| `modules[].in` の要素数 ≠ 定義の `in` の要素数 | `sub-input-count-mismatch` | `SubInputCountMismatch` | `module input port count mismatch: definition has <n>, module has <m>` |
-| `modules[].out` の要素数 ≠ 定義の `out` の要素数 | `sub-output-count-mismatch` | `SubOutputCountMismatch` | `module output port count mismatch: definition has <n>, module has <m>` |
-| `modules[].name` が空、または `/` を含む | `invalid-module-name` | `InvalidModuleName` | `invalid module name "<name>": must be non-empty and must not contain '/'` |
-| 同じ本体（ルート、または 1 つの定義）の中で `modules[].name` が重複する | `duplicate-module-name` | `DuplicateModuleName` | `duplicate module name: <name>` |
+| `modules[].in` の要素数 ≠ 定義の `in` の要素数 | `sub-input-count-mismatch` | `SubInputCountMismatch` | `module input port count mismatch: definition has <n>, module has <m> (module of definition "<def>" at <pos>)` |
+| `modules[].out` の要素数 ≠ 定義の `out` の要素数 | `sub-output-count-mismatch` | `SubOutputCountMismatch` | `module output port count mismatch: definition has <n>, module has <m> (module of definition "<def>" at <pos>)` |
+| `modules[].name` が空、または `/` を含む | `invalid-module-name` | `InvalidModuleName` | `invalid module name "<name>": must be non-empty and must not contain '/' (module of definition "<def>" at <pos>)` |
+| 同じ本体（ルート、または 1 つの定義）の中で `modules[].name` が重複する | `duplicate-module-name` | `DuplicateModuleName` | `duplicate module name: <name> (module of definition "<def>" at <pos>)`（重複した 2 つ目のモジュール） |
 
-`modules[].def` を打ち間違えた場合（`dfe` など）は、必須フィールドの欠落（`json`）になります。循環エラーには、循環している経路だけが列挙されます。
+`modules[].def` を打ち間違えた場合（`dfe` など）は、必須フィールドの欠落（`json`）になります。循環エラーには、循環している経路だけが列挙されます。モジュールのエラーの `<pos>` は[モジュールの位置](#モジュールの位置)です（`sub-input-count-mismatch` / `sub-output-count-mismatch` で `in` / `out` が両方空なら、`at <pos>` を書かず `pos` は `null`）。
 
 ### ポート配置
 
 | 制約 | コード | エラー種別 | メッセージ形式 |
 |---|---|---|---|
 | `modules[].in` / `out`、`defs.<name>.in` / `out` のそれぞれが「全要素が同一 x、かつ配列順に y が 1 ずつ増加する」列でない（降順や重複も違反。空配列は違反しない） | `port-column-invalid` | `InvalidPortColumn` | `port column constraint violated at <pos>: ports must share same x and have y ascending by 1 in array order` |
-| モジュールの `out` 列の x ≤ `in` 列の x | `module-output-before-input` | `ModuleOutputBeforeInput` | `module output column x (<out_x>) must be greater than module input column x (<in_x>)` |
+| モジュールの `out` 列の x ≤ `in` 列の x | `module-output-before-input` | `ModuleOutputBeforeInput` | `module output column x (<out_x>) must be greater than module input column x (<in_x>) (module of definition "<def>" at <pos>)` |
 | 定義の `in`・`out` がどちらも空でなく、`out` 列の x ≤ `in` 列の x | `sub-output-before-sub-input` | `SubOutputBeforeSubInput` | `definition output column x (<out_x>) must be greater than definition input column x (<in_x>)` |
 | 定義の中のセル（定義自身のポート以外。ワイヤの端点と、定義の中に置いたモジュールのポートセルを含む）が、辞書順で「すべての `in` より後ろ、すべての `out` より前」にない（帯制約。ポート配列が空の側の境界は課さない） | `sub-cell-outside-band` | `SubCellOutsideBand` | `cell <pos> in definition must lie after all input ports and before all output ports (lexicographic order)` |
 
@@ -468,7 +475,7 @@ tester の重複は、`instance` と `target` の組で判定します。定義�
 | モジュール出力セルが入力コンポーネント（generator・ボタン・rand_in）の target と重なる | `module-output-is-input-target` | `ModuleOutputIsInputTarget` | `module output <pos> must not be an input component target` |
 | モジュール出力セルが複数モジュール間で重複 | `duplicate-module-output` | `DuplicateModuleOutput` | `duplicate module output: <pos>` |
 | 定義の `in` に定義の中から入力ワイヤがある | `sub-input-has-incoming-wires` | `SubInputHasIncomingWires` | `definition input port <pos> must not have incoming wires within the definition` |
-| モジュールの `in` または `out` が空（ポート配列が空の定義をインスタンス化した）。定義だけなら空でもよい | `module-port-empty` | `ModulePortEmpty` | `module input and output ports must both be non-empty` |
+| モジュールの `in` または `out` が空（ポート配列が空の定義をインスタンス化した）。定義だけなら空でもよい | `module-port-empty` | `ModulePortEmpty` | `module input and output ports must both be non-empty (module of definition "<def>" at <pos>)`。両方空なら `(module of definition "<def>")` で、`pos` は `null` |
 
 ポートセルの重なりのうち、この表と帯制約（`sub-cell-outside-band`）に当たらないもの（モジュール入力の共有、モジュール出力を別のモジュールの入力にする連鎖など）は許可されます。許可・禁止の一覧は [sub-circuit.md の「ポートセルの重なり」](sub-circuit.md#ポートセルの重なり) を参照してください。
 
@@ -478,10 +485,10 @@ tester の重複は、`instance` と `target` の組で判定します。定義�
 |---|---|---|---|
 | 定義の中のボタンが、定義の `in` / `out` のセルにある（cell_light・cell_color3_light の端子は置ける） | `button-on-def-port` | `ButtonOnDefPort` | `button <pos> must not be on a definition port` |
 | 定義の中の rand_in が、定義の `in` / `out` のセルにある | `random-input-on-def-port` | `RandomInputOnDefPort` | `rand_in <pos> must not be on a definition port` |
-| UI コンポーネントを（中のモジュールも含めて）持つ定義のモジュールに `name` がない | `unnamed-instance-with-ui-component` | `UnnamedInstanceWithUiComponent` | `module of definition "<def>" must have a name because the definition contains UI components (directly or in nested modules)` |
+| UI コンポーネントを（中のモジュールも含めて）持つ定義のモジュールに `name` がない | `unnamed-instance-with-ui-component` | `UnnamedInstanceWithUiComponent` | `module of definition "<def>" must have a name because the definition contains UI components (directly or in nested modules) (module at <pos>)` |
 
 - 定義の中の UI コンポーネントにも、[入出力コンポーネント](#入出力コンポーネント) の制約（入力ワイヤ・重複・モジュールの出力ポート、表示コンポーネントの占有マス）が掛かります。`pos` は定義のローカル座標で、`sub_circuit_path` に定義名が入ります
-- `unnamed-instance-with-ui-component` は、名前のないモジュールを置いた本体（ルート、または定義）で報告し、`pos` は `null` です
+- `unnamed-instance-with-ui-component` は、名前のないモジュールを置いた本体（ルート、または定義）で報告し、`pos` はそのモジュールの[位置](#モジュールの位置)（その本体の座標）です
 - 定義の中の UI コンポーネントの target（cell_color3_light は 3 つの端子）は定義の本体のセルになるので、帯制約（`sub-cell-outside-band`）を受けます。例: cell_color3_light の G 端子 `(x+1, y)` が出力ポート以降の座標になるとエラーです
 
 `WireSrcNotFound` / `WireDstNotFound` と `PortCellNotFound`（コード `port-cell-not-found`、定義ポートのセルが定義の本体にない）、`ComponentTargetNotFound`（コード `component-target-not-found`、定義の中の UI コンポーネントの target（cell_color3_light は端子）が定義の本体にない）は内部 API（`Circuit::from_parts`、`SubCircuitDef::new`、`SubCircuitDef::with_components` 等）専用です。回路 JSON ではセルがワイヤ端点とポートから推論されるため発生しません。
@@ -515,11 +522,11 @@ tester の重複は、`instance` と `target` の組で判定します。定義�
 | 部品の `pos` が有限の 0 以上の数でない、または `size` が有限の正の数でない | `invalid-console-component-rect` | `InvalidConsoleComponentRect` | `console component #<index> must have a finite non-negative pos and a finite positive size` |
 | 部品がビューポートに収まらない（許容誤差 ε を超えてはみ出す） | `console-component-out-of-viewport` | `ConsoleComponentOutOfViewport` | `console component #<index> must lie within the viewport` |
 | `window` の `region` で `min.x > max.x` または `min.y > max.y` | `invalid-console-window-region` | `InvalidConsoleWindowRegion` | `console window #<index> region min must not exceed max` |
-| `button` / `light` の `instance` がどのインスタンスも指さない（名前のないモジュール、空の要素を含むパス（`"/a"`、`"a//b"`）は指せない） | `instance-not-found` | `InstanceNotFound` | `unknown instance path: "<path>"` |
+| `button` / `light` の `instance` がどのインスタンスも指さない（名前のないモジュール、空の要素を含むパス（`"/a"`、`"a//b"`）は指せない） | `instance-not-found` | `InstanceNotFound` | `unknown instance path: "<path>" (console button #<index>)`。`light` なら `(console light #<index>)` |
 | `button` の（`instance`, `target`）が回路のボタンでない | `console-target-not-button` | `ConsoleTargetNotButton` | `console button #<index> target <pos> is not a button`。`instance` が空でなければ末尾に ` in instance "<path>"` |
 | `light` の（`instance`, `target`）が回路の cell_light・cell_color3_light（左上）でない | `console-target-not-light` | `ConsoleTargetNotLight` | `console light #<index> target <pos> is not a cell_light or cell_color3_light`。`instance` が空でなければ末尾に ` in instance "<path>"` |
 
-- `<index>` は `console.components` の添字（0 始まり。種類を問わない通し番号）です
+- `<index>` は `console.components` の添字（0 始まり。種類を問わない通し番号）です。`invalid-console-viewport` 以外の上の表のエラーは、構造化されたエラー情報の `console_index` にも `<index>` が入ります
 - `sub_circuit_path` は空配列です。`pos` は `console-target-not-button` / `console-target-not-light` で `instance` が空（ルート）のときだけ `<pos>` で、インスタンスの中を指したとき（`<pos>` は定義のローカル座標）とほかのコンソールのエラーでは `null` です
 - `NaN`・`Infinity` は JSON には書けませんが、WASM の型付き入力（JS オブジェクト）では渡せます。どちらも有限でない数として上の表のエラーになります
 - コンソールは回路を構築した後で検証します。報告順は「回路（ワイヤ・コンポーネント・モジュール・展開サイズの上限）→ コンソールの幾何（ビューポート → 部品ごとに配列の順で `pos` / `size`・収まり・`region`）→ コンソールの参照（部品の配列の順）」です。JSON の構文・スキーマのエラー（`json`）はこれらより先に報告されます

@@ -1,0 +1,5 @@
+{
+  "error_contains": "module input and output ports must both be non-empty (module of definition \"empty\")",
+  "code": "module-port-empty",
+  "pos": null
+}

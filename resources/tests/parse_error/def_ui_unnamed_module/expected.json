@@ -1,4 +1,8 @@
 {
-  "error_contains": "must have a name because the definition contains UI components",
-  "code": "unnamed-instance-with-ui-component"
+  "error_contains": "must have a name because the definition contains UI components (directly or in nested modules) (module at (1, 0))",
+  "code": "unnamed-instance-with-ui-component",
+  "pos": [
+    1,
+    0
+  ]
 }

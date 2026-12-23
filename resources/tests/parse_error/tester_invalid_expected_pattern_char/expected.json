@@ -1,4 +1,8 @@
 {
-  "error_contains": "invalid expected pattern character",
-  "code": "invalid-expected-pattern-char"
+  "error_contains": "invalid expected pattern character: 'a' (expected '0', '1', or 'x') (tester at (1, 0), index 1)",
+  "code": "invalid-expected-pattern-char",
+  "pos": [
+    1,
+    0
+  ]
 }

@@ -17,7 +17,7 @@ src/
 │   ├── pos.rs          #   グリッド座標 Pos
 │   ├── rect.rs         #   矩形領域 Rect（ビューポート指定用）
 │   ├── error.rs        #   エラー型 CircuitError / FormatError / ParseError（JsonError）/ SimulationError と code()
-│   └── error_info.rs   #   ErrorInfo（code・message・sub_circuit_path・pos 等の構造化エラー情報）
+│   └── error_info.rs   #   ErrorInfo（code・message・sub_circuit_path・pos・console_index 等の構造化エラー情報）
 ├── circuit/            # 回路データモデル（base に依存）
 │   ├── wire.rs         #   Wire, WireKind
 │   ├── port.rs         #   PortColumn（ポート列の値オブジェクト）
@@ -151,7 +151,7 @@ platform    ──→ (内部依存なし)
 - 各モジュールに `*_tests.rs` を配置する（Unit-Fake テスト）
 - 統合テスト: `tests/circuit_tests.rs` は `harness = false` の自作ランナーで、実行時に `resources/tests/test-manifest.yaml` を読み、エントリごと（simulation 型は `check.json` のケースごと）にテストを実行する。テスト名は simulation 型が `<name>::<case>`、parse_error 型が `<name>`。`cargo test <filter>`（部分一致）、`--exact`、`--skip`、`--list` が使える。JSON 出力（`--format json`）と、IDE のテストエクスプローラーからの個別実行には対応しない。build.rs はない（ライブラリのビルドはテストリソースを読まない）
   - `type: simulation`: `resources/tests/simulation/**`（`circuit.json` と `check.json`）を実行し、期待値と比較する。ケースの `components` は回路の components を上書きする（`merge_case_components`）。ケースが入力コンポーネント（generator・ボタン・rand_in）を持つときは、置き換えたボタンを指すコンソールボタンの参照が壊れないよう、回路の `console` を外して構築する
-  - `type: parse_error`: `resources/tests/parse_error/**`（`circuit.json` と `expected.json`）で、エラーコード（`code`）・サブ回路パス（`sub_circuit_path`）と、メッセージの部分一致（`error_contains`）を検証する
+  - `type: parse_error`: `resources/tests/parse_error/**`（`circuit.json` と `expected.json`）で、エラーコード（`code`）・サブ回路パス（`sub_circuit_path`）と、メッセージの部分一致（`error_contains`）を検証する。`pos` / `console_index` はキーがあれば検証する（`null` なら `null` であること）
   - 実行ロジックは `tests/support/test_helpers.rs`（`tests/` 直下に置くと、空のテストターゲットとしても扱われるため）
 - 外部リソースへのアクセスやファイル作成を伴うテストは必ずモックを使用する
 - Mock ライブラリによるメソッド差し替えは禁止。スタブ・依存性注入を使う

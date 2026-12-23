@@ -217,6 +217,8 @@ pub struct WasmErrorInfo {
     /// JSON 構文・スキーマエラーの位置。行は 1 始まり、列は行頭からのバイト数（EOF では 0 もありうる）。
     pub line: Option<usize>,
     pub column: Option<usize>,
+    /// 関係するコンソール部品の添字（`console.components` の 0 始まり）。コンソールの部品のエラーだけが持つ。
+    pub console_index: Option<usize>,
 }
 
 impl From<crate::base::ErrorInfo> for WasmErrorInfo {
@@ -228,6 +230,7 @@ impl From<crate::base::ErrorInfo> for WasmErrorInfo {
             pos: info.pos.map(|p| [p.x, p.y]),
             line: info.line,
             column: info.column,
+            console_index: info.console_index,
         }
     }
 }

@@ -1,7 +1,11 @@
 {
-  "error_contains": "in sub-circuit 'a': definition not found: b",
+  "error_contains": "in sub-circuit 'a': definition not found: b (module at (1, 0))",
   "code": "sub-circuit-not-found",
   "sub_circuit_path": [
     "a"
+  ],
+  "pos": [
+    1,
+    0
   ]
 }

@@ -28,27 +28,39 @@ pub(super) fn to_positions(ports: &[[i32; 2]]) -> Vec<Pos> {
     ports.iter().copied().map(to_pos).collect()
 }
 
-/// パターン文字列 (`"0"` / `"1"` の並び) を bool ベクタに変換する。
-pub(super) fn parse_pattern(pattern: &str) -> Result<Vec<bool>, FormatError> {
+/// パターン文字列 (`"0"` / `"1"` の並び) を bool ベクタに変換する。target は generator の target（エラーに入れる）。
+pub(super) fn parse_pattern(pattern: &str, target: Pos) -> Result<Vec<bool>, FormatError> {
     pattern
         .chars()
-        .map(|c| match c {
+        .enumerate()
+        .map(|(index, ch)| match ch {
             '1' => Ok(true),
             '0' => Ok(false),
-            _ => Err(FormatError::InvalidPatternChar(c)),
+            _ => Err(FormatError::InvalidPatternChar { ch, index, target }),
         })
         .collect()
 }
 
 /// 期待値パターン文字列 (`"0"` / `"1"` / `"x"`) を Option<bool> ベクタに変換する。
-pub(super) fn parse_expected_pattern(pattern: &str) -> Result<Vec<Option<bool>>, FormatError> {
+/// target・instance は tester の観測対象（エラーに入れる）。
+pub(super) fn parse_expected_pattern(
+    pattern: &str,
+    target: Pos,
+    instance: &str,
+) -> Result<Vec<Option<bool>>, FormatError> {
     pattern
         .chars()
-        .map(|c| match c {
+        .enumerate()
+        .map(|(index, ch)| match ch {
             '1' => Ok(Some(true)),
             '0' => Ok(Some(false)),
             'x' => Ok(None),
-            _ => Err(FormatError::InvalidExpectedPatternChar(c)),
+            _ => Err(FormatError::InvalidExpectedPatternChar {
+                ch,
+                index,
+                target,
+                instance: instance.to_string(),
+            }),
         })
         .collect()
 }
