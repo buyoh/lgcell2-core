@@ -9,48 +9,51 @@
       ]
     }
   ],
-  "console": {
-    "viewport": [
-      0.3,
-      0.3
-    ],
-    "components": [
-      {
-        "type": "button",
-        "pos": [
-          0.1,
-          0
-        ],
-        "size": [
-          0.2,
-          0.3
-        ],
-        "target": [
-          0,
-          0
-        ]
-      },
-      {
-        "type": "window",
-        "pos": [
-          0,
-          0.1
-        ],
-        "size": [
-          0.1,
-          0.2
-        ],
-        "region": {
-          "min": [
-            0,
+  "consoles": [
+    {
+      "name": "main",
+      "viewport": [
+        0.3,
+        0.3
+      ],
+      "components": [
+        {
+          "type": "button",
+          "pos": [
+            0.1,
             0
           ],
-          "max": [
+          "size": [
+            0.2,
+            0.3
+          ],
+          "target": [
             0,
             0
           ]
+        },
+        {
+          "type": "window",
+          "pos": [
+            0,
+            0.1
+          ],
+          "size": [
+            0.1,
+            0.2
+          ],
+          "region": {
+            "min": [
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0
+            ]
+          }
         }
-      }
-    ]
-  }
+      ]
+    }
+  ]
 }

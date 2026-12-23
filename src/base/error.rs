@@ -199,27 +199,32 @@ pub enum CircuitError {
     #[error("cell {0} must be empty because it is the blank cell of a cell_color3_light")]
     ColorLightBlankOccupied(crate::base::Pos),
 
-    /// コンソールのビューポートの幅・高さが有限の正の数でない。
-    #[error("console viewport must have finite positive width and height")]
-    InvalidConsoleViewport,
+    /// コンソールのビューポートの幅・高さが有限の正の数でない。console はコンソール名。
+    #[error("console {console:?} viewport must have finite positive width and height")]
+    InvalidConsoleViewport { console: String },
 
-    /// コンソール部品の pos が有限の 0 以上の数でない、または size が有限の正の数でない。index は部品の添字。
+    /// コンソール部品の pos が有限の 0 以上の数でない、または size が有限の正の数でない。
+    /// index はそのコンソールの部品の添字。
     #[error(
-        "console component #{index} must have a finite non-negative pos and a finite positive size"
+        "console {console:?} component #{index} must have a finite non-negative pos and a finite positive size"
     )]
-    InvalidConsoleComponentRect { index: usize },
+    InvalidConsoleComponentRect { console: String, index: usize },
 
     /// コンソール部品がビューポートに収まらない。
-    #[error("console component #{index} must lie within the viewport")]
-    ConsoleComponentOutOfViewport { index: usize },
+    #[error("console {console:?} component #{index} must lie within the viewport")]
+    ConsoleComponentOutOfViewport { console: String, index: usize },
 
     /// コンソールのウィンドウの領域の min が max を超える。
-    #[error("console window #{index} region min must not exceed max")]
-    InvalidConsoleWindowRegion { index: usize },
+    #[error("console {console:?} window #{index} region min must not exceed max")]
+    InvalidConsoleWindowRegion { console: String, index: usize },
 
     /// コンソールのボタンの参照先が、回路のボタンでない。pos はインスタンスの定義のローカル座標。
-    #[error("console button #{index} target {pos} is not a button{}", in_instance(.instance))]
+    #[error(
+        "console {console:?} button #{index} target {pos} is not a button{}",
+        in_instance(.instance)
+    )]
     ConsoleTargetNotButton {
+        console: String,
         index: usize,
         instance: String,
         pos: crate::base::Pos,
@@ -227,14 +232,23 @@ pub enum CircuitError {
 
     /// コンソールのライトの参照先が、回路のライト（cell_light・cell_color3_light の左上）でない。
     #[error(
-        "console light #{index} target {pos} is not a cell_light or cell_color3_light{}",
+        "console {console:?} light #{index} target {pos} is not a cell_light or cell_color3_light{}",
         in_instance(.instance)
     )]
     ConsoleTargetNotLight {
+        console: String,
         index: usize,
         instance: String,
         pos: crate::base::Pos,
     },
+
+    /// コンソール名が空。名前の規則を足したときにメッセージを変えずに済むよう、名前を持つ。
+    #[error("invalid console name {0:?}: must be non-empty")]
+    InvalidConsoleName(String),
+
+    /// コンソール名が重複している（重複した名前）。
+    #[error("duplicate console name: {0:?}")]
+    DuplicateConsoleName(String),
 }
 
 /// エラーメッセージのインスタンスパスの部分。ルート（空）なら空文字列。
@@ -278,18 +292,22 @@ fn tester_location(target: &crate::base::Pos, instance: &str) -> String {
 pub enum InstanceReferrer {
     /// `instance` を指定した tester。target はインスタンスの定義のローカル座標。
     Tester { target: crate::base::Pos },
-    /// コンソールの button。index は `console.components` の添字。
-    ConsoleButton { index: usize },
-    /// コンソールの light。index は `console.components` の添字。
-    ConsoleLight { index: usize },
+    /// コンソールの button。console はコンソール名、index はそのコンソールの `components` の添字。
+    ConsoleButton { console: String, index: usize },
+    /// コンソールの light。
+    ConsoleLight { console: String, index: usize },
 }
 
 impl std::fmt::Display for InstanceReferrer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             InstanceReferrer::Tester { target } => write!(f, "tester with local target {target}"),
-            InstanceReferrer::ConsoleButton { index } => write!(f, "console button #{index}"),
-            InstanceReferrer::ConsoleLight { index } => write!(f, "console light #{index}"),
+            InstanceReferrer::ConsoleButton { console, index } => {
+                write!(f, "console {console:?} button #{index}")
+            }
+            InstanceReferrer::ConsoleLight { console, index } => {
+                write!(f, "console {console:?} light #{index}")
+            }
         }
     }
 }
@@ -484,7 +502,7 @@ impl CircuitError {
             CircuitError::ColorLightOutOfRange(_) => "color-light-out-of-range",
             CircuitError::DisplayFootprintOverlap(_) => "display-footprint-overlap",
             CircuitError::ColorLightBlankOccupied(_) => "color-light-blank-occupied",
-            CircuitError::InvalidConsoleViewport => "invalid-console-viewport",
+            CircuitError::InvalidConsoleViewport { .. } => "invalid-console-viewport",
             CircuitError::InvalidConsoleComponentRect { .. } => "invalid-console-component-rect",
             CircuitError::ConsoleComponentOutOfViewport { .. } => {
                 "console-component-out-of-viewport"
@@ -492,6 +510,8 @@ impl CircuitError {
             CircuitError::InvalidConsoleWindowRegion { .. } => "invalid-console-window-region",
             CircuitError::ConsoleTargetNotButton { .. } => "console-target-not-button",
             CircuitError::ConsoleTargetNotLight { .. } => "console-target-not-light",
+            CircuitError::InvalidConsoleName(_) => "invalid-console-name",
+            CircuitError::DuplicateConsoleName(_) => "duplicate-console-name",
         }
     }
 }
@@ -547,29 +567,54 @@ impl CircuitError {
             | CircuitError::DuplicateInstanceOutputTarget { .. }
             // pos はインスタンスの定義のローカル座標で、ルートや定義名（sub_circuit_path）と対応しないので返さない
             | CircuitError::InstanceCellNotFound { .. }
-            | CircuitError::InvalidConsoleViewport
+            | CircuitError::InvalidConsoleViewport { .. }
             | CircuitError::InvalidConsoleComponentRect { .. }
             | CircuitError::ConsoleComponentOutOfViewport { .. }
-            | CircuitError::InvalidConsoleWindowRegion { .. } => None,
+            | CircuitError::InvalidConsoleWindowRegion { .. }
+            | CircuitError::InvalidConsoleName(_)
+            | CircuitError::DuplicateConsoleName(_) => None,
         }
     }
 }
 
 impl CircuitError {
-    /// エラーに関係するコンソール部品の添字（`console.components` の 0 始まり）を返す（あれば）。
-    /// コンソールの部品のエラーだけが持つ（`InvalidConsoleViewport` はコンソール全体のエラーなので持たない）。
-    pub fn console_index(&self) -> Option<usize> {
+    /// エラーに関係するコンソール部品の添字（そのコンソールの `components` の 0 始まり）を返す（あれば）。
+    /// コンソールの部品のエラーだけが持つ（`InvalidConsoleViewport` と名前のエラーはコンソール全体のエラーなので持たない）。
+    pub fn console_component_index(&self) -> Option<usize> {
         match self {
-            CircuitError::InvalidConsoleComponentRect { index }
-            | CircuitError::ConsoleComponentOutOfViewport { index }
-            | CircuitError::InvalidConsoleWindowRegion { index }
+            CircuitError::InvalidConsoleComponentRect { index, .. }
+            | CircuitError::ConsoleComponentOutOfViewport { index, .. }
+            | CircuitError::InvalidConsoleWindowRegion { index, .. }
             | CircuitError::ConsoleTargetNotButton { index, .. }
             | CircuitError::ConsoleTargetNotLight { index, .. } => Some(*index),
             CircuitError::InstanceNotFound {
                 referrer:
-                    InstanceReferrer::ConsoleButton { index } | InstanceReferrer::ConsoleLight { index },
+                    InstanceReferrer::ConsoleButton { index, .. }
+                    | InstanceReferrer::ConsoleLight { index, .. },
                 ..
             } => Some(*index),
+            _ => None,
+        }
+    }
+
+    /// エラーに関係するコンソールの名前を返す（あれば）。コンソールの幾何・参照のエラーと、
+    /// `DuplicateConsoleName`（重複した名前。2 つ目のコンソールを指すが、名前だけではどちらか区別できない）が持つ。
+    /// `InvalidConsoleName` は名前が空で識別子にならないので持たない。
+    pub fn console_name(&self) -> Option<&str> {
+        match self {
+            CircuitError::InvalidConsoleViewport { console }
+            | CircuitError::InvalidConsoleComponentRect { console, .. }
+            | CircuitError::ConsoleComponentOutOfViewport { console, .. }
+            | CircuitError::InvalidConsoleWindowRegion { console, .. }
+            | CircuitError::ConsoleTargetNotButton { console, .. }
+            | CircuitError::ConsoleTargetNotLight { console, .. }
+            | CircuitError::DuplicateConsoleName(console) => Some(console),
+            CircuitError::InstanceNotFound {
+                referrer:
+                    InstanceReferrer::ConsoleButton { console, .. }
+                    | InstanceReferrer::ConsoleLight { console, .. },
+                ..
+            } => Some(console),
             _ => None,
         }
     }

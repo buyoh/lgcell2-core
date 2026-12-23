@@ -122,17 +122,20 @@
           ]
         }
       ],
-      "console": {
-        "viewport": [
-          0,
-          0
-        ],
-        "components": [
-          {
-            "type": "slider"
-          }
-        ]
-      }
+      "consoles": [
+        {
+          "name": "inner",
+          "viewport": [
+            0,
+            0
+          ],
+          "components": [
+            {
+              "type": "slider"
+            }
+          ]
+        }
+      ]
     },
     "outer": {
       "wires": [
@@ -191,108 +194,111 @@
       ]
     }
   },
-  "console": {
-    "viewport": [
-      10,
-      10
-    ],
-    "components": [
-      {
-        "type": "button",
-        "pos": [
-          0,
-          0
-        ],
-        "size": [
-          2,
-          2
-        ],
-        "target": [
-          1,
-          0
-        ],
-        "instance": "p"
-      },
-      {
-        "type": "button",
-        "pos": [
-          2,
-          0
-        ],
-        "size": [
-          2,
-          2
-        ],
-        "target": [
-          1,
-          0
-        ],
-        "instance": "o/i"
-      },
-      {
-        "type": "light",
-        "pos": [
-          4,
-          0
-        ],
-        "size": [
-          1,
-          1
-        ],
-        "target": [
-          0,
-          0
-        ],
-        "instance": "p"
-      },
-      {
-        "type": "light",
-        "pos": [
-          5,
-          0
-        ],
-        "size": [
-          1,
-          1
-        ],
-        "target": [
-          2,
-          0
-        ],
-        "instance": "p"
-      },
-      {
-        "type": "light",
-        "pos": [
-          6,
-          0
-        ],
-        "size": [
-          2,
-          2
-        ],
-        "target": [
-          1,
-          1
-        ],
-        "instance": "p"
-      },
-      {
-        "type": "light",
-        "pos": [
-          8,
-          0
-        ],
-        "size": [
-          1,
-          1
-        ],
-        "target": [
-          2,
-          0
-        ],
-        "instance": "o/i"
-      }
-    ]
-  }
+  "consoles": [
+    {
+      "name": "main",
+      "viewport": [
+        10,
+        10
+      ],
+      "components": [
+        {
+          "type": "button",
+          "pos": [
+            0,
+            0
+          ],
+          "size": [
+            2,
+            2
+          ],
+          "target": [
+            1,
+            0
+          ],
+          "instance": "p"
+        },
+        {
+          "type": "button",
+          "pos": [
+            2,
+            0
+          ],
+          "size": [
+            2,
+            2
+          ],
+          "target": [
+            1,
+            0
+          ],
+          "instance": "o/i"
+        },
+        {
+          "type": "light",
+          "pos": [
+            4,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ],
+          "target": [
+            0,
+            0
+          ],
+          "instance": "p"
+        },
+        {
+          "type": "light",
+          "pos": [
+            5,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ],
+          "target": [
+            2,
+            0
+          ],
+          "instance": "p"
+        },
+        {
+          "type": "light",
+          "pos": [
+            6,
+            0
+          ],
+          "size": [
+            2,
+            2
+          ],
+          "target": [
+            1,
+            1
+          ],
+          "instance": "p"
+        },
+        {
+          "type": "light",
+          "pos": [
+            8,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ],
+          "target": [
+            2,
+            0
+          ],
+          "instance": "o/i"
+        }
+      ]
+    }
+  ]
 }

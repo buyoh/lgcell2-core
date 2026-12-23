@@ -57,28 +57,31 @@
       ]
     }
   },
-  "console": {
-    "viewport": [
-      4,
-      4
-    ],
-    "components": [
-      {
-        "type": "button",
-        "pos": [
-          0,
-          0
-        ],
-        "size": [
-          1,
-          1
-        ],
-        "target": [
-          1,
-          0
-        ],
-        "instance": "a/"
-      }
-    ]
-  }
+  "consoles": [
+    {
+      "name": "main",
+      "viewport": [
+        4,
+        4
+      ],
+      "components": [
+        {
+          "type": "button",
+          "pos": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ],
+          "target": [
+            1,
+            0
+          ],
+          "instance": "a/"
+        }
+      ]
+    }
+  ]
 }

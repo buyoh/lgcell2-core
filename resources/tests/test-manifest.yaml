@@ -661,12 +661,22 @@ tests:
   - name: console_instance_refs
     type: simulation
     path: simulation/console/console_instance_refs
-    comment: "インスタンスの中のボタン・cell_light（定義ポートを含む）・cell_color3_light を指すコンソールを受け付ける"
+    comment: "インスタンスの中のボタン・cell_light（定義ポートを含む）・cell_color3_light を指すコンソールを受け付ける。定義の consoles は無視する"
 
   - name: console_edge_tolerance
     type: simulation
     path: simulation/console/console_edge_tolerance
     comment: "実数の和がビューポートの端をわずかに超える部品（丸め誤差）を受け付ける"
+
+  - name: consoles_multiple
+    type: simulation
+    path: simulation/console/consoles_multiple
+    comment: "複数のコンソール（title の有無・大文字小文字だけが違う名前・空白だけの名前・同じボタンを 2 つのコンソールから指す）を受け付け、結果に影響しない。定義の consoles・ルートの console（単数）は無視する"
+
+  - name: consoles_empty
+    type: simulation
+    path: simulation/console/consoles_empty
+    comment: "consoles: [] は省略と同じ（コンソールなし）"
 
   - name: validation_console_viewport_zero
     type: parse_error
@@ -697,6 +707,56 @@ tests:
     type: parse_error
     path: parse_error/console_window_region_inverted
     comment: "ウィンドウの領域の min.x > max.x"
+
+  - name: validation_consoles_null
+    type: parse_error
+    path: parse_error/consoles_null
+    comment: "consoles: null は json エラー"
+
+  - name: validation_console_missing_name
+    type: parse_error
+    path: parse_error/console_missing_name
+    comment: "コンソールの name がない（json エラー）"
+
+  - name: validation_console_name_empty
+    type: parse_error
+    path: parse_error/console_name_empty
+    comment: "コンソール名が空"
+
+  - name: validation_console_duplicate_name
+    type: parse_error
+    path: parse_error/console_duplicate_name
+    comment: "コンソール名の重複（2 つ目の重複した名前で報告）"
+
+  - name: validation_console_error_in_second_console
+    type: parse_error
+    path: parse_error/console_error_in_second_console
+    comment: "2 つ目のコンソールの幾何のエラー。メッセージ・console_name にコンソール名"
+
+  - name: validation_console_ref_error_in_second_console
+    type: parse_error
+    path: parse_error/console_ref_error_in_second_console
+    comment: "2 つ目のコンソールの参照のエラー。部品の添字はコンソールごと"
+
+  - name: validation_console_names_before_geometry
+    type: parse_error
+    path: parse_error/console_names_before_geometry
+    comment: "名前の重複は、前のコンソールの幾何より先に報告する"
+
+  - name: validation_console_empty_name_before_duplicate
+    type: parse_error
+    path: parse_error/console_empty_name_before_duplicate
+    comment: "空の名前の検証（全コンソール）は一意性より先"
+
+  - name: validation_console_geometry_before_refs_across_consoles
+    type: parse_error
+    path: parse_error/console_geometry_before_refs_across_consoles
+    comment: "全コンソールの幾何は、全コンソールの参照より先"
+
+  - name: validation_console_name_escaped_in_message
+    type: parse_error
+    path: parse_error/console_name_escaped_in_message
+    comment: "メッセージのコンソール名は Debug 表記でエスケープする"
 
   - name: validation_console_button_not_button
     type: parse_error
@@ -736,7 +796,7 @@ tests:
   - name: validation_console_light_instance_not_found
     type: parse_error
     path: parse_error/console_light_instance_not_found
-    comment: "コンソールライトが存在しないモジュールのパスを指す。console_index は部品の添字"
+    comment: "コンソールライトが存在しないモジュールのパスを指す。console_name はコンソール名、console_component_index は部品の添字"
 
   - name: validation_console_instance_unnamed_module
     type: parse_error
@@ -762,11 +822,6 @@ tests:
     type: parse_error
     path: parse_error/console_missing_viewport
     comment: "コンソールの viewport がない"
-
-  - name: console_null
-    type: simulation
-    path: simulation/console/console_null
-    comment: "console: null は省略と同じ。定義の console は無視する（console_instance_refs）"
 
   - name: validation_console_light_color3_not_origin
     type: parse_error

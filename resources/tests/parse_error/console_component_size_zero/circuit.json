@@ -28,42 +28,45 @@
       ]
     }
   ],
-  "console": {
-    "viewport": [
-      16,
-      9
-    ],
-    "components": [
-      {
-        "type": "button",
-        "pos": [
-          1,
-          1
-        ],
-        "size": [
-          2,
-          2
-        ],
-        "target": [
-          0,
-          0
-        ]
-      },
-      {
-        "type": "button",
-        "pos": [
-          1,
-          1
-        ],
-        "size": [
-          0,
-          1
-        ],
-        "target": [
-          0,
-          0
-        ]
-      }
-    ]
-  }
+  "consoles": [
+    {
+      "name": "main",
+      "viewport": [
+        16,
+        9
+      ],
+      "components": [
+        {
+          "type": "button",
+          "pos": [
+            1,
+            1
+          ],
+          "size": [
+            2,
+            2
+          ],
+          "target": [
+            0,
+            0
+          ]
+        },
+        {
+          "type": "button",
+          "pos": [
+            1,
+            1
+          ],
+          "size": [
+            0,
+            1
+          ],
+          "target": [
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  ]
 }

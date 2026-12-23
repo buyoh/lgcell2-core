@@ -1,0 +1,10 @@
+{
+  "error_contains": "console \"b\" button #1 target (1, 0) is not a button",
+  "code": "console-target-not-button",
+  "pos": [
+    1,
+    0
+  ],
+  "console_name": "b",
+  "console_component_index": 1
+}

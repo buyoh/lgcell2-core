@@ -181,23 +181,35 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             "color-light-blank-occupied",
         ),
         (
-            CircuitError::InvalidConsoleViewport,
+            CircuitError::InvalidConsoleViewport {
+                console: "c".into(),
+            },
             "invalid-console-viewport",
         ),
         (
-            CircuitError::InvalidConsoleComponentRect { index: 0 },
+            CircuitError::InvalidConsoleComponentRect {
+                console: "c".into(),
+                index: 0,
+            },
             "invalid-console-component-rect",
         ),
         (
-            CircuitError::ConsoleComponentOutOfViewport { index: 0 },
+            CircuitError::ConsoleComponentOutOfViewport {
+                console: "c".into(),
+                index: 0,
+            },
             "console-component-out-of-viewport",
         ),
         (
-            CircuitError::InvalidConsoleWindowRegion { index: 0 },
+            CircuitError::InvalidConsoleWindowRegion {
+                console: "c".into(),
+                index: 0,
+            },
             "invalid-console-window-region",
         ),
         (
             CircuitError::ConsoleTargetNotButton {
+                console: "c".into(),
                 index: 0,
                 instance: String::new(),
                 pos: p(),
@@ -206,11 +218,20 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
         ),
         (
             CircuitError::ConsoleTargetNotLight {
+                console: "c".into(),
                 index: 0,
                 instance: String::new(),
                 pos: p(),
             },
             "console-target-not-light",
+        ),
+        (
+            CircuitError::InvalidConsoleName(String::new()),
+            "invalid-console-name",
+        ),
+        (
+            CircuitError::DuplicateConsoleName("c".into()),
+            "duplicate-console-name",
         ),
     ];
     let format = [
@@ -345,7 +366,8 @@ fn info_serializes_pos_as_array() {
             "pos": [3, 4],
             "line": null,
             "column": null,
-            "console_index": null,
+            "console_name": null,
+            "console_component_index": null,
         })
     );
 }
@@ -374,11 +396,13 @@ fn console_target_errors_have_pos_only_for_root() {
     let make = |instance: &str| {
         [
             CircuitError::ConsoleTargetNotButton {
+                console: "main".into(),
                 index: 2,
                 instance: instance.into(),
                 pos: p(),
             },
             CircuitError::ConsoleTargetNotLight {
+                console: "main".into(),
                 index: 2,
                 instance: instance.into(),
                 pos: p(),
@@ -388,7 +412,7 @@ fn console_target_errors_have_pos_only_for_root() {
     for err in make("") {
         assert_eq!(err.pos(), Some(p()));
         let message = err.to_string();
-        assert!(message.starts_with("console "), "{message}");
+        assert!(message.starts_with(r#"console "main" "#), "{message}");
         assert!(message.contains("#2 target (1, 2)"), "{message}");
         assert!(!message.contains("in instance"), "{message}");
     }

@@ -1,4 +1,5 @@
 use crate::base::{CircuitError, Pos, Rect};
+use crate::circuit::console::ConsoleName;
 
 /// コンソールのビューポート・部品の大きさ（幅・高さ）。単位は抽象的な長さ（画面のピクセルではない）。
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,13 +44,17 @@ pub struct ConsoleComponent {
     pub kind: ConsoleComponentKind,
 }
 
-/// コンソール（GUI 向けの操作画面の配置）。シミュレーションには影響しない。
+/// コンソール（GUI 向けの操作画面の配置）1 つ。名前・タイトルと、ビューポート・部品を持つ。
+/// シミュレーションには影響しない。
 ///
 /// 構築時に幾何（実数の有限性・正の大きさ・ビューポートへの収まり・ウィンドウの領域）を検証する。
-/// 回路への参照は検証しない（`Circuit::with_console` が `check_console_refs` で検証する）。
-/// 構築後は不変。
+/// 名前の一意性と回路への参照は検証しない（`Circuit::with_consoles` が `check_console_names` と
+/// `check_console_refs` で検証する）。構築後は不変。
 #[derive(Debug, Clone, PartialEq)]
 pub struct ConsoleLayout {
+    name: ConsoleName,
+    /// 表示用の名前（省略可。値は検証しない）。
+    title: Option<String>,
     viewport: ConsoleSize,
     components: Vec<ConsoleComponent>,
 }
@@ -66,19 +71,27 @@ impl ConsoleLayout {
     ///    1. pos が有限かつ 0 以上、size が有限かつ正（`InvalidConsoleComponentRect`）
     ///    2. ビューポートに収まる（許容誤差つき。`ConsoleComponentOutOfViewport`）
     ///    3. ウィンドウの領域が min ≤ max（`InvalidConsoleWindowRegion`）
+    ///
+    /// エラーにはコンソール名を入れる。
     pub fn new(
+        name: ConsoleName,
+        title: Option<String>,
         viewport: ConsoleSize,
         components: Vec<ConsoleComponent>,
     ) -> Result<Self, CircuitError> {
+        let console = || name.as_str().to_string();
         if !is_positive(viewport.width) || !is_positive(viewport.height) {
-            return Err(CircuitError::InvalidConsoleViewport);
+            return Err(CircuitError::InvalidConsoleViewport { console: console() });
         }
         for (index, component) in components.iter().enumerate() {
             let ConsoleRect { x, y, size } = component.rect;
             // -0.0 >= 0.0 は真なので、-0.0 は受け付ける
             let pos_ok = x.is_finite() && y.is_finite() && x >= 0.0 && y >= 0.0;
             if !pos_ok || !is_positive(size.width) || !is_positive(size.height) {
-                return Err(CircuitError::InvalidConsoleComponentRect { index });
+                return Err(CircuitError::InvalidConsoleComponentRect {
+                    console: console(),
+                    index,
+                });
             }
             // はみ出した量を許容誤差と比べる。和が f64 の範囲を超えると ∞ になり、収まらない扱いになる。
             // `x + 幅 <= ビューポートの幅 + ε` と書くと、ビューポートが f64::MAX に近いとき右辺も ∞ になり、
@@ -88,18 +101,36 @@ impl ConsoleLayout {
             let fits = x + size.width - viewport.width <= EDGE_TOLERANCE * viewport.width
                 && y + size.height - viewport.height <= EDGE_TOLERANCE * viewport.height;
             if !fits {
-                return Err(CircuitError::ConsoleComponentOutOfViewport { index });
+                return Err(CircuitError::ConsoleComponentOutOfViewport {
+                    console: console(),
+                    index,
+                });
             }
             if let ConsoleComponentKind::Window(region) = &component.kind
                 && (region.min.x > region.max.x || region.min.y > region.max.y)
             {
-                return Err(CircuitError::InvalidConsoleWindowRegion { index });
+                return Err(CircuitError::InvalidConsoleWindowRegion {
+                    console: console(),
+                    index,
+                });
             }
         }
         Ok(Self {
+            name,
+            title,
             viewport,
             components,
         })
+    }
+
+    /// コンソール名（回路の中で一意）。
+    pub fn name(&self) -> &ConsoleName {
+        &self.name
+    }
+
+    /// 表示用の名前（省略されていれば None）。
+    pub fn title(&self) -> Option<&str> {
+        self.title.as_deref()
     }
 
     /// ビューポート（基準サイズ）。

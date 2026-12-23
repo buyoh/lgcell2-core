@@ -1,0 +1,15 @@
+{
+  "ticks": 2,
+  "cases": [
+    {
+      "name": "multiple_consoles_do_not_change_result",
+      "comment": "複数のコンソール（title あり・null・空文字列・省略、大文字・小文字だけが違う名前、空白だけの名前、ルートとインスタンスの参照、同じボタンを 2 つのコンソールから指す）を受け付け、結果はコンソールのない場合と同じ。定義の consoles・ルートの console（単数）は無視される",
+      "expected": {
+        "0,0": false,
+        "1,0": true,
+        "0,2": false,
+        "1,2": false
+      }
+    }
+  ]
+}

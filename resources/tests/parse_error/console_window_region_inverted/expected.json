@@ -1,5 +1,6 @@
 {
-  "error_contains": "console window #0 region min must not exceed max",
+  "error_contains": "console \"main\" window #0 region min must not exceed max",
   "code": "invalid-console-window-region",
-  "console_index": 0
+  "console_name": "main",
+  "console_component_index": 0
 }

@@ -64,28 +64,31 @@
       ]
     }
   },
-  "console": {
-    "viewport": [
-      16,
-      9
-    ],
-    "components": [
-      {
-        "type": "light",
-        "pos": [
-          0,
-          0
-        ],
-        "size": [
-          1,
-          1
-        ],
-        "target": [
-          1,
-          0
-        ],
-        "instance": "a"
-      }
-    ]
-  }
+  "consoles": [
+    {
+      "name": "main",
+      "viewport": [
+        16,
+        9
+      ],
+      "components": [
+        {
+          "type": "light",
+          "pos": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ],
+          "target": [
+            1,
+            0
+          ],
+          "instance": "a"
+        }
+      ]
+    }
+  ]
 }

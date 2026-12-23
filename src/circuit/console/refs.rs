@@ -3,34 +3,40 @@
 use std::collections::HashMap;
 
 use crate::base::{CircuitError, InstanceReferrer};
-use crate::circuit::console::{ConsoleCellRef, ConsoleComponentKind, ConsoleLayout};
+use crate::circuit::console::{ConsoleCellRef, ConsoleComponentKind, ConsoleLayout, ConsoleName};
 use crate::circuit::{ButtonKind, Circuit, Input, Output, OutputKind, Pos, SubCircuitDef};
 
-/// コンソールの参照を、部品の配列の順に検証する。
+/// 各コンソールの参照を、コンソールの配列の順・部品の配列の順に検証する。
 ///
 /// - button: （instance, target）が回路のボタン（toggle / pulse / push）を指す
 /// - light: （instance, target）が回路の cell_light か cell_color3_light（左上）を指す（tester は数えない）
 /// - window: 検証しない（領域にセルがなくてよい）
 ///
 /// instance が空でなければインスタンスを指すこと（`InstanceNotFound`）。
-pub fn check_console_refs(circuit: &Circuit, console: &ConsoleLayout) -> Result<(), CircuitError> {
+pub fn check_console_refs(
+    circuit: &Circuit,
+    consoles: &[ConsoleLayout],
+) -> Result<(), CircuitError> {
+    // インスタンスの表はコンソールの間で使い回す
     let mut lookup = UiComponentLookup::new(circuit);
-    for (index, component) in console.components().iter().enumerate() {
-        match &component.kind {
-            ConsoleComponentKind::Button(target) => {
-                lookup.button_kind(index, target)?;
+    for console in consoles {
+        for (index, component) in console.components().iter().enumerate() {
+            match &component.kind {
+                ConsoleComponentKind::Button(target) => {
+                    lookup.button_kind(console.name(), index, target)?;
+                }
+                ConsoleComponentKind::Light(target) => {
+                    lookup.light_kind(console.name(), index, target)?;
+                }
+                ConsoleComponentKind::Window(_) => {}
             }
-            ConsoleComponentKind::Light(target) => {
-                lookup.light_kind(index, target)?;
-            }
-            ConsoleComponentKind::Window(_) => {}
         }
     }
     Ok(())
 }
 
 /// 回路の UI コンポーネント（ボタン・ライト）を（インスタンスパス, 座標）で引く。
-/// 参照の検証（`check_console_refs`）と WASM の `getConsole`（種類の解決）で共有し、パスの解釈をそろえる。
+/// 参照の検証（`check_console_refs`）と WASM の `getConsoles`（種類の解決）で共有し、パスの解釈をそろえる。
 ///
 /// コンソール部品・UI コンポーネントの数はどちらも信頼できない JSON から来るので、
 /// 線形探索の積にならないよう、本体ごとの表を作って引く。
@@ -104,17 +110,23 @@ impl<'a> UiComponentLookup<'a> {
     }
 
     /// 指すボタンの種類。パスが解決できなければ `InstanceNotFound`、ボタンでなければ `ConsoleTargetNotButton`
-    /// （index はコンソール部品の添字。エラーに入れる）。
+    /// （console はコンソール名、index はそのコンソールの部品の添字。エラーに入れる）。
     pub fn button_kind(
         &mut self,
+        console: &ConsoleName,
         index: usize,
         target: &ConsoleCellRef,
     ) -> Result<ButtonKind, CircuitError> {
-        self.targets(&target.instance, InstanceReferrer::ConsoleButton { index })?
+        let referrer = || InstanceReferrer::ConsoleButton {
+            console: console.as_str().to_string(),
+            index,
+        };
+        self.targets(&target.instance, referrer)?
             .buttons
             .get(&target.target)
             .copied()
             .ok_or_else(|| CircuitError::ConsoleTargetNotButton {
+                console: console.as_str().to_string(),
                 index,
                 instance: target.instance.clone(),
                 pos: target.target,
@@ -125,25 +137,32 @@ impl<'a> UiComponentLookup<'a> {
     /// ライトでなければ `ConsoleTargetNotLight`。
     pub fn light_kind(
         &mut self,
+        console: &ConsoleName,
         index: usize,
         target: &ConsoleCellRef,
     ) -> Result<OutputKind, CircuitError> {
-        self.targets(&target.instance, InstanceReferrer::ConsoleLight { index })?
+        let referrer = || InstanceReferrer::ConsoleLight {
+            console: console.as_str().to_string(),
+            index,
+        };
+        self.targets(&target.instance, referrer)?
             .lights
             .get(&target.target)
             .copied()
             .ok_or_else(|| CircuitError::ConsoleTargetNotLight {
+                console: console.as_str().to_string(),
                 index,
                 instance: target.instance.clone(),
                 pos: target.target,
             })
     }
 
-    /// インスタンスパスの本体の表。空ならルート。referrer はパスを参照した部品（`InstanceNotFound` に入れる）。
+    /// インスタンスパスの本体の表。空ならルート。referrer はパスを参照した部品（`InstanceNotFound` に入れる。
+    /// 成功する呼び出しのたびにコンソール名を複製しないよう、エラーのときだけ作る）。
     fn targets(
         &mut self,
         instance: &str,
-        referrer: InstanceReferrer,
+        referrer: impl FnOnce() -> InstanceReferrer,
     ) -> Result<&UiTargets, CircuitError> {
         if instance.is_empty() {
             return Ok(&self.root);
@@ -152,7 +171,7 @@ impl<'a> UiComponentLookup<'a> {
             let def = self.circuit.body().resolve_def(instance).ok_or_else(|| {
                 CircuitError::InstanceNotFound {
                     instance: instance.to_string(),
-                    referrer,
+                    referrer: referrer(),
                 }
             })?;
             self.instances

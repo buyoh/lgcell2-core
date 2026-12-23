@@ -1,0 +1,7 @@
+{
+  "error_contains": "duplicate console name: \"a\"",
+  "code": "duplicate-console-name",
+  "pos": null,
+  "console_name": "a",
+  "console_component_index": null
+}

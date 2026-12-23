@@ -28,7 +28,10 @@
       ]
     }
   ],
-  "console": {
-    "components": []
-  }
+  "consoles": [
+    {
+      "name": "main",
+      "components": []
+    }
+  ]
 }

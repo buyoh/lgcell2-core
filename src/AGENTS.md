@@ -17,7 +17,7 @@ src/
 │   ├── pos.rs          #   グリッド座標 Pos
 │   ├── rect.rs         #   矩形領域 Rect（ビューポート指定用）
 │   ├── error.rs        #   エラー型 CircuitError / FormatError / ParseError（JsonError）/ SimulationError と code()
-│   └── error_info.rs   #   ErrorInfo（code・message・sub_circuit_path・pos・console_index 等の構造化エラー情報）
+│   └── error_info.rs   #   ErrorInfo（code・message・sub_circuit_path・pos・console_name・console_component_index 等の構造化エラー情報）
 ├── circuit/            # 回路データモデル（base に依存）
 │   ├── wire.rs         #   Wire, WireKind
 │   ├── port.rs         #   PortColumn（ポート列の値オブジェクト）
@@ -39,6 +39,7 @@ src/
 │   │   └── cell_color3_light.rs # CellColor3Light（2×2 の 3 bit カラーライト）
 │   ├── console/        #   コンソール（GUI 向けの操作画面の配置。シミュレーションには使わない）
 │   │   ├── layout.rs       # ConsoleLayout / ConsoleComponent などの型と幾何の検証（ConsoleLayout::new）
+│   │   ├── name.rs         # ConsoleName（空でない名前）、check_console_names（名前の一意性）
 │   │   └── refs.rs         # check_console_refs（回路への参照の検証）、UiComponentLookup（参照先の種類の解決）
 │   └── flat/           #   FlatCircuit（サブ回路をインライン展開した回路）と flatten
 ├── simulation/         # シミュレーションエンジン（base, circuit に依存）
@@ -55,7 +56,7 @@ src/
 │   ├── schema.rs       #   回路 JSON（スキーマ v2）の DTO。WASM の型付き入力も兼ねる（wasm feature で Tsify）
 │   ├── json.rs         #   入口: 文字列 → CircuitJson → Circuit（parse_circuit_json / circuit_from_json / TryFrom）
 │   ├── defs.rs         #   定義（defs）の解決: 参照の検証、トポロジカルソート、循環の検出、構築
-│   ├── console.rs      #   コンソールの変換: ConsoleJson → ConsoleLayout（console_from_json）
+│   ├── console.rs      #   コンソールの変換: ConsoleJson[] → ConsoleLayout[]（consoles_from_json）
 │   └── convert.rs      #   要素の変換: ワイヤ・座標・パターン（DTO → ドメインの型）
 ├── view/               # TUI 描画（circuit に依存。端末にもシミュレータにも依存しない）
 │   └── renderer.rs     #   ViewRenderer
@@ -107,7 +108,7 @@ platform    ──→ (内部依存なし)
 - **`Circuit`**: 実行できるルート回路。`CircuitBody` と入出力コンポーネントを持ち、コンポーネントの制約と展開サイズの上限を検証する。構築の入口は `Circuit::from_parts()` と `CircuitBuilder` の 2 つ
 - **`SubCircuitDef`** / **`ModuleInstance`** / **`PortColumn`**: 定義（`Arc` で共有）、定義の配置、ポート列。ドメインの不変条件は各コンストラクタで検証する（[data-model.md](../docs-ai/architecture/data-model.md#構築時検証の配置)）
 - **`Input` / `Output`**: 入力コンポーネント（`Generator`・`Button`・`RandomInput`）と出力コンポーネント（`Tester`・`CellLight`・`CellColor3Light`）。generator・tester のパターンは空でない。UI コンポーネント（ボタン・rand_in・cell_light・cell_color3_light）は定義にも置け（`DefComponents`）、インスタンスごとに実体化される
-- **`ConsoleLayout`**（`console/`）: 回路 JSON の `console`。`Circuit::with_console` で付け、`Circuit::console()` で読む。幾何は `ConsoleLayout::new`、参照（ボタン・表示コンポーネント・インスタンスパス）は `check_console_refs` が検証する。`UiComponentLookup` は参照の検証と WASM の `getConsole` で共有する（[data-model.md](../docs-ai/architecture/data-model.md#コンソールconsolelayout)）
+- **`ConsoleLayout`**（`console/`）: 回路 JSON の `consoles[]` の 1 つ（名前 `ConsoleName`・タイトル・ビューポート・部品）。`Circuit::with_consoles` で付け、`Circuit::consoles()` で読む。名前は `ConsoleName::new`（空でない）と `check_console_names`（一意）、幾何は `ConsoleLayout::new`、参照（ボタン・表示コンポーネント・インスタンスパス）は `check_console_refs` が検証する。`UiComponentLookup` は参照の検証と WASM の `getConsoles` で共有する（[data-model.md](../docs-ai/architecture/data-model.md#コンソールconsolelayout)）
 - **`flat::FlatCircuit`** / **`flat::flatten`**: サブ回路を名前空間付きでインライン展開した回路。展開セル（`CellAddr`）を処理順に並べ、入力ワイヤを CSR で持つ。インスタンスパス（名前のあるモジュールを `/` でつないだもの）を `instance_by_path`、(インスタンス, ローカル座標) を `index_of` で展開セルに対応づける
 
 ### `simulation/`
@@ -124,7 +125,7 @@ platform    ──→ (内部依存なし)
 
 - **`schema::CircuitJson`** などの DTO ↔ `Circuit` を `TryFrom`（上限は `ExpansionLimits::DEFAULT`）または `circuit_from_json`（引き下げた上限）で変換し、スキーマと内部モデルを隔離する。未知のフィールドは無視するが、旧スキーマ（v1）のフィールドは serde の段階でエラーにする
 - 定義は、参照の事前検証（`validate_module_refs`）→ トポロジカルソート → 依存順に `SubCircuitDef::new` で構築、の順で解決する。検証は各型のコンストラクタが行い、parser は変換と名前の解決だけを行う
-- コンソールは `circuit_from_json` が回路の構築・展開サイズの判定の後に `console_from_json`（幾何の検証）→ `Circuit::with_console`（参照の検証）の順で付ける
+- コンソールは `circuit_from_json` が回路の構築・展開サイズの判定の後に `consoles_from_json`（全コンソールの名前 → 名前の一意性 → 各コンソールの幾何）→ `Circuit::with_consoles`（参照の検証）の順で付ける
 - モジュールの依存は `json` → `defs` / `console` → `convert` → `schema`（上位は下位を直接使ってよい。逆向きの依存はない）
 - シミュレーション出力 JSON（`write_simulation_output()`。tick ごとに書き出し、全 tick をメモリに溜めない）は parser ではなく `simulation::report` にある。parser は simulation に依存しない
 
@@ -137,7 +138,7 @@ platform    ──→ (内部依存なし)
 
 - `WasmSimulator.fromJson()` と旧 API は回路 JSON 文字列をパースする。型付きコンストラクタは `JsValue` を `serde_wasm_bindgen` で同じ `CircuitJson` に変換し、同じ変換を通す（tsify の `from_wasm_abi` は使わない。変換の失敗もコード `json` の構造化エラーにするため）
 - `limits` 引数（`WasmExpansionLimits`）で展開サイズの上限を引き下げられる。`getCellPositions()` / `getValues()` は状態を型付き配列で返す
-- `getConsole()` は回路のコンソールを `WasmConsole` で返す。button・light の `kind` は `UiComponentLookup` で解決する
+- `getConsoles()` は回路のコンソールを `WasmConsole` の配列（回路 JSON の `consoles` の順）で返す。button・light の `kind` は `UiComponentLookup` で解決する
 
 ## 主要な設計パターン
 
@@ -150,8 +151,8 @@ platform    ──→ (内部依存なし)
 
 - 各モジュールに `*_tests.rs` を配置する（Unit-Fake テスト）
 - 統合テスト: `tests/circuit_tests.rs` は `harness = false` の自作ランナーで、実行時に `resources/tests/test-manifest.yaml` を読み、エントリごと（simulation 型は `check.json` のケースごと）にテストを実行する。テスト名は simulation 型が `<name>::<case>`、parse_error 型が `<name>`。`cargo test <filter>`（部分一致）、`--exact`、`--skip`、`--list` が使える。JSON 出力（`--format json`）と、IDE のテストエクスプローラーからの個別実行には対応しない。build.rs はない（ライブラリのビルドはテストリソースを読まない）
-  - `type: simulation`: `resources/tests/simulation/**`（`circuit.json` と `check.json`）を実行し、期待値と比較する。ケースの `components` は回路の components を上書きする（`merge_case_components`）。ケースが入力コンポーネント（generator・ボタン・rand_in）を持つときは、置き換えたボタンを指すコンソールボタンの参照が壊れないよう、回路の `console` を外して構築する
-  - `type: parse_error`: `resources/tests/parse_error/**`（`circuit.json` と `expected.json`）で、エラーコード（`code`）・サブ回路パス（`sub_circuit_path`）と、メッセージの部分一致（`error_contains`）を検証する。`pos` / `console_index` はキーがあれば検証する（`null` なら `null` であること）
+  - `type: simulation`: `resources/tests/simulation/**`（`circuit.json` と `check.json`）を実行し、期待値と比較する。ケースの `components` は回路の components を上書きする（`merge_case_components`）。ケースが入力コンポーネント（generator・ボタン・rand_in）を持つときは、置き換えたボタンを指すコンソールボタンの参照が壊れないよう、回路の `consoles` を空にして構築する
+  - `type: parse_error`: `resources/tests/parse_error/**`（`circuit.json` と `expected.json`）で、エラーコード（`code`）・サブ回路パス（`sub_circuit_path`）と、メッセージの部分一致（`error_contains`）を検証する。`pos` / `console_name` / `console_component_index` はキーがあれば検証する（`null` なら `null` であること）
   - 実行ロジックは `tests/support/test_helpers.rs`（`tests/` 直下に置くと、空のテストターゲットとしても扱われるため）
 - 外部リソースへのアクセスやファイル作成を伴うテストは必ずモックを使用する
 - Mock ライブラリによるメソッド差し替えは禁止。スタブ・依存性注入を使う

@@ -1,0 +1,5 @@
+{
+  "error_contains": "duplicate console name: \"a\"",
+  "code": "duplicate-console-name",
+  "console_name": "a"
+}

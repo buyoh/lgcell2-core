@@ -1,0 +1,7 @@
+{
+  "error_contains": "console \"second\" component #0 must lie within the viewport",
+  "code": "console-component-out-of-viewport",
+  "pos": null,
+  "console_name": "second",
+  "console_component_index": 0
+}

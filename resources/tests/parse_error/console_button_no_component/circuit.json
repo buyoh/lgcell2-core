@@ -28,27 +28,30 @@
       ]
     }
   ],
-  "console": {
-    "viewport": [
-      16,
-      9
-    ],
-    "components": [
-      {
-        "type": "button",
-        "pos": [
-          0,
-          0
-        ],
-        "size": [
-          1,
-          1
-        ],
-        "target": [
-          1,
-          0
-        ]
-      }
-    ]
-  }
+  "consoles": [
+    {
+      "name": "main",
+      "viewport": [
+        16,
+        9
+      ],
+      "components": [
+        {
+          "type": "button",
+          "pos": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ],
+          "target": [
+            1,
+            0
+          ]
+        }
+      ]
+    }
+  ]
 }

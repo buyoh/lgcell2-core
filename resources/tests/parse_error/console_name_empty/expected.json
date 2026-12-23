@@ -1,0 +1,7 @@
+{
+  "error_contains": "invalid console name \"\": must be non-empty",
+  "code": "invalid-console-name",
+  "pos": null,
+  "console_name": null,
+  "console_component_index": null
+}

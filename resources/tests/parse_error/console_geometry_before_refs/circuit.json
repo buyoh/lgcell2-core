@@ -1,42 +1,45 @@
 {
   "wires": [],
   "components": [],
-  "console": {
-    "viewport": [
-      4,
-      4
-    ],
-    "components": [
-      {
-        "type": "button",
-        "pos": [
-          0,
-          0
-        ],
-        "size": [
-          1,
-          1
-        ],
-        "target": [
-          9,
-          9
-        ]
-      },
-      {
-        "type": "light",
-        "pos": [
-          3,
-          0
-        ],
-        "size": [
-          2,
-          1
-        ],
-        "target": [
-          9,
-          9
-        ]
-      }
-    ]
-  }
+  "consoles": [
+    {
+      "name": "main",
+      "viewport": [
+        4,
+        4
+      ],
+      "components": [
+        {
+          "type": "button",
+          "pos": [
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1
+          ],
+          "target": [
+            9,
+            9
+          ]
+        },
+        {
+          "type": "light",
+          "pos": [
+            3,
+            0
+          ],
+          "size": [
+            2,
+            1
+          ],
+          "target": [
+            9,
+            9
+          ]
+        }
+      ]
+    }
+  ]
 }

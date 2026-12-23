@@ -1,0 +1,6 @@
+{
+  "error_contains": "console \"geometry\" component #1 must lie within the viewport",
+  "code": "console-component-out-of-viewport",
+  "console_name": "geometry",
+  "console_component_index": 1
+}

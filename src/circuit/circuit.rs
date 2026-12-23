@@ -2,7 +2,7 @@ use std::collections::{BTreeSet, HashSet};
 
 use crate::base::{CircuitError, InstanceReferrer};
 use crate::circuit::component_check::{check_display_footprints, check_input_targets};
-use crate::circuit::console::{ConsoleLayout, check_console_refs};
+use crate::circuit::console::{ConsoleLayout, check_console_names, check_console_refs};
 use crate::circuit::{
     CircuitBody, ExpansionLimits, Input, InputComponent, ModuleInstance, Output, OutputComponent,
     OutputKind, Pos, Wire,
@@ -15,15 +15,15 @@ use crate::circuit::{
 /// 展開サイズの上限（`ExpansionLimits::DEFAULT`）を検証する。
 /// 構築の入口は `from_parts` と `CircuitBuilder`（ワイヤからセルを推論する）の 2 つ。
 ///
-/// GUI 向けの操作画面の配置（コンソール）を `with_console` で付けられる。シミュレーションには使わない
+/// GUI 向けの操作画面の配置（コンソール。0 個以上）を `with_consoles` で付けられる。シミュレーションには使わない
 /// （表示用のデータも、cell_light と同じく `Circuit` に置く）。
 #[derive(Debug, Clone)]
 pub struct Circuit {
     body: CircuitBody,
     inputs: Vec<Input>,
     outputs: Vec<Output>,
-    /// コンソール（GUI 向けの操作画面の配置）。シミュレーションには使わない。
-    console: Option<ConsoleLayout>,
+    /// コンソール（GUI 向けの操作画面の配置）。配列の順が表示順。シミュレーションには使わない。
+    consoles: Vec<ConsoleLayout>,
 }
 
 impl Circuit {
@@ -96,21 +96,24 @@ impl Circuit {
             body,
             inputs,
             outputs,
-            console: None,
+            consoles: Vec::new(),
         })
     }
 
-    /// コンソールを付ける。コンソールの参照（ボタン・ライト・インスタンス）を検証する
-    /// （幾何は `ConsoleLayout::new` で検証済み）。
-    pub fn with_console(mut self, console: ConsoleLayout) -> Result<Self, CircuitError> {
-        check_console_refs(&self, &console)?;
-        self.console = Some(console);
+    /// コンソールを付ける（それまでのコンソールを置き換える）。名前の一意性と、各コンソールの参照
+    /// （ボタン・ライト・インスタンス）を検証する（名前が空でないことと幾何は `ConsoleName::new`・
+    /// `ConsoleLayout::new` で検証済み）。パーサは名前の一意性を幾何より先に検証済みだが、
+    /// Rust API から直接呼ばれる場合に備えてここでも検証する。
+    pub fn with_consoles(mut self, consoles: Vec<ConsoleLayout>) -> Result<Self, CircuitError> {
+        check_console_names(consoles.iter().map(ConsoleLayout::name))?;
+        check_console_refs(&self, &consoles)?;
+        self.consoles = consoles;
         Ok(self)
     }
 
-    /// コンソール。なければ `None`。
-    pub fn console(&self) -> Option<&ConsoleLayout> {
-        self.console.as_ref()
+    /// コンソール（表示順）。なければ空。
+    pub fn consoles(&self) -> &[ConsoleLayout] {
+        &self.consoles
     }
 
     /// 回路の構造（セル・ワイヤ・モジュール）を返す。

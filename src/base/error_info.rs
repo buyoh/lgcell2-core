@@ -20,8 +20,10 @@ pub struct ErrorInfo {
     pub line: Option<usize>,
     /// `json` エラーの位置（serde_json の値。行頭からのバイト数で、EOF では 0 もありうる）。
     pub column: Option<usize>,
-    /// エラーに関係するコンソール部品の添字（`console.components` の 0 始まり）。コンソールの部品のエラーだけが持つ。
-    pub console_index: Option<usize>,
+    /// エラーに関係するコンソールの名前。コンソールの幾何・参照のエラーと `duplicate-console-name` が持つ。
+    pub console_name: Option<String>,
+    /// エラーに関係するコンソール部品の添字（`consoles[].components` の 0 始まり）。コンソールの部品のエラーだけが持つ。
+    pub console_component_index: Option<usize>,
 }
 
 impl ErrorInfo {
@@ -34,7 +36,8 @@ impl ErrorInfo {
             pos: None,
             line: None,
             column: None,
-            console_index: None,
+            console_name: None,
+            console_component_index: None,
         }
     }
 
@@ -63,7 +66,8 @@ impl ParseError {
         match current {
             ParseError::Circuit(e) => {
                 info.pos = e.pos();
-                info.console_index = e.console_index();
+                info.console_name = e.console_name().map(str::to_string);
+                info.console_component_index = e.console_component_index();
             }
             ParseError::Format(e) => info.pos = e.pos(),
             ParseError::SubCircuitNotFound { pos, .. } => info.pos = *pos,

@@ -13,11 +13,14 @@
     }
   ],
   "components": [],
-  "console": {
-    "viewport": [
-      0,
-      0
-    ],
-    "components": []
-  }
+  "consoles": [
+    {
+      "name": "main",
+      "viewport": [
+        0,
+        0
+      ],
+      "components": []
+    }
+  ]
 }

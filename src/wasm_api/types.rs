@@ -102,20 +102,26 @@ pub struct WasmOutputComponent {
     pub kind: WasmOutputKind,
 }
 
-/// コンソールの配置（`getConsole`）。回路 JSON の `console` と同じ形で、参照先の種類（`kind`）を解決して加える。
+/// コンソールの配置（`getConsoles` の要素）。回路 JSON の `consoles[]` と同じ形で、参照先の種類（`kind`）を解決して加える。
 #[derive(Debug, Serialize, Tsify)]
 #[tsify(into_wasm_abi)]
 pub struct WasmConsole {
+    /// コンソール名（回路の中で一意）。GUI がコンソールを指す識別子。
+    pub name: String,
+    /// 表示用の名前。回路 JSON で省略したときはキーがない（GUI は name を表示する）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub title: Option<String>,
     /// ビューポートの [幅, 高さ]。
     pub viewport: [f64; 2],
-    /// コンソール部品。回路 JSON の `console.components` の順（描画順。後ろが上）。
+    /// コンソール部品。回路 JSON の `consoles[].components` の順（描画順。後ろが上）。
     pub components: Vec<WasmConsoleComponent>,
 }
 
 /// コンソール部品（`type` で区別する）。`pos` は左上の位置、`size` は大きさ（ビューポートと同じ単位）。
 ///
 /// 既存の戻り値型は座標を平らな `x` / `y` で返すが、コンソール部品は位置・大きさ・参照先の 3 つの座標を持ち、
-/// 平らにすると名前がぶつかるので、回路 JSON の `console` と同じ配列の形にそろえる。
+/// 平らにすると名前がぶつかるので、回路 JSON の `consoles[].components` と同じ配列の形にそろえる。
 #[derive(Debug, Serialize, Tsify)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum WasmConsoleComponent {
@@ -217,8 +223,10 @@ pub struct WasmErrorInfo {
     /// JSON 構文・スキーマエラーの位置。行は 1 始まり、列は行頭からのバイト数（EOF では 0 もありうる）。
     pub line: Option<usize>,
     pub column: Option<usize>,
-    /// 関係するコンソール部品の添字（`console.components` の 0 始まり）。コンソールの部品のエラーだけが持つ。
-    pub console_index: Option<usize>,
+    /// 関係するコンソールの名前。コンソールの幾何・参照のエラーと `duplicate-console-name` が持つ。
+    pub console_name: Option<String>,
+    /// 関係するコンソール部品の添字（`consoles[].components` の 0 始まり）。コンソールの部品のエラーだけが持つ。
+    pub console_component_index: Option<usize>,
 }
 
 impl From<crate::base::ErrorInfo> for WasmErrorInfo {
@@ -230,7 +238,8 @@ impl From<crate::base::ErrorInfo> for WasmErrorInfo {
             pos: info.pos.map(|p| [p.x, p.y]),
             line: info.line,
             column: info.column,
-            console_index: info.console_index,
+            console_name: info.console_name,
+            console_component_index: info.console_component_index,
         }
     }
 }

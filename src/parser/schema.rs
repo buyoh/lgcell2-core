@@ -21,11 +21,11 @@ pub struct CircuitJson {
     /// 定義のマップ。キーの重複はエラー（コード `json`）。
     #[serde(default, deserialize_with = "deserialize_defs")]
     pub defs: HashMap<String, DefJson>,
-    /// コンソール（GUI 向けの操作画面。省略可、`null` も省略と同じ）。
-    /// docs/spec/circuit-json.md の「Console オブジェクト」。定義（`defs.<name>`）には置けない。
+    /// コンソール（GUI 向けの操作画面）の配列。配列の順が表示順。省略は空（`null` は json エラー）。
+    /// docs/spec/circuit-json.md の「Console オブジェクト」。定義（`defs.<name>`）には置けない
+    /// （定義に書いても、ルートに旧形式の `console`（単数）を書いても、未知のフィールドとして無視する）。
     #[serde(default)]
-    #[cfg_attr(feature = "wasm", tsify(optional))]
-    pub console: Option<ConsoleJson>,
+    pub consoles: Vec<ConsoleJson>,
 
     // 旧スキーマのフィールド。現れた時点でデシリアライズエラーにする。
     #[serde(default, rename = "input", deserialize_with = "reject_root_input")]
@@ -312,6 +312,12 @@ pub enum DefComponentJson {
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
 pub struct ConsoleJson {
+    /// コンソール名（空でない、回路の中で一意）。GUI がコンソールを指す識別子。
+    pub name: String,
+    /// 表示用の名前（省略可、`null` も省略と同じ。値は検証しない）。
+    #[serde(default)]
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub title: Option<String>,
     /// 基準サイズ `[幅, 高さ]`（正の有限の実数）。
     pub viewport: [f64; 2],
     /// コンソール部品（描画順。後ろが上）。

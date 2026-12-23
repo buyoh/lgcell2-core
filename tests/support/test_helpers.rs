@@ -121,11 +121,11 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
 /// ケース側で同じものを 2 回書いた場合は、`Circuit::try_from` が重複として拒否する。
 ///
 /// コンソールはシミュレーションに影響しない。ケースでボタンを generator に置き換えると、それを指す
-/// コンソールボタンの参照が壊れる（`console-target-not-button`）ので、ケースが入力を持つときはコンソールを外す。
+/// コンソールボタンの参照が壊れる（`console-target-not-button`）ので、ケースが入力を持つときはコンソール（すべて）を外す。
 /// tester だけのケースはボタンを置き換えないので、コンソールを残して検証する。
 fn merge_case_components(circuit_json: &mut CircuitJson, case_components: Vec<ComponentJson>) {
     if case_components.iter().any(ComponentJson::is_input) {
-        circuit_json.console = None;
+        circuit_json.consoles.clear();
     }
     // tester はインスタンスの中も指せるので、インスタンスパスもキーに含める
     // （含めないと、ルートとインスタンスの同じローカル座標の tester が互いに置き換わる）
@@ -176,9 +176,12 @@ pub fn test_validation_case(test_dir: &str) {
         /// `null` なら `None` であること、`[x, y]` ならその値であること。
         #[serde(default, deserialize_with = "present")]
         pos: Option<Option<[i32; 2]>>,
-        /// コンソール部品の添字（`ErrorInfo::console_index`）。`pos` と同じ 3 状態。
+        /// コンソールの名前（`ErrorInfo::console_name`）。`pos` と同じ 3 状態。
         #[serde(default, deserialize_with = "present")]
-        console_index: Option<Option<usize>>,
+        console_name: Option<Option<String>>,
+        /// コンソール部品の添字（`ErrorInfo::console_component_index`）。`pos` と同じ 3 状態。
+        #[serde(default, deserialize_with = "present")]
+        console_component_index: Option<Option<usize>>,
     }
 
     let expected: ExpectedError = serde_json::from_str(&expected_content)
@@ -215,10 +218,17 @@ pub fn test_validation_case(test_dir: &str) {
             test_dir
         );
     }
-    if let Some(console_index) = expected.console_index {
+    if let Some(console_name) = expected.console_name {
         assert_eq!(
-            info.console_index, console_index,
-            "console_index mismatch in {}",
+            info.console_name, console_name,
+            "console_name mismatch in {}",
+            test_dir
+        );
+    }
+    if let Some(console_component_index) = expected.console_component_index {
+        assert_eq!(
+            info.console_component_index, console_component_index,
+            "console_component_index mismatch in {}",
             test_dir
         );
     }

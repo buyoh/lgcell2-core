@@ -1,16 +1,37 @@
-//! 回路 JSON のコンソールを `ConsoleLayout` に変換する。
+//! 回路 JSON のコンソールの配列を `ConsoleLayout` の配列に変換する。
 
 use crate::base::{CircuitError, Rect};
+use crate::circuit::console::check_console_names;
 use crate::circuit::{
-    ConsoleCellRef, ConsoleComponent, ConsoleComponentKind, ConsoleLayout, ConsoleRect, ConsoleSize,
+    ConsoleCellRef, ConsoleComponent, ConsoleComponentKind, ConsoleLayout, ConsoleName,
+    ConsoleRect, ConsoleSize,
 };
 use crate::parser::convert::to_pos;
 use crate::parser::schema::{ConsoleComponentJson, ConsoleJson};
 
-/// 回路 JSON のコンソールを `ConsoleLayout` に変換する（幾何を検証する。回路への参照は検証しない）。
-pub(super) fn console_from_json(json: ConsoleJson) -> Result<ConsoleLayout, CircuitError> {
+/// 回路 JSON のコンソールの配列を変換する。全コンソールの名前（空でない）→ 名前の一意性 →
+/// 各コンソールの幾何の順に検証する（参照は検証しない）。
+///
+/// 名前を幾何より先にまとめて検証するのは、幾何・参照のエラーに入れるコンソール名が必ず一意になるようにするため
+/// （コンソールごとに名前 → 幾何の順だと、`["a", "a"]` の 2 つ目の幾何のエラーがどちらの `"a"` か分からない）。
+pub(super) fn consoles_from_json(
+    json: Vec<ConsoleJson>,
+) -> Result<Vec<ConsoleLayout>, CircuitError> {
+    let names = json
+        .iter()
+        .map(|console| ConsoleName::new(console.name.clone()))
+        .collect::<Result<Vec<_>, _>>()?;
+    check_console_names(&names)?;
+    json.into_iter()
+        .zip(names)
+        .map(|(console, name)| console_from_json(name, console))
+        .collect()
+}
+
+/// コンソール 1 つを変換する（幾何を検証する）。name は検証済みの名前。
+fn console_from_json(name: ConsoleName, json: ConsoleJson) -> Result<ConsoleLayout, CircuitError> {
     let components = json.components.into_iter().map(component).collect();
-    ConsoleLayout::new(size(json.viewport), components)
+    ConsoleLayout::new(name, json.title, size(json.viewport), components)
 }
 
 fn size([width, height]: [f64; 2]) -> ConsoleSize {

@@ -1,0 +1,6 @@
+{
+  "error_contains": "console \"a\\\"b\\n\" component #0",
+  "code": "console-component-out-of-viewport",
+  "console_name": "a\"b\n",
+  "console_component_index": 0
+}

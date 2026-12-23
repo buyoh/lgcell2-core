@@ -28,34 +28,37 @@
       ]
     }
   ],
-  "console": {
-    "viewport": [
-      16,
-      9
-    ],
-    "components": [
-      {
-        "type": "window",
-        "pos": [
-          0,
-          0
-        ],
-        "size": [
-          1,
-          1
-        ],
-        "region": {
-          "min": [
+  "consoles": [
+    {
+      "name": "main",
+      "viewport": [
+        16,
+        9
+      ],
+      "components": [
+        {
+          "type": "window",
+          "pos": [
             0,
             0
           ],
-          "max": [
+          "size": [
             1,
             1
-          ]
-        },
-        "instance": "a"
-      }
-    ]
-  }
+          ],
+          "region": {
+            "min": [
+              0,
+              0
+            ],
+            "max": [
+              1,
+              1
+            ]
+          },
+          "instance": "a"
+        }
+      ]
+    }
+  ]
 }

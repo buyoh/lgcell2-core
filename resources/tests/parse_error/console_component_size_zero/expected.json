@@ -1,5 +1,6 @@
 {
-  "error_contains": "console component #1 must have a finite non-negative pos",
+  "error_contains": "console \"main\" component #1 must have a finite non-negative pos",
   "code": "invalid-console-component-rect",
-  "console_index": 1
+  "console_name": "main",
+  "console_component_index": 1
 }

@@ -1,6 +1,7 @@
 {
-  "error_contains": "unknown instance path: \"missing\" (console light #1)",
+  "error_contains": "unknown instance path: \"missing\" (console \"main\" light #1)",
   "code": "instance-not-found",
   "pos": null,
-  "console_index": 1
+  "console_name": "main",
+  "console_component_index": 1
 }

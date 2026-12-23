@@ -7,7 +7,7 @@ use crate::circuit::{
     Button, ButtonKind, CellColor3Light, CellLight, Circuit, CircuitBuilder, ExpansionLimits,
     Generator, Input, Output, RandomInput, Tester, Wire,
 };
-use crate::parser::console::console_from_json;
+use crate::parser::console::consoles_from_json;
 use crate::parser::convert::{parse_expected_pattern, parse_pattern, to_pos};
 use crate::parser::defs::{build_defs, build_module, validate_module_refs};
 use crate::parser::schema::{CircuitJson, ComponentJson};
@@ -31,7 +31,7 @@ pub fn circuit_from_json(
 ) -> Result<Circuit, ParseError> {
     // 全モジュールの参照先を、トポロジカルソートより前に検証する
     // 部分的な move（CircuitJson は Drop を持たないので、ほかのフィールドはそのまま使える）
-    let console = value.console;
+    let consoles = value.consoles;
     validate_module_refs(&value.modules, &value.defs)?;
     let defs = build_defs(&value.defs, limits)?;
 
@@ -100,11 +100,8 @@ pub fn circuit_from_json(
 
     let circuit = builder.build()?;
     limits.check(circuit.body().expanded())?;
-    // エラーの報告順は、回路 → コンソールの幾何 → コンソールの参照
-    let circuit = match console {
-        Some(json) => circuit.with_console(console_from_json(json)?)?,
-        None => circuit,
-    };
+    // エラーの報告順は、回路 → コンソールの名前 → 名前の一意性 → コンソールの幾何 → コンソールの参照
+    let circuit = circuit.with_consoles(consoles_from_json(consoles)?)?;
     Ok(circuit)
 }
 

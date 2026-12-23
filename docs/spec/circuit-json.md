@@ -29,9 +29,11 @@
 | cell_light | **ライト**（UI コンポーネント） | `components[]`、`defs.<name>.components[]` | `Output::CellLight` |
 | cell_color3_light | **カラーライト**（UI コンポーネント） | `components[]`、`defs.<name>.components[]` | `Output::CellColor3Light` |
 | cell_light / cell_color3_light | **表示コンポーネント** | `components[]`、`defs.<name>.components[]` | `Output::CellLight` / `Output::CellColor3Light` |
-| GUI 向けの操作画面 | **コンソール** | ルートの `console` | `ConsoleLayout` |
-| コンソールの基準サイズ | **ビューポート** | `console.viewport` | `ConsoleSize` |
-| コンソールの部品（button / light / window） | **コンソール部品** | `console.components[]` | `ConsoleComponent` |
+| GUI 向けの操作画面 | **コンソール** | ルートの `consoles[]` | `ConsoleLayout`（一覧は `Circuit::consoles()`） |
+| コンソールの識別子 | **コンソール名** | `consoles[].name` | `ConsoleName` |
+| コンソールの表示名 | **タイトル** | `consoles[].title` | `ConsoleLayout::title()` |
+| コンソールの基準サイズ | **ビューポート** | `consoles[].viewport` | `ConsoleSize` |
+| コンソールの部品（button / light / window） | **コンソール部品** | `consoles[].components[]` | `ConsoleComponent` |
 
 コンソールの中のものは、回路の `components` と区別して「コンソール部品」と呼びます。コンソールの `button` を「コンソールボタン」、回路のボタン（`toggle_btn` など）を「ボタン」と呼び分けます。
 
@@ -47,7 +49,7 @@
 | `components` | `Component[]` | いいえ | コンポーネント（generator / tester / ボタン / rand_in / cell_light / cell_color3_light）の配列。既定値 `[]` |
 | `modules` | `Module[]` | いいえ | モジュールの配列。既定値 `[]` |
 | `defs` | `{ [name: string]: Def }` | いいえ | 定義のマップ（キー: 定義名）。既定値 `{}`。キーの重複はエラー |
-| `console` | `Console` | いいえ | コンソール（[Console オブジェクト](#console-オブジェクト)）。省略・`null` ならコンソールなし |
+| `consoles` | `Console[]` | いいえ | コンソール（[Console オブジェクト](#console-オブジェクト)）の配列。既定値 `[]`（コンソールなし）。配列の順が GUI の表示順（タブの順など）。`null` は `json` エラー |
 
 ### Wire オブジェクト
 
@@ -221,7 +223,7 @@ GUI から操作する入力コンポーネントです。値は WASM API の `s
 
 ### Console オブジェクト
 
-GUI 向けの操作画面（コンソール）です。グリッドとは別の実数の座標系に、回路のボタン・表示コンポーネントを大きく操作・表示する部品と、回路の領域を映す部品を置きます。コアは配置を検証して保持し、WASM API の `getConsole` で返すだけです（[wasm-api.md](wasm-api.md#コンソールの描画と操作)）。描画と操作は GUI が行います。
+GUI 向けの操作画面（コンソール）です。グリッドとは別の実数の座標系に、回路のボタン・表示コンポーネントを大きく操作・表示する部品と、回路の領域を映す部品を置きます。1 つの回路に 0 個以上のコンソールを置け、GUI は用途ごとの画面（入力パネル・状態表示など）を切り替えて表示できます。コアは配置を検証して保持し、WASM API の `getConsoles` で返すだけです（[wasm-api.md](wasm-api.md#コンソールの描画と操作)）。描画と操作は GUI が行います。
 
 ```json
 {
@@ -234,26 +236,40 @@ GUI 向けの操作画面（コンソール）です。グリッドとは別の�
     { "type": "push_btn", "target": [0, 2] },
     { "type": "cell_light", "target": [2, 0] }
   ],
-  "console": {
-    "viewport": [16, 9],
-    "components": [
-      { "type": "button", "pos": [1, 1], "size": [3, 2], "target": [0, 0], "label": "A" },
-      { "type": "button", "pos": [1, 4], "size": [3, 2], "target": [0, 2], "label": "B" },
-      { "type": "light", "pos": [5, 1], "size": [1.5, 1.5], "target": [2, 0] },
-      { "type": "window", "pos": [8, 0], "size": [8, 9], "region": { "min": [0, 0], "max": [3, 3] } }
-    ]
-  }
+  "consoles": [
+    {
+      "name": "input",
+      "title": "入力パネル",
+      "viewport": [16, 9],
+      "components": [
+        { "type": "button", "pos": [1, 1], "size": [3, 2], "target": [0, 0], "label": "A" },
+        { "type": "button", "pos": [1, 4], "size": [3, 2], "target": [0, 2], "label": "B" },
+        { "type": "light", "pos": [5, 1], "size": [1.5, 1.5], "target": [2, 0] }
+      ]
+    },
+    {
+      "name": "overview",
+      "viewport": [8, 8],
+      "components": [
+        { "type": "window", "pos": [0, 0], "size": [8, 8], "region": { "min": [0, 0], "max": [3, 3] } }
+      ]
+    }
+  ]
 }
 ```
 
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
+| `name` | `string` | はい | コンソール名（識別子）。空でない文字列で、回路の中で一意。文字の種類は制限しない |
+| `title` | `string` | いいえ | 表示用の名前。省略・`null` はタイトルなし。値は検証しない（空文字列も受け付ける） |
 | `viewport` | `[number, number]` | はい | 基準サイズ `[幅, 高さ]`。どちらも正の有限の実数 |
-| `components` | `ConsoleComponent[]` | いいえ | コンソール部品の配列。既定値 `[]`。配列の順が描画順（後ろが上） |
+| `components` | `ConsoleComponent[]` | いいえ | コンソール部品の配列。既定値 `[]`。配列の順が描画順（後ろが上）。部品の添字（エラーの `#<index>`）はコンソールごとに 0 から数える |
 
 - 原点 `(0, 0)` はビューポートの左上で、x は右、y は下に増えます（グリッドと同じ向き）。単位は抽象的な長さで、画面のピクセルではありません。JSON の整数（`16`）も実数として受け付けます
 - シミュレーションの結果とテスター検証には影響しません。CLI（`lgcell2`）は検証だけを行い、表示しません
-- 回路に 0 個または 1 個です。定義（`defs.<name>`）には置けません（書いても[未知のフィールド](#未知のフィールド)として無視されます）
+- `name` はそのままの文字列で比較します。大文字・小文字を区別し、前後の空白の除去や Unicode の正規化はしません（`"A"` と `"a"` は別の名前、空白だけの `" "` は空でないので受け付けます）
+- GUI がコンソールを保存・指定する（URL・設定など）ときは `name` を使います。`title` は表示だけに使います。コアは `title` を補いません（`getConsoles` は回路 JSON のとおりに返します）
+- 回路に 0 個以上置けます。定義（`defs.<name>`）には置けません（`consoles` を書いても[未知のフィールド](#未知のフィールド)として無視されます）。ルートの `console`（単数）も未知のフィールドとして無視されます
 
 #### ConsoleComponent オブジェクト（共通）
 
@@ -312,7 +328,7 @@ GUI 向けの操作画面（コンソール）です。グリッドとは別の�
 
 #### GUI の描画と操作の規則
 
-コアは検証と配置の提供だけを行います。GUI は次の規則で描画・操作します（使う WASM API は [wasm-api.md](wasm-api.md#コンソールの描画と操作)）。
+コアは検証と配置の提供だけを行います。GUI は一度に 1 つ（または複数）のコンソールを表示し、タイトル（ないか空なら `name`）で切り替えられるようにします。最初に表示するのは配列の先頭を推奨します（コアは既定のコンソールを定めません）。各コンソールは次の規則で描画・操作します（使う WASM API は [wasm-api.md](wasm-api.md#コンソールの描画と操作)）。
 
 1. **拡大縮小**: 表示領域の大きさを `(W, H)` とすると、倍率 `s = min(W / 幅, H / 高さ)` でビューポートを一様に拡大縮小し、中央に置きます（縦横比を保つ）
 2. **重なり**: `components` の順に描画し、後の部品を上に描きます。クリックの判定は上の部品（配列の後ろ）から行います
@@ -384,7 +400,8 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | `sub_circuit_path` | 文字列の配列 | エラーが見つかった定義名を外側から並べたもの。トップレベルなら空配列 |
 | `pos` | `[x, y]` または `null` | 関係するセル。下表のメッセージ形式に `<pos>` を含むエラーで設定され、ワイヤのエラーは `src` です。`sub_circuit_path` が空でなければ、最も内側の定義の座標系の値です。ただし、インスタンスの定義のローカル座標（メッセージで `local target` と書くもの、` in instance "<path>"` を伴うもの）は入れません（`null`）。モジュールのエラーでは[モジュールの位置](#モジュールの位置)です |
 | `line` / `column` | 数値または `null` | `json` エラーの位置（serde_json の値）。`line` は 1 始まりの行、`column` は行頭からの**バイト数**で、ファイル末尾のエラーでは 0 になることがあります。JSON 文字列を入力したときだけ設定され、WASM の型付きコンストラクタ（JS オブジェクトの入力）では `null` です |
-| `console_index` | 数値または `null` | 関係するコンソール部品の添字（`console.components` の 0 始まり）。コンソールの部品のエラー（メッセージに `#<index>` を含むもの）だけで設定されます。ほかのエラー（`invalid-console-viewport` を含む）では `null` です |
+| `console_name` | 文字列または `null` | 関係するコンソールの名前。[コンソール](#コンソール)の幾何・参照のエラー（メッセージに `console "<name>"` を含むもの）と `duplicate-console-name`（重複した名前）で設定されます。`invalid-console-name` とほかのエラーでは `null` です |
+| `console_component_index` | 数値または `null` | 関係するコンソール部品の添字（そのコンソールの `components` の 0 始まり）。コンソールの部品のエラー（メッセージに `#<index>` を含むもの）だけで設定されます。ほかのエラー（`invalid-console-viewport` を含む）では `null` です |
 
 #### モジュールの位置
 
@@ -400,7 +417,7 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | `components[].type` が未知の値、または `type` がない | `json` | `Json` | `` unknown variant `<type>`, expected ... `` / `` missing field `type` `` |
 | `defs.<name>.components[].type` が UI コンポーネント以外（generator / tester を含む） | `json` | `Json` | `` unknown variant `<type>`, expected ... `` |
 | ボタン・`rand_in`・`cell_light`・`cell_color3_light` に `instance` がある | `json` | `Json` | `UI components (buttons, rand_in, cell_light, cell_color3_light) do not support 'instance'; place them in the definition's components instead` |
-| `console.components[].type` が `button` / `light` / `window` 以外、または `console.viewport` がない | `json` | `Json` | `` unknown variant `<type>`, expected ... `` / `` missing field `viewport` `` |
+| `consoles[].components[].type` が `button` / `light` / `window` 以外、または `consoles[].viewport` / `consoles[].name` がない、`consoles` が `null` | `json` | `Json` | `` unknown variant `<type>`, expected ... `` / `` missing field `viewport` `` / `` missing field `name` `` / `invalid type: null, ...` |
 | コンソールの `window` に `instance` がある | `json` | `Json` | `console window does not support 'instance'; the region always refers to the root circuit` |
 | `kind` が `positive` / `negative` 以外 | `json` | `Json` | `` unknown variant `<kind>`, expected `positive` or `negative` `` |
 | 旧スキーマ（v1）のフィールドがある | `json` | `Json` | `legacy schema field '<旧名>' is not supported; use '<新名>'` |
@@ -518,18 +535,21 @@ tester の重複は、`instance` と `target` の組で判定します。定義�
 
 | 制約 | コード | エラー種別 | メッセージ形式 |
 |---|---|---|---|
-| `viewport` の幅・高さが有限の正の数でない | `invalid-console-viewport` | `InvalidConsoleViewport` | `console viewport must have finite positive width and height` |
-| 部品の `pos` が有限の 0 以上の数でない、または `size` が有限の正の数でない | `invalid-console-component-rect` | `InvalidConsoleComponentRect` | `console component #<index> must have a finite non-negative pos and a finite positive size` |
-| 部品がビューポートに収まらない（許容誤差 ε を超えてはみ出す） | `console-component-out-of-viewport` | `ConsoleComponentOutOfViewport` | `console component #<index> must lie within the viewport` |
-| `window` の `region` で `min.x > max.x` または `min.y > max.y` | `invalid-console-window-region` | `InvalidConsoleWindowRegion` | `console window #<index> region min must not exceed max` |
-| `button` / `light` の `instance` がどのインスタンスも指さない（名前のないモジュール、空の要素を含むパス（`"/a"`、`"a//b"`）は指せない） | `instance-not-found` | `InstanceNotFound` | `unknown instance path: "<path>" (console button #<index>)`。`light` なら `(console light #<index>)` |
-| `button` の（`instance`, `target`）が回路のボタンでない | `console-target-not-button` | `ConsoleTargetNotButton` | `console button #<index> target <pos> is not a button`。`instance` が空でなければ末尾に ` in instance "<path>"` |
-| `light` の（`instance`, `target`）が回路の cell_light・cell_color3_light（左上）でない | `console-target-not-light` | `ConsoleTargetNotLight` | `console light #<index> target <pos> is not a cell_light or cell_color3_light`。`instance` が空でなければ末尾に ` in instance "<path>"` |
+| `name` が空文字列 | `invalid-console-name` | `InvalidConsoleName` | `invalid console name "": must be non-empty` |
+| `name` が重複する（2 つ目の重複した名前で報告） | `duplicate-console-name` | `DuplicateConsoleName` | `duplicate console name: "<name>"` |
+| `viewport` の幅・高さが有限の正の数でない | `invalid-console-viewport` | `InvalidConsoleViewport` | `console "<name>" viewport must have finite positive width and height` |
+| 部品の `pos` が有限の 0 以上の数でない、または `size` が有限の正の数でない | `invalid-console-component-rect` | `InvalidConsoleComponentRect` | `console "<name>" component #<index> must have a finite non-negative pos and a finite positive size` |
+| 部品がビューポートに収まらない（許容誤差 ε を超えてはみ出す） | `console-component-out-of-viewport` | `ConsoleComponentOutOfViewport` | `console "<name>" component #<index> must lie within the viewport` |
+| `window` の `region` で `min.x > max.x` または `min.y > max.y` | `invalid-console-window-region` | `InvalidConsoleWindowRegion` | `console "<name>" window #<index> region min must not exceed max` |
+| `button` / `light` の `instance` がどのインスタンスも指さない（名前のないモジュール、空の要素を含むパス（`"/a"`、`"a//b"`）は指せない） | `instance-not-found` | `InstanceNotFound` | `unknown instance path: "<path>" (console "<name>" button #<index>)`。`light` なら `(console "<name>" light #<index>)` |
+| `button` の（`instance`, `target`）が回路のボタンでない | `console-target-not-button` | `ConsoleTargetNotButton` | `console "<name>" button #<index> target <pos> is not a button`。`instance` が空でなければ末尾に ` in instance "<path>"` |
+| `light` の（`instance`, `target`）が回路の cell_light・cell_color3_light（左上）でない | `console-target-not-light` | `ConsoleTargetNotLight` | `console "<name>" light #<index> target <pos> is not a cell_light or cell_color3_light`。`instance` が空でなければ末尾に ` in instance "<path>"` |
 
-- `<index>` は `console.components` の添字（0 始まり。種類を問わない通し番号）です。`invalid-console-viewport` 以外の上の表のエラーは、構造化されたエラー情報の `console_index` にも `<index>` が入ります
+- `"<name>"` はコンソール名を、引用符で囲み制御文字・引用符をエスケープした形（Rust の文字列の Debug 表記）で書きます
+- `<index>` はそのコンソールの `components` の添字（0 始まり。種類を問わない通し番号）です。構造化されたエラー情報では、`console_name` にコンソール名（`invalid-console-name` 以外）、`console_component_index` に `<index>`（`#<index>` を含むエラーだけ）が入ります
 - `sub_circuit_path` は空配列です。`pos` は `console-target-not-button` / `console-target-not-light` で `instance` が空（ルート）のときだけ `<pos>` で、インスタンスの中を指したとき（`<pos>` は定義のローカル座標）とほかのコンソールのエラーでは `null` です
 - `NaN`・`Infinity` は JSON には書けませんが、WASM の型付き入力（JS オブジェクト）では渡せます。どちらも有限でない数として上の表のエラーになります
-- コンソールは回路を構築した後で検証します。報告順は「回路（ワイヤ・コンポーネント・モジュール・展開サイズの上限）→ コンソールの幾何（ビューポート → 部品ごとに配列の順で `pos` / `size`・収まり・`region`）→ コンソールの参照（部品の配列の順）」です。JSON の構文・スキーマのエラー（`json`）はこれらより先に報告されます
+- コンソールは回路を構築した後で検証します。報告順は「回路（ワイヤ・コンポーネント・モジュール・展開サイズの上限）→ 全コンソールの名前（配列の順に、空でないこと）→ 名前の一意性 → 全コンソールの幾何（コンソールの配列の順に、ビューポート → 部品ごとに配列の順で `pos` / `size`・収まり・`region`）→ 全コンソールの参照（コンソールの配列の順・部品の配列の順）」です。名前を幾何より先に検証するので、幾何・参照のエラーのコンソール名は必ず一意です。JSON の構文・スキーマのエラー（`json`）はこれらより先に報告されます
 
 ### 検証の規則
 

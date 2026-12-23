@@ -1,0 +1,5 @@
+{
+  "error_contains": "invalid console name \"\"",
+  "code": "invalid-console-name",
+  "console_name": null
+}
