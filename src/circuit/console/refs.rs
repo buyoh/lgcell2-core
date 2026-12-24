@@ -63,7 +63,7 @@ impl UiTargets {
             .iter()
             .filter_map(|input| match input {
                 Input::Button(button) => Some((button.target(), button.kind())),
-                Input::Generator(_) | Input::Random(_) => None,
+                Input::Generator(_) | Input::Random(_) | Input::Clock(_) => None,
             })
             .collect();
         let lights = circuit

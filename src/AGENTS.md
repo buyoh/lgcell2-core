@@ -32,6 +32,7 @@ src/
 │   ├── input_com/      #   入力コンポーネント
 │   │   ├── generator.rs    # Generator
 │   │   ├── button.rs       # Button, ButtonKind（toggle_btn / pulse_btn / push_btn）
+│   │   ├── clock.rs        # Clock, ClockInterval（clock。8 種類の間隔）
 │   │   └── random_input.rs # RandomInput（rand_in）
 │   ├── output_com/     #   出力コンポーネント
 │   │   ├── tester.rs       # Tester
@@ -48,6 +49,7 @@ src/
 │   ├── output.rs       #   OutputProjector（出力形式に合わせて展開セルの値から TickOutput を切り出す）
 │   ├── tester.rs       #   TesterVerifier（テスターの対象の展開セルを解決し、値の配列から検証する）
 │   ├── button.rs       #   ButtonInputs（ボタンの値と対象の展開セル）
+│   ├── clock.rs        #   ClockInputs（clock の対象の展開セルと間隔ごとの状態。経過時間で切り替える）、duration_from_millis
 │   ├── random.rs       #   RandomInputs（rand_in の対象の展開セルとシード）
 │   ├── random_bits.rs  #   rand_in の値を決める状態のないハッシュ関数、DEFAULT_RANDOM_SEED
 │   ├── output_components.rs # OutputComponents（出力コンポーネントの一覧。GUI 向け）
@@ -107,7 +109,7 @@ platform    ──→ (内部依存なし)
 - **`CircuitBody`**: セル（処理順にソート済みの `Vec<Pos>`）、ワイヤ、モジュールを持つ不変の構造。`incoming`（dst → ワイヤインデックス）・展開サイズ（`ExpandedSize`）を事前計算する。構築時に self-loop・重複ワイヤ・モジュール出力の制約を検証する
 - **`Circuit`**: 実行できるルート回路。`CircuitBody` と入出力コンポーネントを持ち、コンポーネントの制約と展開サイズの上限を検証する。構築の入口は `Circuit::from_parts()` と `CircuitBuilder` の 2 つ
 - **`SubCircuitDef`** / **`ModuleInstance`** / **`PortColumn`**: 定義（`Arc` で共有）、定義の配置、ポート列。ドメインの不変条件は各コンストラクタで検証する（[data-model.md](../docs-ai/architecture/data-model.md#構築時検証の配置)）
-- **`Input` / `Output`**: 入力コンポーネント（`Generator`・`Button`・`RandomInput`）と出力コンポーネント（`Tester`・`CellLight`・`CellColor3Light`）。generator・tester のパターンは空でない。UI コンポーネント（ボタン・rand_in・cell_light・cell_color3_light）は定義にも置け（`DefComponents`）、インスタンスごとに実体化される
+- **`Input` / `Output`**: 入力コンポーネント（`Generator`・`Button`・`RandomInput`・`Clock`）と出力コンポーネント（`Tester`・`CellLight`・`CellColor3Light`）。generator・tester のパターンは空でない。UI コンポーネント（ボタン・rand_in・clock・cell_light・cell_color3_light）は定義にも置け（`DefComponents`）、インスタンスごとに実体化される
 - **`ConsoleLayout`**（`console/`）: 回路 JSON の `consoles[]` の 1 つ（名前 `ConsoleName`・タイトル・ビューポート・部品）。`Circuit::with_consoles` で付け、`Circuit::consoles()` で読む。名前は `ConsoleName::new`（空でない）と `check_console_names`（一意）、幾何は `ConsoleLayout::new`、参照（ボタン・表示コンポーネント・インスタンスパス）は `check_console_refs` が検証する。`UiComponentLookup` は参照の検証と WASM の `getConsoles` で共有する（[data-model.md](../docs-ai/architecture/data-model.md#コンソールconsolelayout)）
 - **`flat::FlatCircuit`** / **`flat::flatten`**: サブ回路を名前空間付きでインライン展開した回路。展開セル（`CellAddr`）を処理順に並べ、入力ワイヤを CSR で持つ。インスタンスパス（名前のあるモジュールを `/` でつないだもの）を `instance_by_path`、(インスタンス, ローカル座標) を `index_of` で展開セルに対応づける
 
@@ -119,7 +121,8 @@ platform    ──→ (内部依存なし)
   - tick 番号 = `TickOutput.tick`（`Option<u64>`。tick を 1 つも完了していない初期状態は `None`）、`TesterResult.tick`
   - 完了 tick 数 = `Simulator::current_tick()`
 - `replay_tick()` は出力キャッシュのセルだけを作り直し、`TickOutput.tick` は保つ
-- `apply_inputs()` は tick の開始時に generator → ボタン（`ButtonInputs`）→ rand_in（`RandomInputs`）の順に書き込む。rand_in の値は（シード, インスタンスパス, 座標, tick）だけで決まり、シードは `set_random_seed()`（既定値 `DEFAULT_RANDOM_SEED` = 0）
+- `apply_inputs()` は tick の開始時に generator → ボタン（`ButtonInputs`）→ rand_in（`RandomInputs`）→ clock（`ClockInputs`）の順に書き込む。rand_in の値は（シード, インスタンスパス, 座標, tick）だけで決まり、シードは `set_random_seed()`（既定値 `DEFAULT_RANDOM_SEED` = 0）
+- clock の値は経過時間で決まる。経過時間（初期値 0）はホストが `advance_time()` で進め、コアは時計を読まない。clock は間隔ごとに状態（`ClockPhase`）を持つ（[simulation-model.md](../docs-ai/architecture/simulation-model.md#clockclockinputsと経過時間)）
 
 ### `parser/`
 
@@ -151,7 +154,7 @@ platform    ──→ (内部依存なし)
 
 - 各モジュールに `*_tests.rs` を配置する（Unit-Fake テスト）
 - 統合テスト: `tests/circuit_tests.rs` は `harness = false` の自作ランナーで、実行時に `resources/tests/test-manifest.yaml` を読み、エントリごと（simulation 型は `check.json` のケースごと）にテストを実行する。テスト名は simulation 型が `<name>::<case>`、parse_error 型が `<name>`。`cargo test <filter>`（部分一致）、`--exact`、`--skip`、`--list` が使える。JSON 出力（`--format json`）と、IDE のテストエクスプローラーからの個別実行には対応しない。build.rs はない（ライブラリのビルドはテストリソースを読まない）
-  - `type: simulation`: `resources/tests/simulation/**`（`circuit.json` と `check.json`）を実行し、期待値と比較する。ケースの `components` は回路の components を上書きする（`merge_case_components`）。ケースが入力コンポーネント（generator・ボタン・rand_in）を持つときは、置き換えたボタンを指すコンソールボタンの参照が壊れないよう、回路の `consoles` を空にして構築する
+  - `type: simulation`: `resources/tests/simulation/**`（`circuit.json` と `check.json`）を実行し、期待値と比較する。ケースの `components` は回路の components を上書きする（`merge_case_components`）。`check.json` の `tick_duration_ms`（ファイルとケースの両方に書ける。省略時 0）は 1 tick ごとに進める経過時間（ミリ秒）で、tick `k` の開始時の経過時間は `k × tick_duration_ms` になる（clock のテスト用）。ケースが入力コンポーネント（generator・ボタン・rand_in・clock）を持つときは、置き換えたボタンを指すコンソールボタンの参照が壊れないよう、回路の `consoles` を空にして構築する
   - `type: parse_error`: `resources/tests/parse_error/**`（`circuit.json` と `expected.json`）で、エラーコード（`code`）・サブ回路パス（`sub_circuit_path`）と、メッセージの部分一致（`error_contains`）を検証する。`pos` / `console_name` / `console_component_index` はキーがあれば検証する（`null` なら `null` であること）
   - 実行ロジックは `tests/support/test_helpers.rs`（`tests/` 直下に置くと、空のテストターゲットとしても扱われるため）
 - 外部リソースへのアクセスやファイル作成を伴うテストは必ずモックを使用する

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::mem::Discriminant;
+use std::time::Duration;
 
 use lgcell2_core::circuit::{Circuit, Pos};
 use lgcell2_core::parser::json::parse_circuit_json;
@@ -12,6 +13,9 @@ use lgcell2_core::simulation::{Simulator, SimulatorSimple};
 #[serde(deny_unknown_fields)]
 struct CheckFile {
     ticks: usize,
+    /// 1 tick ごとに進める経過時間（ミリ秒、clock 用）。省略時は 0（clock は false のまま）。
+    #[serde(default)]
+    tick_duration_ms: u64,
     cases: Vec<TestCase>,
 }
 
@@ -24,6 +28,9 @@ struct TestCase {
     name: String,
     #[serde(default)]
     ticks: Option<usize>,
+    /// ファイルの `tick_duration_ms` の上書き。
+    #[serde(default)]
+    tick_duration_ms: Option<u64>,
     #[serde(default)]
     initial: BTreeMap<String, bool>,
     /// ケース固有のコンポーネント。circuit.json の components に上書きマージする（`merge_case_components`）。
@@ -65,6 +72,7 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
 
     let check = read_check(test_dir).unwrap_or_else(|message| panic!("{message}"));
     let default_ticks = check.ticks;
+    let default_tick_duration_ms = check.tick_duration_ms;
     let test_case = check
         .cases
         .into_iter()
@@ -90,7 +98,19 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
     }
 
     let ticks = test_case.ticks.unwrap_or(default_ticks) as u64;
-    let mismatches = sim.run_with_verification(ticks);
+    // tick k の開始時の経過時間が k × tick_duration_ms になるよう、tick の後に時間を進める
+    // （0 なら run_with_verification と同じ）
+    let delta = Duration::from_millis(
+        test_case
+            .tick_duration_ms
+            .unwrap_or(default_tick_duration_ms),
+    );
+    let mut mismatches = Vec::new();
+    for _ in 0..ticks {
+        sim.tick();
+        mismatches.extend(sim.verify_testers());
+        sim.advance_time(delta);
+    }
     assert!(
         mismatches.is_empty(),
         "Tester mismatches found in test case {}: {:?}",
@@ -115,8 +135,8 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
 
 /// ケース固有のコンポーネントを、circuit.json の components に上書きマージする。
 /// 分類・インスタンスパス・target が同じものは circuit.json 側を取り除き、ケース側を使う。
-/// 分類は、入力（generator・ボタン・rand_in）なら 1 つ、出力なら種類ごと（tester・cell_light・cell_color3_light）。
-/// 入力は同じセルに 1 つしか置けないので、ケースでボタン・rand_in を generator に置き換えられる。
+/// 分類は、入力（generator・ボタン・rand_in・clock）なら 1 つ、出力なら種類ごと（tester・cell_light・cell_color3_light）。
+/// 入力は同じセルに 1 つしか置けないので、ケースでボタン・rand_in・clock を generator に置き換えられる。
 /// 出力は種類が違えば同じセルに置けるので、tester と表示コンポーネントは互いを置き換えない。
 /// ケース側で同じものを 2 回書いた場合は、`Circuit::try_from` が重複として拒否する。
 ///

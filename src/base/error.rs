@@ -187,6 +187,10 @@ pub enum CircuitError {
     #[error("rand_in {0} must not be on a definition port")]
     RandomInputOnDefPort(crate::base::Pos),
 
+    /// 定義の中の clock が、定義の入力ポート・出力ポートのセルにある。
+    #[error("clock {0} must not be on a definition port")]
+    ClockOnDefPort(crate::base::Pos),
+
     /// cell_color3_light の左上の x または y が `i32::MAX`（右・下のマスの座標が作れない）。
     #[error("cell_color3_light at {0} is out of range: its right and bottom cells must fit in i32")]
     ColorLightOutOfRange(crate::base::Pos),
@@ -451,6 +455,11 @@ pub enum SimulationError {
         instance: String,
         pos: crate::base::Pos,
     },
+
+    /// 経過時間を進める量（WASM の `advanceTime` のミリ秒）が、有限の 0 以上の数でないか、大きすぎる。
+    /// ms は渡された値の表示（`f64` は `Eq` を持たないため文字列で持つ）。
+    #[error("invalid time advance: {ms} ms (must be a finite non-negative number)")]
+    InvalidTimeAdvance { ms: String },
 }
 
 // ---- エラーコード ----
@@ -499,6 +508,7 @@ impl CircuitError {
                 "unnamed-instance-with-ui-component"
             }
             CircuitError::RandomInputOnDefPort(_) => "random-input-on-def-port",
+            CircuitError::ClockOnDefPort(_) => "clock-on-def-port",
             CircuitError::ColorLightOutOfRange(_) => "color-light-out-of-range",
             CircuitError::DisplayFootprintOverlap(_) => "display-footprint-overlap",
             CircuitError::ColorLightBlankOccupied(_) => "color-light-blank-occupied",
@@ -542,6 +552,7 @@ impl CircuitError {
             | CircuitError::ButtonOnDefPort(pos)
             | CircuitError::ComponentTargetNotFound(pos)
             | CircuitError::RandomInputOnDefPort(pos)
+            | CircuitError::ClockOnDefPort(pos)
             | CircuitError::ColorLightOutOfRange(pos)
             | CircuitError::DisplayFootprintOverlap(pos)
             | CircuitError::ColorLightBlankOccupied(pos) => Some(*pos),
@@ -665,6 +676,7 @@ impl SimulationError {
             SimulationError::OutputLimitExceeded { .. } => "output-limit-exceeded",
             SimulationError::UnknownInstance(_) => "unknown-instance",
             SimulationError::NotInteractiveInput { .. } => "not-interactive-input",
+            SimulationError::InvalidTimeAdvance { .. } => "invalid-time-advance",
         }
     }
 }

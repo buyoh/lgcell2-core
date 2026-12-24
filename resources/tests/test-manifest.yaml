@@ -567,6 +567,67 @@ tests:
     path: parse_error/def_rand_in_outside_band
     comment: "定義の中の rand_in が出力ポートより後ろ（帯制約）"
 
+  # === clock（docs-ai/done-task/clock-input） ===
+  - name: ui_clock_intervals
+    type: simulation
+    path: simulation/ui/clock_intervals
+    comment: "8 種類の間隔の clock。tick_duration_ms ごとのパターン、最速（毎 tick 反転）、時間を進めない場合"
+
+  - name: ui_def_clock
+    type: simulation
+    path: simulation/ui/def_clock
+    comment: "定義の中の clock は、インスタンスによらずルートの同じ間隔の clock と同じ値"
+
+  - name: validation_clock_incoming
+    type: parse_error
+    path: parse_error/clock_incoming
+    comment: "clock のセルに入力ワイヤがある"
+
+  - name: validation_clock_generator_duplicate_target
+    type: parse_error
+    path: parse_error/clock_generator_duplicate_target
+    comment: "clock と generator が同じセル"
+
+  - name: validation_clock_module_output
+    type: parse_error
+    path: parse_error/clock_module_output
+    comment: "clock がモジュールの出力ポートにある"
+
+  - name: validation_clock_instance
+    type: parse_error
+    path: parse_error/clock_instance
+    comment: "clock の instance は拒否する"
+
+  - name: validation_clock_invalid_interval
+    type: parse_error
+    path: parse_error/clock_invalid_interval
+    comment: "clock の interval が 8 種類以外"
+
+  - name: validation_clock_interval_number
+    type: parse_error
+    path: parse_error/clock_interval_number
+    comment: "clock の interval が数値（文字列だけ受け付ける）"
+
+  - name: validation_clock_missing_interval
+    type: parse_error
+    path: parse_error/clock_missing_interval
+    comment: "clock の interval がない"
+
+  - name: validation_def_clock_on_def_port
+    type: parse_error
+    path: parse_error/def_clock_on_def_port
+    comment: "定義の中の clock が定義ポートにある"
+
+  - name: validation_def_clock_unnamed_module
+    type: parse_error
+    path: parse_error/def_clock_unnamed_module
+    comment: "clock を持つ定義のモジュールに名前がない"
+
+  - name: validation_def_clock_outside_band
+    type: parse_error
+    path: parse_error/def_clock_outside_band
+    comment: "定義の中の clock が出力ポートより後ろ（帯制約）"
+
   - name: validation_color_light_duplicate_target
     type: parse_error
     path: parse_error/color_light_duplicate_target

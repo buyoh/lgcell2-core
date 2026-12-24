@@ -96,7 +96,9 @@ impl SimulationError {
                     info.pos = Some(*pos)
                 }
             }
-            SimulationError::OutputLimitExceeded { .. } | SimulationError::UnknownInstance(_) => {}
+            SimulationError::OutputLimitExceeded { .. }
+            | SimulationError::UnknownInstance(_)
+            | SimulationError::InvalidTimeAdvance { .. } => {}
         }
         info
     }

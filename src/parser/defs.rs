@@ -7,8 +7,8 @@ use std::sync::Arc;
 use crate::base::ParseError;
 use crate::circuit::module::module_anchor;
 use crate::circuit::{
-    Button, ButtonKind, CellColor3Light, CellLight, CircuitBuilder, DefComponents, ExpansionLimits,
-    ModuleInstance, RandomInput, SubCircuitDef, Wire,
+    Button, ButtonKind, CellColor3Light, CellLight, CircuitBuilder, Clock, DefComponents,
+    ExpansionLimits, ModuleInstance, RandomInput, SubCircuitDef, Wire,
 };
 use crate::parser::convert::{to_pos, to_positions};
 use crate::parser::schema::{DefComponentJson, DefJson, ModuleJson};
@@ -201,6 +201,13 @@ fn build_def(
                 components
                     .random_inputs
                     .push(RandomInput::new(to_pos(*target)));
+            }
+            DefComponentJson::Clock {
+                target, interval, ..
+            } => {
+                components
+                    .clocks
+                    .push(Clock::new(to_pos(*target), (*interval).into()));
             }
             DefComponentJson::CellLight { target, .. } => {
                 components.lights.push(CellLight::new(to_pos(*target)));

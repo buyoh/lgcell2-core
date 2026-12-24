@@ -4,8 +4,8 @@
 
 use crate::base::ParseError;
 use crate::circuit::{
-    Button, ButtonKind, CellColor3Light, CellLight, Circuit, CircuitBuilder, ExpansionLimits,
-    Generator, Input, Output, RandomInput, Tester, Wire,
+    Button, ButtonKind, CellColor3Light, CellLight, Circuit, CircuitBuilder, Clock,
+    ExpansionLimits, Generator, Input, Output, RandomInput, Tester, Wire,
 };
 use crate::parser::console::consoles_from_json;
 use crate::parser::convert::{parse_expected_pattern, parse_pattern, to_pos};
@@ -85,6 +85,11 @@ pub fn circuit_from_json(
             }
             ComponentJson::RandIn { target, .. } => {
                 builder.add_input(Input::Random(RandomInput::new(to_pos(target))));
+            }
+            ComponentJson::Clock {
+                target, interval, ..
+            } => {
+                builder.add_input(Input::Clock(Clock::new(to_pos(target), interval.into())));
             }
             ComponentJson::CellColor3Light { target, .. } => {
                 builder.add_output(Output::CellColor3Light(CellColor3Light::new(to_pos(

@@ -23,7 +23,7 @@ LGCELL2 は、論理回路をグリッドベースの有向グラフとしてモ
 
 **外部駆動セル**: 値が回路のワイヤではなく外部から与えられるセルです。
 
-- 入力コンポーネント（generator・ボタン・rand_in）の target は外部駆動セルです。各 tick の処理開始時に、コンポーネントが値を書き込みます。target に入力ワイヤは接続できません（[制約](spec/circuit-json.md#入出力コンポーネント)）
+- 入力コンポーネント（generator・ボタン・rand_in・clock）の target は外部駆動セルです。各 tick の処理開始時に、コンポーネントが値を書き込みます。target に入力ワイヤは接続できません（[制約](spec/circuit-json.md#入出力コンポーネント)）
 
 サブ回路のモジュールの出力ポートと定義の入力ポートは、展開後は普通のセルです（[sub-circuit.md の「インライン展開との等価性」](spec/sub-circuit.md#インライン展開との等価性)）。
 
@@ -50,6 +50,8 @@ Negative ワイヤを 2 本束ねることで NAND ゲートを構成できま�
 | 完了 tick 数 | 完了した tick の数。初期状態は 0、tick 0 の完了後は 1 | View モードのステータスバー、WASM の `run()` の戻り値・`currentTick` |
 
 完了 tick 数が n のとき、次に実行する tick の番号は n です。
+
+1 秒あたりの tick の数は決まっていません（環境・回路の大きさ・GUI の設定で変わります）。実時間に合わせて動く clock（[circuit-json.md](spec/circuit-json.md#clock)）は、tick とは別の**経過時間**で動きます。経過時間はシミュレータを動かす側（GUI の `advanceTime`、CLI のビューモード）が進め、CLI の通常モードと WASM の `simulate` では進みません。
 
 ## 使い方
 

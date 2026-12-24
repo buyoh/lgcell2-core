@@ -1,0 +1,44 @@
+{
+  "ticks": 20,
+  "tick_duration_ms": 1000,
+  "cases": [
+    {
+      "name": "same_as_root_clock",
+      "comment": "2 つのインスタンスの定義の clock は、ルートの同じ間隔の clock と同じ値になる"
+    },
+    {
+      "name": "no_time",
+      "comment": "時間を進めなければ定義の clock も false のまま",
+      "tick_duration_ms": 0,
+      "components": [
+        {
+          "type": "tester",
+          "target": [
+            1,
+            0
+          ],
+          "expected": "0",
+          "loop": true
+        },
+        {
+          "type": "tester",
+          "target": [
+            1,
+            1
+          ],
+          "expected": "0",
+          "loop": true
+        },
+        {
+          "type": "tester",
+          "target": [
+            1,
+            2
+          ],
+          "expected": "0",
+          "loop": true
+        }
+      ]
+    }
+  ]
+}

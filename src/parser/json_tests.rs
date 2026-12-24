@@ -336,17 +336,23 @@ fn ten_thousand_level_chain_reports_depth_limit_instead_of_overflow() {
     assert_eq!(info.sub_circuit_path, vec!["c64".to_string()]);
 }
 
-/// rand_in / cell_color3_light の instance は拒否する（ルートと定義の両方）。メッセージに種類の名前を含む。
+/// rand_in / clock / cell_color3_light の instance は拒否する（ルートと定義の両方）。メッセージに種類の名前を含む。
 /// `type` の文字列（`cell_color3_light`。serde の snake_case は数字の前に `_` を入れない）も確かめる。
 #[test]
 fn new_ui_components_reject_instance() {
-    for ty in ["rand_in", "cell_color3_light"] {
+    for ty in ["rand_in", "clock", "cell_color3_light"] {
+        // clock は interval が必須（instance の拒否を確かめるため、ほかのフィールドは正しくする）
+        let extra = if ty == "clock" {
+            r#", "interval": "1""#
+        } else {
+            ""
+        };
         let root = format!(
-            r#"{{ "wires": [], "components": [ {{ "type": "{ty}", "target": [0, 0], "instance": "a" }} ] }}"#
+            r#"{{ "wires": [], "components": [ {{ "type": "{ty}", "target": [0, 0]{extra}, "instance": "a" }} ] }}"#
         );
         let def = format!(
             r#"{{ "wires": [], "defs": {{ "d": {{ "wires": [], "in": [], "out": [],
-              "components": [ {{ "type": "{ty}", "target": [0, 0], "instance": "a" }} ] }} }} }}"#
+              "components": [ {{ "type": "{ty}", "target": [0, 0]{extra}, "instance": "a" }} ] }} }} }}"#
         );
         for input in [root, def] {
             let err = parse_circuit_json(&input).expect_err("instance must be rejected");
@@ -357,8 +363,46 @@ fn new_ui_components_reject_instance() {
         }
 
         let ok = format!(
-            r#"{{ "wires": [], "components": [ {{ "type": "{ty}", "target": [0, 0] }} ] }}"#
+            r#"{{ "wires": [], "components": [ {{ "type": "{ty}", "target": [0, 0]{extra} }} ] }}"#
         );
         assert!(parse_circuit_json(&ok).is_ok(), "{ty} must be accepted");
+    }
+}
+
+/// clock の interval の 8 種類の文字列が、それぞれの ClockInterval になる（ルートと定義の両方）。
+#[test]
+fn clock_interval_strings_map_to_intervals() {
+    use crate::circuit::{ClockInterval, Input};
+    let cases = [
+        ("10", ClockInterval::Sec10),
+        ("5", ClockInterval::Sec5),
+        ("2", ClockInterval::Sec2),
+        ("1", ClockInterval::Sec1),
+        ("1/2", ClockInterval::Div2),
+        ("1/10", ClockInterval::Div10),
+        ("1/30", ClockInterval::Div30),
+        ("1/60", ClockInterval::Div60),
+    ];
+    for (text, expected) in cases {
+        let root = format!(
+            r#"{{ "wires": [], "components": [ {{ "type": "clock", "target": [0, 0], "interval": "{text}" }} ] }}"#
+        );
+        let circuit = parse_circuit_json(&root).expect("valid clock");
+        match circuit.inputs() {
+            [Input::Clock(clock)] => assert_eq!(clock.interval(), expected, "{text}"),
+            other => panic!("unexpected inputs for {text}: {other:?}"),
+        }
+
+        let def = format!(
+            r#"{{ "wires": [],
+              "modules": [ {{ "name": "m", "def": "d", "in": [[0, 0]], "out": [[1, 0]] }} ],
+              "defs": {{ "d": {{ "wires": [ {{ "src": [1, 0], "dst": [2, 0], "kind": "positive" }} ],
+                "in": [[0, 0]], "out": [[2, 0]],
+                "components": [ {{ "type": "clock", "target": [1, 0], "interval": "{text}" }} ] }} }} }}"#
+        );
+        let circuit = parse_circuit_json(&def).expect("valid clock in definition");
+        let clocks = circuit.modules()[0].def().clocks();
+        assert_eq!(clocks.len(), 1);
+        assert_eq!(clocks[0].interval(), expected, "{text}");
     }
 }

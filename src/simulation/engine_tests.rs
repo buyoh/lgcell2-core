@@ -1138,3 +1138,91 @@ fn rand_in_is_not_an_interactive_input() {
         Err(SimulationError::NotInteractiveInput { .. })
     ));
 }
+
+// ---- clock（docs-ai/done-task/clock-input/01-time-model.md） ----
+
+/// ルートの clock（"1"）と、2 つのインスタンス a・b の定義の clock（"1"）。
+fn clock_circuit() -> Circuit {
+    crate::parser::json::parse_circuit_json(
+        r#"{
+          "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "positive" } ],
+          "components": [ { "type": "clock", "target": [0, 0], "interval": "1" } ],
+          "modules": [
+            { "name": "a", "def": "blinker", "in": [[0, 2]], "out": [[1, 2]] },
+            { "name": "b", "def": "blinker", "in": [[0, 4]], "out": [[1, 4]] }
+          ],
+          "defs": {
+            "blinker": {
+              "wires": [ { "src": [1, 0], "dst": [2, 0], "kind": "positive" } ],
+              "in": [[0, 0]], "out": [[2, 0]],
+              "components": [ { "type": "clock", "target": [1, 0], "interval": "1" } ]
+            }
+          }
+        }"#,
+    )
+    .expect("valid circuit")
+}
+
+/// elapsed_time の初期値は 0、advance_time の合計になる。
+#[test]
+fn elapsed_time_accumulates_advances() {
+    use std::time::Duration;
+    let mut sim = SimulatorSimple::new(clock_circuit());
+    assert_eq!(sim.elapsed_time(), Duration::ZERO);
+    sim.advance_time(Duration::from_millis(250));
+    sim.advance_time(Duration::from_millis(750));
+    assert_eq!(sim.elapsed_time(), Duration::from_secs(1));
+    // 飽和して panic しない
+    sim.advance_time(Duration::MAX);
+    assert_eq!(sim.elapsed_time(), Duration::MAX);
+}
+
+/// advance_time を tick の途中で呼ぶと、その tick の clock の値は変わらず、次の tick から変わる。
+#[test]
+fn advance_time_takes_effect_from_next_tick() {
+    use std::time::Duration;
+    let target = Pos::new(0, 0);
+    let mut sim = SimulatorSimple::new(clock_circuit());
+    sim.tick();
+    assert_eq!(output_cell(&sim, target), Some(false));
+
+    // tick 1 の途中で 1 秒進める
+    assert_eq!(sim.step(), StepResult::Continue);
+    sim.advance_time(Duration::from_secs(1));
+    while sim.step() == StepResult::Continue {}
+    assert_eq!(output_cell(&sim, target), Some(false));
+
+    sim.tick();
+    assert_eq!(output_cell(&sim, target), Some(true));
+    // 時間を進めなければ値は変わらない
+    sim.tick();
+    assert_eq!(output_cell(&sim, target), Some(true));
+}
+
+/// 定義の中の clock は、インスタンスによらずルートの同じ間隔の clock と同じ値になる。
+/// clone したシミュレータは、同じ時間を進めると同じ値になる。
+#[test]
+fn clocks_share_value_across_instances_and_clones() {
+    use std::time::Duration;
+    let mut sim = SimulatorSimple::new(clock_circuit());
+    sim.advance_time(Duration::from_millis(600));
+    sim.tick();
+    let mut cloned = sim.clone();
+    let inner = Pos::new(1, 0);
+    let mut values = Vec::new();
+    for _ in 0..8 {
+        sim.advance_time(Duration::from_millis(600));
+        cloned.advance_time(Duration::from_millis(600));
+        sim.tick();
+        cloned.tick();
+        let root = output_cell(&sim, Pos::new(0, 0)).unwrap();
+        assert_eq!(sim.instance_cell("a", inner).unwrap(), Some(root));
+        assert_eq!(sim.instance_cell("b", inner).unwrap(), Some(root));
+        assert_eq!(output_cell(&cloned, Pos::new(0, 0)), Some(root));
+        assert_eq!(cloned.instance_cell("b", inner).unwrap(), Some(root));
+        values.push(root);
+    }
+    // 0.6 秒ごとの tick（1.2・1.8・2.4・… 5.4 秒）で "1" の clock は、境界（整数秒）を過ぎた tick で反転する
+    // （1.2・2.4・3.0・4.2・5.4 秒）
+    assert_eq!(values, [true, true, false, true, true, false, false, true]);
+}

@@ -1,0 +1,13 @@
+{
+  "wires": [],
+  "components": [
+    {
+      "type": "clock",
+      "target": [
+        0,
+        0
+      ],
+      "interval": "1/40"
+    }
+  ]
+}

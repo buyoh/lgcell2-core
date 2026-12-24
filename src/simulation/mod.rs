@@ -1,4 +1,5 @@
 pub mod button;
+pub(crate) mod clock;
 pub mod engine;
 pub mod engine_simple;
 pub mod output;

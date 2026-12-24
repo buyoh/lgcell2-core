@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use crate::base::CircuitError;
 use crate::circuit::{CellColor3Light, CircuitBody, Pos};
 
-/// 入力コンポーネント（generator・ボタン・rand_in）の target の制約を検証し、target の集合を返す。
+/// 入力コンポーネント（generator・ボタン・rand_in・clock）の target の制約を検証し、target の集合を返す。
 ///
 /// - target に入力ワイヤがない（外部駆動セルなので、ワイヤで駆動できない）
 /// - target が重複しない

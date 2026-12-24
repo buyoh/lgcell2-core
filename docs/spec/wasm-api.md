@@ -28,6 +28,7 @@ tick 番号・tick 数を表す値（`simulate` の `ticks`、`run` の `ticks`�
 - 戻り値 — シミュレーション結果 JSON 文字列
 - 結果全体を文字列で返すため、出力 JSON が 256 MiB（268,435,456 バイト）を超える場合は例外（`output-limit-exceeded`）をスローします。明らかに超える tick 数は実行せずに拒否し、それ以外は書き出しながら数えて、超えた時点で止めます。出力 JSON は 1 tick あたり 50 バイト程度と、1 セルあたり 20 バイト程度です。大きな tick 数を実行する場合は `WasmSimulator` を使います
 - rand_in のシードは既定値（`0`）です
+- 経過時間を進めないので、clock は `false` のままです
 - エラー時は例外をスローします
 
 ```javascript
@@ -91,6 +92,8 @@ sim.free();
 | `getConsoles(): WasmConsole[]` | 回路のコンソール（[回路 JSON 仕様の「Console オブジェクト」](circuit-json.md#console-オブジェクト)）の配置を、回路 JSON の `consoles` の順で返す。コンソールがなければ空の配列。button・light には参照先の種類（`kind`）を解決して加える。回路は不変なので、構築後に 1 回取得すればよい（[コンソールの描画と操作](#コンソールの描画と操作)） |
 | `setRandomSeed(seed: bigint): void` | rand_in のシードを設定する。次の tick の開始時から効く。tick の途中（`isUpdating`）でも呼べ、そのときも次の tick から効く（完了した tick の値は変わらない） |
 | `getRandomSeed(): bigint` | rand_in の現在のシード（0〜2^64−1）。既定値は `0` |
+| `advanceTime(ms: number): void` | 経過時間を `ms` ミリ秒進める（tick は進めない）。次の tick の開始時から clock の値に効く。tick の途中（`isUpdating`）でも呼べ、そのときも次の tick から効く。負・`NaN`・無限大・大きすぎる値は例外（`invalid-time-advance`。経過時間は変わらない） |
+| `elapsedTime: number`（読み取り専用） | 経過時間（ミリ秒）。初期値は `0` |
 | `free(): void` | wasm 側のメモリを解放する |
 
 ### rand_in のシード
@@ -105,6 +108,28 @@ rand_in（[回路 JSON 仕様](circuit-json.md#rand_in)）の値は、シード�
 const sim = WasmSimulator.fromJson(json);
 const [hi, lo] = crypto.getRandomValues(new Uint32Array(2));
 sim.setRandomSeed((BigInt(hi) << 32n) | BigInt(lo));
+```
+
+### 経過時間と clock
+
+clock（[回路 JSON 仕様](circuit-json.md#clock)）の値は、シミュレータの経過時間で決まります。経過時間は tick とは別で、コアは 1 秒あたりの tick の数を決めません。GUI が実時間に合わせて `advanceTime` で進めます。
+
+- フレームごとに、前のフレームからの実時間（`performance.now()` の差分）を `advanceTime` に渡してから、そのフレームの tick を進めます
+- 1 回の `advanceTime` の後の tick はすべて同じ経過時間を見ます。clock の反転は `advanceTime` の呼び出しごとに 1 回までなので、1 フレームに多数の tick を進めると、速い clock（`"1/60"` など）の反転はフレームの頻度までになります（30fps なら 1 秒に 30 回）
+- 1 フレームに 1 tick しか進まない（tick が遅い）環境では、間隔がフレームより短い clock は毎 tick 反転します
+- 一時停止中は `advanceTime` を呼びません。呼ぶと、再開後に clock が反転します（過ぎた境界が 2〜3 つなら、再開後の tick と次に時間が進んだ tick で 2 回反転して値が戻ります）
+
+```javascript
+const ticksPerFrame = 1n;          // run() の tick 数は bigint
+let last = performance.now();
+function frame(now) {
+  if (!paused) {
+    sim.advanceTime(now - last);   // 前のフレームからの実時間
+    sim.run(ticksPerFrame);
+  }
+  last = now;                      // 一時停止中の時間は進めない
+  requestAnimationFrame(frame);
+}
 ```
 
 ### コンソールの描画と操作
@@ -130,8 +155,9 @@ sim.setRandomSeed((BigInt(hi) << 32n) | BigInt(lo));
 |---|---|
 | `CircuitJson` | `wires: WireJson[]`、`components?: ComponentJson[]`、`modules?: ModuleJson[]`、`defs?: Record<string, DefJson>`、`consoles?: ConsoleJson[]`。旧スキーマのフィールド（`input` / `output` / `subs` / `generators` / `testers` / `sub_circuits`）は `never` で、値が `undefined` でもキーがあればエラーになる |
 | `WireJson` | `src: [number, number]`、`dst: [number, number]`、`kind: WireKindJson`（`"positive" \| "negative"`） |
-| `ComponentJson` | `{ type: "generator"; target: [number, number]; pattern: string; loop?: boolean }`、`{ type: "tester"; target: [number, number]; expected: string; loop?: boolean; instance?: string }`、`{ type: "toggle_btn" \| "pulse_btn" \| "push_btn"; target: [number, number] }`、`{ type: "rand_in"; target: [number, number] }`、`{ type: "cell_light"; target: [number, number] }`、`{ type: "cell_color3_light"; target: [number, number] }` のいずれか |
-| `DefComponentJson` | `{ type: "toggle_btn" \| "pulse_btn" \| "push_btn"; target: [number, number] }`、`{ type: "rand_in"; target: [number, number] }`、`{ type: "cell_light"; target: [number, number] }`、`{ type: "cell_color3_light"; target: [number, number] }` のいずれか |
+| `ComponentJson` | `{ type: "generator"; target: [number, number]; pattern: string; loop?: boolean }`、`{ type: "tester"; target: [number, number]; expected: string; loop?: boolean; instance?: string }`、`{ type: "toggle_btn" \| "pulse_btn" \| "push_btn"; target: [number, number] }`、`{ type: "rand_in"; target: [number, number] }`、`{ type: "clock"; target: [number, number]; interval: ClockIntervalJson }`、`{ type: "cell_light"; target: [number, number] }`、`{ type: "cell_color3_light"; target: [number, number] }` のいずれか |
+| `DefComponentJson` | `{ type: "toggle_btn" \| "pulse_btn" \| "push_btn"; target: [number, number] }`、`{ type: "rand_in"; target: [number, number] }`、`{ type: "clock"; target: [number, number]; interval: ClockIntervalJson }`、`{ type: "cell_light"; target: [number, number] }`、`{ type: "cell_color3_light"; target: [number, number] }` のいずれか |
+| `ClockIntervalJson` | `"10" \| "5" \| "2" \| "1" \| "1/2" \| "1/10" \| "1/30" \| "1/60"` |
 | `ModuleJson` | `name?: string`、`def: string`、`in: [number, number][]`、`out: [number, number][]` |
 | `DefJson` | `wires: WireJson[]`、`in: [number, number][]`、`out: [number, number][]`、`modules?: ModuleJson[]`、`components?: DefComponentJson[]` |
 | `ConsoleJson` | `name: string`、`title?: string`、`viewport: [number, number]`、`components?: ConsoleComponentJson[]` |
@@ -157,7 +183,7 @@ tester（`type: "tester"`）も指定できますが、検証結果は WASM の�
 
 ## エラー
 
-`simulate`、`WasmSimulator` の `constructor` / `fromJson()` / `setCell()` / `getInstanceCell()` / `setInteractiveInput()` は、失敗すると `Error` インスタンスを throw します。`message` に加えて、[構造化されたエラー情報](circuit-json.md#構造化されたエラー情報) と同じプロパティを持ちます。TypeScript では、生成される `.d.ts` がエクスポートする `WasmErrorInfo` を使い、`Error & WasmErrorInfo` として扱えます。
+`simulate`、`WasmSimulator` の `constructor` / `fromJson()` / `setCell()` / `getInstanceCell()` / `setInteractiveInput()` / `advanceTime()` は、失敗すると `Error` インスタンスを throw します。`message` に加えて、[構造化されたエラー情報](circuit-json.md#構造化されたエラー情報) と同じプロパティを持ちます。TypeScript では、生成される `.d.ts` がエクスポートする `WasmErrorInfo` を使い、`Error & WasmErrorInfo` として扱えます。
 
 ```typescript
 // 生成される WasmErrorInfo
@@ -183,6 +209,6 @@ try {
 }
 ```
 
-コードの一覧は [spec/circuit-json.md の「制約とエラー」](circuit-json.md#制約とエラー) を参照してください。ほかに、シミュレーション出力 JSON の生成失敗（`output`）、`setCell()` で存在しないセルを指定した場合（`unknown-cell`）、tick の途中に `setCell()` を呼んだ場合（`set-cell-while-updating`）、`simulate` の出力が大きすぎる場合（`output-limit-exceeded`）、`getInstanceCell()` / `setInteractiveInput()` のパスがどのインスタンスも指さない場合（`unknown-instance`）、`setInteractiveInput()` で指したセルがボタンでない場合（`not-interactive-input`。`pos` はパスが空のときだけ設定され、インスタンスの中を指したときは `null`）があります。
+コードの一覧は [spec/circuit-json.md の「制約とエラー」](circuit-json.md#制約とエラー) を参照してください。ほかに、シミュレーション出力 JSON の生成失敗（`output`）、`setCell()` で存在しないセルを指定した場合（`unknown-cell`）、tick の途中に `setCell()` を呼んだ場合（`set-cell-while-updating`）、`simulate` の出力が大きすぎる場合（`output-limit-exceeded`）、`getInstanceCell()` / `setInteractiveInput()` のパスがどのインスタンスも指さない場合（`unknown-instance`）、`setInteractiveInput()` で指したセルがボタンでない場合（`not-interactive-input`。`pos` はパスが空のときだけ設定され、インスタンスの中を指したときは `null`）、`advanceTime()` に負・`NaN`・無限大・大きすぎる値を渡した場合（`invalid-time-advance`）があります。
 
 型付きコンストラクタ（`new WasmSimulator(input)`）で、`input` が型定義に合わない（必須フィールドの欠落など）場合も、コード `json` のエラーになります（`line` / `column` は `null`）。

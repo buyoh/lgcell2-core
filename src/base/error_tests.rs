@@ -168,6 +168,7 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             CircuitError::RandomInputOnDefPort(p()),
             "random-input-on-def-port",
         ),
+        (CircuitError::ClockOnDefPort(p()), "clock-on-def-port"),
         (
             CircuitError::ColorLightOutOfRange(p()),
             "color-light-out-of-range",
@@ -288,6 +289,10 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
                 pos: p(),
             },
             "not-interactive-input",
+        ),
+        (
+            SimulationError::InvalidTimeAdvance { ms: "-1".into() },
+            "invalid-time-advance",
         ),
     ];
     let other = [(ErrorInfo::output("x").code, "output")];

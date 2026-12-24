@@ -281,4 +281,34 @@ const inverterCircuit = {
   console.log("PASS: expansion limits");
 }
 
+// clock: advanceTime / elapsedTime と、advanceTime の不正な値
+{
+  const sim = WasmSimulator.fromJson(
+    JSON.stringify({
+      wires: [],
+      components: [{ type: "clock", target: [0, 0], interval: "1" }],
+    }),
+  );
+  assert.equal(sim.elapsedTime, 0, "elapsedTime is 0 initially");
+  sim.run(1n);
+  assert.equal(sim.getCell(0, 0), false, "clock starts false");
+  sim.advanceTime(1000);
+  assert.equal(sim.elapsedTime, 1000, "elapsedTime is the sum of advances");
+  sim.run(1n);
+  assert.equal(sim.getCell(0, 0), true, "clock flips after 1 second");
+  for (const value of [-1, NaN, Infinity]) {
+    assert.throws(
+      () => sim.advanceTime(value),
+      (e) => {
+        assert.equal(e.code, "invalid-time-advance");
+        return true;
+      },
+      `advanceTime(${value}) should throw`,
+    );
+  }
+  assert.equal(sim.elapsedTime, 1000, "elapsedTime unchanged after rejected advance");
+  sim.free();
+  console.log("PASS: clock advanceTime");
+}
+
 console.log("All WASM tests passed.");

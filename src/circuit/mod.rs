@@ -26,6 +26,7 @@ pub use console::{
 };
 pub use def::{DefComponents, SubCircuitDef};
 pub use input_com::button::{Button, ButtonKind, DEFAULT_BUTTON_VALUE};
+pub use input_com::clock::{Clock, ClockInterval};
 pub use input_com::generator::Generator;
 pub use input_com::random_input::RandomInput;
 pub use limits::{ExpandedSize, ExpansionLimits};

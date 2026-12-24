@@ -108,6 +108,7 @@ node tools/wasm-test/test.mjs
 - 基本的なシミュレーション実行（tick 数の検証）
 - `simulate_n` が export されていないこと
 - `WasmSimulator` の `run` の戻り値の `tick` と `currentTick` が `bigint` であること、`run` に `number` を渡すと `TypeError` になること
+- clock: `advanceTime` / `elapsedTime` と、`advanceTime` に負・`NaN`・`Infinity` を渡すと `invalid-time-advance` になること
 - 不正 JSON 入力でエラーが返ること
 - 不正ワイヤ種別でエラーが返ること
 - throw されたエラーの `code` / `line` / `sub_circuit_path` / `pos`（`simulate`、`WasmSimulator.fromJson()`、`setCell()`）

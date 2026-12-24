@@ -6,6 +6,7 @@ use crate::circuit::{
 };
 use crate::parser::json::{circuit_from_json, parse_circuit_json_with_limits};
 use crate::parser::schema::CircuitJson;
+use crate::simulation::clock::duration_from_millis;
 use crate::simulation::{Simulator, SimulatorSimple, StepResult};
 
 use super::error::to_js_error;
@@ -261,6 +262,22 @@ impl WasmSimulator {
     #[wasm_bindgen(js_name = "getRandomSeed")]
     pub fn get_random_seed(&self) -> u64 {
         self.simulator.random_seed()
+    }
+
+    /// 経過時間を `ms` ミリ秒進める。tick は進めない。次の tick の開始時から clock に効く
+    /// （tick の途中でも呼べ、次の tick から効く）。負・NaN・無限大・大きすぎる値は例外（`invalid-time-advance`）。
+    #[wasm_bindgen(js_name = "advanceTime")]
+    pub fn advance_time(&mut self, ms: f64) -> Result<(), JsValue> {
+        let delta = duration_from_millis(ms).map_err(|e| to_js_error(e.info()))?;
+        self.simulator.advance_time(delta);
+        Ok(())
+    }
+
+    /// 経過時間（ミリ秒）。初期値は 0。
+    #[wasm_bindgen(js_name = "elapsedTime", getter)]
+    pub fn elapsed_time(&self) -> f64 {
+        // as_secs_f64() * 1000.0 だと 33.3ms が 33.300000000000004 になるので、ナノ秒から割る
+        self.simulator.elapsed_time().as_nanos() as f64 / 1e6
     }
 }
 
@@ -664,6 +681,36 @@ mod tests {
         sim.run(1);
         assert_eq!(sim.get_cell(1, 0), Some(true));
         assert_eq!(sim.get_cell(1, 2), Some(false));
+    }
+
+    /// advanceTime / elapsedTime: 経過時間の合計を返し、次の tick から clock の値に効く。
+    /// （エラーの throw は JsValue を作るため、wasm32 以外では確かめない。変換は duration_from_millis のテスト）
+    #[test]
+    fn advance_time_accumulates_and_drives_clock() {
+        let mut sim = typed(json!({
+            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+            "components": [{ "type": "clock", "target": [0, 0], "interval": "1" }]
+        }))
+        .unwrap();
+        assert_eq!(sim.elapsed_time(), 0.0);
+        sim.advance_time(16.5).unwrap();
+        sim.advance_time(16.5).unwrap();
+        assert_eq!(sim.elapsed_time(), 33.0);
+
+        let mut sim2 = typed(json!({
+            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+            "components": [{ "type": "clock", "target": [0, 0], "interval": "1" }]
+        }))
+        .unwrap();
+        sim2.advance_time(33.3).unwrap();
+        assert_eq!(sim2.elapsed_time(), 33.3);
+
+        sim.run(1);
+        assert_eq!(sim.get_cell(0, 0), Some(false));
+        sim.advance_time(1000.0).unwrap();
+        sim.run(1);
+        assert_eq!(sim.get_cell(0, 0), Some(true));
+        assert_eq!(sim.get_cell(1, 0), Some(true));
     }
 
     /// getRandomSeed の既定値は 0。setRandomSeed の値が読め、次の tick の rand_in の値になる。

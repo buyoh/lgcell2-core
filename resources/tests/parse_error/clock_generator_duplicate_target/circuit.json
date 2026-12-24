@@ -1,0 +1,21 @@
+{
+  "wires": [],
+  "components": [
+    {
+      "type": "generator",
+      "target": [
+        0,
+        0
+      ],
+      "pattern": "1"
+    },
+    {
+      "type": "clock",
+      "target": [
+        0,
+        0
+      ],
+      "interval": "1"
+    }
+  ]
+}

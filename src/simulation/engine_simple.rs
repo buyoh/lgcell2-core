@@ -1,9 +1,11 @@
 use std::sync::OnceLock;
+use std::time::Duration;
 
 use crate::base::SimulationError;
 use crate::circuit::flat::{CellAddr, FlatCellKind, FlatCircuit, flatten};
 use crate::circuit::{Circuit, Generator, Input, Pos};
 use crate::simulation::button::{ButtonInputs, ButtonState};
+use crate::simulation::clock::ClockInputs;
 use crate::simulation::engine::{OutputFormat, Simulator, StepResult, TesterResult, TickOutput};
 use crate::simulation::output::OutputProjector;
 use crate::simulation::output_components::{OutputComponentInfo, OutputComponents};
@@ -15,8 +17,8 @@ use crate::simulation::tester::TesterVerifier;
 /// 構築時に回路を `FlatCircuit`（サブ回路をインライン展開した回路）に変換し、
 /// 展開セルを 1 個ずつ（`step()`）処理する。外部 API はルートのセルだけを扱う。
 /// 出力の切り出しは `OutputProjector`、テスター検証は `TesterVerifier`、ボタンの値は `ButtonInputs`、
-/// rand_in の値は `RandomInputs`、出力コンポーネントの一覧は `OutputComponents` に任せ、
-/// このエンジンは展開セルの値の計算と、tick の進行だけを持つ。
+/// rand_in の値は `RandomInputs`、clock の値は `ClockInputs`、出力コンポーネントの一覧は `OutputComponents` に任せ、
+/// このエンジンは展開セルの値の計算と、tick・経過時間の進行だけを持つ。
 ///
 /// tick 内の途中状態（`cell_index > 0`）を「更新中」と呼ぶ。
 /// 更新中は一部のフィールドが不完全な値を持つため、
@@ -33,12 +35,16 @@ pub struct SimulatorSimple {
     cell_values: Vec<bool>,
     /// generator ごとの（generator, target の展開セル）。不変。
     /// tick ごとの分岐をなくすため、`circuit.inputs()` の添字ではなく generator を複製して持つ。
-    /// ボタン・rand_in のセルは ButtonInputs・RandomInputs だけが書く（同じセルを 2 か所から書かない）。
+    /// ボタン・rand_in・clock のセルは ButtonInputs・RandomInputs・ClockInputs だけが書く（同じセルを 2 か所から書かない）。
     generator_cells: Vec<(Generator, usize)>,
     /// ボタンの値と対象の展開セル（定義の中のボタンはインスタンスごと）。値は set_button で変わる。
     buttons: ButtonInputs,
     /// rand_in の対象の展開セルとシード（定義の中の rand_in はインスタンスごと）。シードは set_random_seed で変わる。
     random: RandomInputs,
+    /// clock の対象の展開セルと状態（定義の中の clock はインスタンスごと）。状態は tick の開始時に経過時間で進む。
+    clocks: ClockInputs,
+    /// 経過時間（初期値 0）。advance_time で増える。clock の値を決める。
+    elapsed: Duration,
     /// テスター検証（対象の展開セルを解決済み）。不変。
     testers: TesterVerifier,
     /// 出力コンポーネント（tester・ライト）の一覧。GUI 向け。不変。
@@ -71,7 +77,7 @@ impl SimulatorSimple {
             .iter()
             .filter_map(|input| match input {
                 Input::Generator(generator) => Some(generator),
-                Input::Button(_) | Input::Random(_) => None,
+                Input::Button(_) | Input::Random(_) | Input::Clock(_) => None,
             })
             .map(|generator| {
                 let cell = flat
@@ -82,6 +88,7 @@ impl SimulatorSimple {
             .collect();
         let buttons = ButtonInputs::new(circuit.inputs(), &flat);
         let random = RandomInputs::new(circuit.inputs(), &flat);
+        let clocks = ClockInputs::new(circuit.inputs(), &flat);
         let testers = TesterVerifier::new(circuit.outputs(), &flat);
         let output_components = OutputComponents::new(circuit.outputs(), &flat);
         let projector = OutputProjector::new(circuit.cells(), flat.root_cells(), &output_format);
@@ -94,6 +101,8 @@ impl SimulatorSimple {
             generator_cells,
             buttons,
             random,
+            clocks,
+            elapsed: Duration::ZERO,
             testers,
             output_components,
             tick: 0,
@@ -182,13 +191,26 @@ impl SimulatorSimple {
         self.random.seed()
     }
 
+    /// 経過時間を `delta` だけ進める（飽和する）。tick は進めない。次の tick の開始時（apply_inputs）の clock の値に効く。
+    /// tick の途中（is_updating）でも呼べ、そのときも次の tick から効く（現在の tick の apply_inputs は済んでいるため）。
+    /// 完了した tick の値・出力キャッシュは変わらない。
+    pub fn advance_time(&mut self, delta: Duration) {
+        self.elapsed = self.elapsed.saturating_add(delta);
+    }
+
+    /// 経過時間（初期値 0）。
+    pub fn elapsed_time(&self) -> Duration {
+        self.elapsed
+    }
+
     fn apply_inputs(&mut self) {
         for (generator, cell) in &self.generator_cells {
             self.cell_values[*cell] = generator.value_at(self.tick);
         }
-        // ボタン・rand_in のセルは generator のセルと重ならない（DuplicateInputTarget）
+        // ボタン・rand_in・clock のセルは generator のセル・互いのセルと重ならない（DuplicateInputTarget）
         self.buttons.apply(&mut self.cell_values);
         self.random.apply(&mut self.cell_values, self.tick);
+        self.clocks.apply(&mut self.cell_values, self.elapsed);
     }
 
     fn complete_tick(&mut self) {

@@ -60,6 +60,9 @@ fn run_loop<C: Console>(
     let mut renderer = ViewRenderer::new(x, y);
     let mut paused = false;
     let mut tick_started_at = Instant::now();
+    // clock の経過時間の基準。tick_started_at は tick() の後に戻すので、これを使うと tick() の計算時間が
+    // 経過時間に入らず、tick が重い回路ほど clock が遅れる。tick の周期とは別に持つ
+    let mut time_base = Instant::now();
     let mut iterations = 0usize;
 
     sync_output_viewport(console, &renderer, &mut simulator, &mut output_rect)?;
@@ -80,7 +83,17 @@ fn run_loop<C: Console>(
         if let Some(key) = console.poll_event(timeout)? {
             match key {
                 KeyInput::Char('q') => break,
-                KeyInput::Char(' ') => paused = !paused,
+                KeyInput::Char(' ') => {
+                    paused = !paused;
+                    let now = Instant::now();
+                    if paused {
+                        // 前の tick から一時停止までの実時間を経過時間に入れる（tick は進めないので表示は変わらない）。
+                        // 入れないと、一時停止を繰り返すたびに clock が最大 1 tick 周期ぶん遅れる
+                        simulator.advance_time(now - time_base);
+                    }
+                    // 一時停止中の時間は経過時間に入れない。tick の周期（tick_started_at）は変えない
+                    time_base = now;
+                }
                 KeyInput::Up => renderer.scroll(0, -1),
                 KeyInput::Down => renderer.scroll(0, 1),
                 KeyInput::Left => renderer.scroll(-1, 0),
@@ -90,6 +103,10 @@ fn run_loop<C: Console>(
         }
 
         if !paused && tick_started_at.elapsed() >= tick_interval {
+            // 前の tick の開始から今までの実時間（tick() の計算時間を含む）を経過時間にする
+            let now = Instant::now();
+            simulator.advance_time(now - time_base);
+            time_base = now;
             simulator.tick();
             tick_started_at = Instant::now();
         }

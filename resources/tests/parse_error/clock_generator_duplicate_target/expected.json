@@ -1,0 +1,8 @@
+{
+  "error_contains": "duplicate input target",
+  "code": "duplicate-input-target",
+  "pos": [
+    0,
+    0
+  ]
+}
