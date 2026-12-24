@@ -58,6 +58,7 @@ Negative ワイヤを 2 本束ねることで NAND ゲートを構成できま�
 | [cli.md](cli.md) | コマンドラインの使い方（通常モード） |
 | [view-mode.md](view-mode.md) | ビューモード（`--view`）の使い方 |
 | [wasm-build.md](wasm-build.md) | WASM のビルドとテスト |
+| [tools/samples/README.md](../tools/samples/README.md) | 大規模サンプル（電卓・ライフゲーム）の生成と実行 |
 
 ## 仕様ドキュメント
 

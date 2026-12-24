@@ -1,0 +1,841 @@
+{
+  "ticks": 1,
+  "cases": [
+    {
+      "name": "initial_display",
+      "comment": "C → 0（0 を 1 桁だけ表示する）",
+      "ticks": 1,
+      "components": [
+        {"type": "generator", "target": [0, 15], "pattern": "10"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": false, "118,0": true, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": true, "122,5": true, "122,6": false, "121,1": false, "121,2": false, "121,3": false, "121,4": false, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "digits_1_to_8",
+      "comment": "12345678 → 12345678（7 セグメントの字形）",
+      "ticks": 8,
+      "components": [
+        {"type": "generator", "target": [0, 1], "pattern": "10"},
+        {"type": "generator", "target": [0, 2], "pattern": "010"},
+        {"type": "generator", "target": [0, 3], "pattern": "0010"},
+        {"type": "generator", "target": [0, 4], "pattern": "00010"},
+        {"type": "generator", "target": [0, 5], "pattern": "000010"},
+        {"type": "generator", "target": [0, 6], "pattern": "0000010"},
+        {"type": "generator", "target": [0, 7], "pattern": "00000010"},
+        {"type": "generator", "target": [0, 8], "pattern": "000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": true, "101,2": true, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": true, "100,0": false, "104,0": true, "104,1": true, "104,2": false, "104,3": true,
+        "104,4": true, "104,5": false, "104,6": true, "103,1": false, "103,2": false, "103,3": true, "103,4": false, "103,0": false, "107,0": true, "107,1": true, "107,2": true, "107,3": true, "107,4": false, "107,5": false, "107,6": true, "106,1": false,
+        "106,2": false, "106,3": true, "106,4": true, "106,0": false, "110,0": false, "110,1": true, "110,2": true, "110,3": false, "110,4": false, "110,5": true, "110,6": true, "109,1": false, "109,2": true, "109,3": false, "109,4": false, "109,0": false,
+        "113,0": true, "113,1": false, "113,2": true, "113,3": true, "113,4": false, "113,5": true, "113,6": true, "112,1": false, "112,2": true, "112,3": false, "112,4": true, "112,0": false, "116,0": true, "116,1": false, "116,2": true, "116,3": true,
+        "116,4": true, "116,5": true, "116,6": true, "115,1": false, "115,2": true, "115,3": true, "115,4": false, "115,0": false, "119,0": true, "119,1": true, "119,2": true, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": true, "118,3": true, "118,4": true, "118,0": false, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": true, "122,5": true, "122,6": true, "121,1": true, "121,2": false, "121,3": false, "121,4": false, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "digits_9_and_0",
+      "comment": "90 → 90",
+      "ticks": 2,
+      "components": [
+        {"type": "generator", "target": [0, 0], "pattern": "010"},
+        {"type": "generator", "target": [0, 9], "pattern": "10"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": true, "119,1": true, "119,2": true, "119,3": true, "119,4": false, "119,5": true, "119,6": true, "118,1": true,
+        "118,2": false, "118,3": false, "118,4": true, "118,0": false, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": true, "122,5": true, "122,6": false, "121,1": false, "121,2": false, "121,3": false, "121,4": false, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "ninth_digit_ignored",
+      "comment": "123456789 → 12345678",
+      "ticks": 9,
+      "components": [
+        {"type": "generator", "target": [0, 1], "pattern": "10"},
+        {"type": "generator", "target": [0, 2], "pattern": "010"},
+        {"type": "generator", "target": [0, 3], "pattern": "0010"},
+        {"type": "generator", "target": [0, 4], "pattern": "00010"},
+        {"type": "generator", "target": [0, 5], "pattern": "000010"},
+        {"type": "generator", "target": [0, 6], "pattern": "0000010"},
+        {"type": "generator", "target": [0, 7], "pattern": "00000010"},
+        {"type": "generator", "target": [0, 8], "pattern": "000000010"},
+        {"type": "generator", "target": [0, 9], "pattern": "0000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": true, "101,2": true, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": true, "100,0": false, "104,0": true, "104,1": true, "104,2": false, "104,3": true,
+        "104,4": true, "104,5": false, "104,6": true, "103,1": false, "103,2": false, "103,3": true, "103,4": false, "103,0": false, "107,0": true, "107,1": true, "107,2": true, "107,3": true, "107,4": false, "107,5": false, "107,6": true, "106,1": false,
+        "106,2": false, "106,3": true, "106,4": true, "106,0": false, "110,0": false, "110,1": true, "110,2": true, "110,3": false, "110,4": false, "110,5": true, "110,6": true, "109,1": false, "109,2": true, "109,3": false, "109,4": false, "109,0": false,
+        "113,0": true, "113,1": false, "113,2": true, "113,3": true, "113,4": false, "113,5": true, "113,6": true, "112,1": false, "112,2": true, "112,3": false, "112,4": true, "112,0": false, "116,0": true, "116,1": false, "116,2": true, "116,3": true,
+        "116,4": true, "116,5": true, "116,6": true, "115,1": false, "115,2": true, "115,3": true, "115,4": false, "115,0": false, "119,0": true, "119,1": true, "119,2": true, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": true, "118,3": true, "118,4": true, "118,0": false, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": true, "122,5": true, "122,6": true, "121,1": true, "121,2": false, "121,3": false, "121,4": false, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "leading_zeros",
+      "comment": "0007 → 7",
+      "ticks": 4,
+      "components": [
+        {"type": "generator", "target": [0, 0], "pattern": "1110"},
+        {"type": "generator", "target": [0, 7], "pattern": "00010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": false, "118,0": true, "122,0": true, "122,1": true, "122,2": true, "122,3": false, "122,4": false, "122,5": false, "122,6": false, "121,1": false, "121,2": true, "121,3": true, "121,4": true, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "add",
+      "comment": "12+34= → 46",
+      "ticks": 6,
+      "components": [
+        {"type": "generator", "target": [0, 1], "pattern": "10"},
+        {"type": "generator", "target": [0, 2], "pattern": "010"},
+        {"type": "generator", "target": [0, 3], "pattern": "00010"},
+        {"type": "generator", "target": [0, 4], "pattern": "000010"},
+        {"type": "generator", "target": [0, 10], "pattern": "0010"},
+        {"type": "generator", "target": [0, 14], "pattern": "0000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": true, "119,2": true, "119,3": false, "119,4": false, "119,5": true, "119,6": true, "118,1": false,
+        "118,2": true, "118,3": false, "118,4": false, "118,0": false, "122,0": true, "122,1": false, "122,2": true, "122,3": true, "122,4": true, "122,5": true, "122,6": true, "121,1": false, "121,2": true, "121,3": true, "121,4": false, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "add_long_carry",
+      "comment": "99999998+1= → 99999999",
+      "ticks": 11,
+      "components": [
+        {"type": "generator", "target": [0, 1], "pattern": "00000000010"},
+        {"type": "generator", "target": [0, 8], "pattern": "000000010"},
+        {"type": "generator", "target": [0, 9], "pattern": "11111110"},
+        {"type": "generator", "target": [0, 10], "pattern": "0000000010"},
+        {"type": "generator", "target": [0, 14], "pattern": "000000000010"}
+      ],
+      "expected": {
+        "101,0": true, "101,1": true, "101,2": true, "101,3": true, "101,4": false, "101,5": true, "101,6": true, "100,1": true, "100,2": false, "100,3": false, "100,4": true, "100,0": false, "104,0": true, "104,1": true, "104,2": true, "104,3": true,
+        "104,4": false, "104,5": true, "104,6": true, "103,1": true, "103,2": false, "103,3": false, "103,4": true, "103,0": false, "107,0": true, "107,1": true, "107,2": true, "107,3": true, "107,4": false, "107,5": true, "107,6": true, "106,1": true,
+        "106,2": false, "106,3": false, "106,4": true, "106,0": false, "110,0": true, "110,1": true, "110,2": true, "110,3": true, "110,4": false, "110,5": true, "110,6": true, "109,1": true, "109,2": false, "109,3": false, "109,4": true, "109,0": false,
+        "113,0": true, "113,1": true, "113,2": true, "113,3": true, "113,4": false, "113,5": true, "113,6": true, "112,1": true, "112,2": false, "112,3": false, "112,4": true, "112,0": false, "116,0": true, "116,1": true, "116,2": true, "116,3": true,
+        "116,4": false, "116,5": true, "116,6": true, "115,1": true, "115,2": false, "115,3": false, "115,4": true, "115,0": false, "119,0": true, "119,1": true, "119,2": true, "119,3": true, "119,4": false, "119,5": true, "119,6": true, "118,1": true,
+        "118,2": false, "118,3": false, "118,4": true, "118,0": false, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": false, "122,5": true, "122,6": true, "121,1": true, "121,2": false, "121,3": false, "121,4": true, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "subtract",
+      "comment": "1000-1= → 999（桁借りの連鎖）",
+      "ticks": 7,
+      "components": [
+        {"type": "generator", "target": [0, 0], "pattern": "01110"},
+        {"type": "generator", "target": [0, 1], "pattern": "1000010"},
+        {"type": "generator", "target": [0, 11], "pattern": "000010"},
+        {"type": "generator", "target": [0, 14], "pattern": "00000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": true, "116,1": true, "116,2": true, "116,3": true,
+        "116,4": false, "116,5": true, "116,6": true, "115,1": true, "115,2": false, "115,3": false, "115,4": true, "115,0": false, "119,0": true, "119,1": true, "119,2": true, "119,3": true, "119,4": false, "119,5": true, "119,6": true, "118,1": true,
+        "118,2": false, "118,3": false, "118,4": true, "118,0": false, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": false, "122,5": true, "122,6": true, "121,1": true, "121,2": false, "121,3": false, "121,4": true, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "subtract_to_negative",
+      "comment": "5-12= → -7",
+      "ticks": 5,
+      "components": [
+        {"type": "generator", "target": [0, 1], "pattern": "0010"},
+        {"type": "generator", "target": [0, 2], "pattern": "00010"},
+        {"type": "generator", "target": [0, 5], "pattern": "10"},
+        {"type": "generator", "target": [0, 11], "pattern": "010"},
+        {"type": "generator", "target": [0, 14], "pattern": "000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": false, "118,0": true, "122,0": true, "122,1": true, "122,2": true, "122,3": false, "122,4": false, "122,5": false, "122,6": false, "121,1": false, "121,2": true, "121,3": true, "121,4": true, "121,0": false,
+        "124,0": true, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "negative_back_to_positive",
+      "comment": "5-12+10= → 3",
+      "ticks": 8,
+      "components": [
+        {"type": "generator", "target": [0, 0], "pattern": "00000010"},
+        {"type": "generator", "target": [0, 1], "pattern": "0010010"},
+        {"type": "generator", "target": [0, 2], "pattern": "00010"},
+        {"type": "generator", "target": [0, 5], "pattern": "10"},
+        {"type": "generator", "target": [0, 10], "pattern": "000010"},
+        {"type": "generator", "target": [0, 11], "pattern": "010"},
+        {"type": "generator", "target": [0, 14], "pattern": "000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": false, "118,0": true, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": false, "122,5": false, "122,6": true, "121,1": false, "121,2": false, "121,3": true, "121,4": true, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "negative_minus",
+      "comment": "3-5-4= → -6",
+      "ticks": 6,
+      "components": [
+        {"type": "generator", "target": [0, 3], "pattern": "10"},
+        {"type": "generator", "target": [0, 4], "pattern": "000010"},
+        {"type": "generator", "target": [0, 5], "pattern": "0010"},
+        {"type": "generator", "target": [0, 11], "pattern": "01010"},
+        {"type": "generator", "target": [0, 14], "pattern": "0000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": false, "118,0": true, "122,0": true, "122,1": false, "122,2": true, "122,3": true, "122,4": true, "122,5": true, "122,6": true, "121,1": false, "121,2": true, "121,3": true, "121,4": false, "121,0": false,
+        "124,0": true, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "negative_to_zero",
+      "comment": "3-5+2= → 0（−0 と表示しない）",
+      "ticks": 6,
+      "components": [
+        {"type": "generator", "target": [0, 2], "pattern": "000010"},
+        {"type": "generator", "target": [0, 3], "pattern": "10"},
+        {"type": "generator", "target": [0, 5], "pattern": "0010"},
+        {"type": "generator", "target": [0, 10], "pattern": "00010"},
+        {"type": "generator", "target": [0, 11], "pattern": "010"},
+        {"type": "generator", "target": [0, 14], "pattern": "0000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": false, "118,0": true, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": true, "122,5": true, "122,6": false, "121,1": false, "121,2": false, "121,3": false, "121,4": false, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "multiply",
+      "comment": "1234*5678= → 7006652",
+      "ticks": 102,
+      "components": [
+        {"type": "generator", "target": [0, 1], "pattern": "10"},
+        {"type": "generator", "target": [0, 2], "pattern": "010"},
+        {"type": "generator", "target": [0, 3], "pattern": "0010"},
+        {"type": "generator", "target": [0, 4], "pattern": "00010"},
+        {"type": "generator", "target": [0, 5], "pattern": "0000010"},
+        {"type": "generator", "target": [0, 6], "pattern": "00000010"},
+        {"type": "generator", "target": [0, 7], "pattern": "000000010"},
+        {"type": "generator", "target": [0, 8], "pattern": "0000000010"},
+        {"type": "generator", "target": [0, 12], "pattern": "000010"},
+        {"type": "generator", "target": [0, 14], "pattern": "00000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": true, "104,1": true, "104,2": true, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": true, "103,3": true, "103,4": true, "103,0": false, "107,0": true, "107,1": true, "107,2": true, "107,3": true, "107,4": true, "107,5": true, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": false, "110,0": true, "110,1": true, "110,2": true, "110,3": true, "110,4": true, "110,5": true, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": false,
+        "113,0": true, "113,1": false, "113,2": true, "113,3": true, "113,4": true, "113,5": true, "113,6": true, "112,1": false, "112,2": true, "112,3": true, "112,4": false, "112,0": false, "116,0": true, "116,1": false, "116,2": true, "116,3": true,
+        "116,4": true, "116,5": true, "116,6": true, "115,1": false, "115,2": true, "115,3": true, "115,4": false, "115,0": false, "119,0": true, "119,1": false, "119,2": true, "119,3": true, "119,4": false, "119,5": true, "119,6": true, "118,1": false,
+        "118,2": true, "118,3": false, "118,4": true, "118,0": false, "122,0": true, "122,1": true, "122,2": false, "122,3": true, "122,4": true, "122,5": false, "122,6": true, "121,1": false, "121,2": false, "121,3": true, "121,4": false, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "multiply_by_zero",
+      "comment": "987*0= → 0",
+      "ticks": 98,
+      "components": [
+        {"type": "generator", "target": [0, 0], "pattern": "000010"},
+        {"type": "generator", "target": [0, 7], "pattern": "0010"},
+        {"type": "generator", "target": [0, 8], "pattern": "010"},
+        {"type": "generator", "target": [0, 9], "pattern": "10"},
+        {"type": "generator", "target": [0, 12], "pattern": "00010"},
+        {"type": "generator", "target": [0, 14], "pattern": "0000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": false, "118,0": true, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": true, "122,5": true, "122,6": false, "121,1": false, "121,2": false, "121,3": false, "121,4": false, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "multiply_negative",
+      "comment": "2-9*8= → -56",
+      "ticks": 98,
+      "components": [
+        {"type": "generator", "target": [0, 2], "pattern": "10"},
+        {"type": "generator", "target": [0, 8], "pattern": "000010"},
+        {"type": "generator", "target": [0, 9], "pattern": "0010"},
+        {"type": "generator", "target": [0, 11], "pattern": "010"},
+        {"type": "generator", "target": [0, 12], "pattern": "00010"},
+        {"type": "generator", "target": [0, 14], "pattern": "0000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": true, "119,1": false, "119,2": true, "119,3": true, "119,4": false, "119,5": true, "119,6": true, "118,1": false,
+        "118,2": true, "118,3": false, "118,4": true, "118,0": false, "122,0": true, "122,1": false, "122,2": true, "122,3": true, "122,4": true, "122,5": true, "122,6": true, "121,1": false, "121,2": true, "121,3": true, "121,4": false, "121,0": false,
+        "124,0": true, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "multiply_max_steps",
+      "comment": "1*99999999= → 99999999（加算の回数が最大）",
+      "ticks": 103,
+      "components": [
+        {"type": "generator", "target": [0, 1], "pattern": "10"},
+        {"type": "generator", "target": [0, 9], "pattern": "00111111110"},
+        {"type": "generator", "target": [0, 12], "pattern": "010"},
+        {"type": "generator", "target": [0, 14], "pattern": "000000000010"}
+      ],
+      "expected": {
+        "101,0": true, "101,1": true, "101,2": true, "101,3": true, "101,4": false, "101,5": true, "101,6": true, "100,1": true, "100,2": false, "100,3": false, "100,4": true, "100,0": false, "104,0": true, "104,1": true, "104,2": true, "104,3": true,
+        "104,4": false, "104,5": true, "104,6": true, "103,1": true, "103,2": false, "103,3": false, "103,4": true, "103,0": false, "107,0": true, "107,1": true, "107,2": true, "107,3": true, "107,4": false, "107,5": true, "107,6": true, "106,1": true,
+        "106,2": false, "106,3": false, "106,4": true, "106,0": false, "110,0": true, "110,1": true, "110,2": true, "110,3": true, "110,4": false, "110,5": true, "110,6": true, "109,1": true, "109,2": false, "109,3": false, "109,4": true, "109,0": false,
+        "113,0": true, "113,1": true, "113,2": true, "113,3": true, "113,4": false, "113,5": true, "113,6": true, "112,1": true, "112,2": false, "112,3": false, "112,4": true, "112,0": false, "116,0": true, "116,1": true, "116,2": true, "116,3": true,
+        "116,4": false, "116,5": true, "116,6": true, "115,1": true, "115,2": false, "115,3": false, "115,4": true, "115,0": false, "119,0": true, "119,1": true, "119,2": true, "119,3": true, "119,4": false, "119,5": true, "119,6": true, "118,1": true,
+        "118,2": false, "118,3": false, "118,4": true, "118,0": false, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": false, "122,5": true, "122,6": true, "121,1": true, "121,2": false, "121,3": false, "121,4": true, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "divide",
+      "comment": "98765432/123= → 802970",
+      "ticks": 105,
+      "components": [
+        {"type": "generator", "target": [0, 1], "pattern": "00000000010"},
+        {"type": "generator", "target": [0, 2], "pattern": "000000010010"},
+        {"type": "generator", "target": [0, 3], "pattern": "0000001000010"},
+        {"type": "generator", "target": [0, 4], "pattern": "0000010"},
+        {"type": "generator", "target": [0, 5], "pattern": "000010"},
+        {"type": "generator", "target": [0, 6], "pattern": "00010"},
+        {"type": "generator", "target": [0, 7], "pattern": "0010"},
+        {"type": "generator", "target": [0, 8], "pattern": "010"},
+        {"type": "generator", "target": [0, 9], "pattern": "10"},
+        {"type": "generator", "target": [0, 13], "pattern": "0000000010"},
+        {"type": "generator", "target": [0, 14], "pattern": "00000000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": true, "107,1": true, "107,2": true, "107,3": true, "107,4": true, "107,5": true, "107,6": true, "106,1": true,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": false, "110,0": true, "110,1": true, "110,2": true, "110,3": true, "110,4": true, "110,5": true, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": false,
+        "113,0": true, "113,1": true, "113,2": false, "113,3": true, "113,4": true, "113,5": false, "113,6": true, "112,1": false, "112,2": false, "112,3": true, "112,4": false, "112,0": false, "116,0": true, "116,1": true, "116,2": true, "116,3": true,
+        "116,4": false, "116,5": true, "116,6": true, "115,1": true, "115,2": false, "115,3": false, "115,4": true, "115,0": false, "119,0": true, "119,1": true, "119,2": true, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": true, "118,3": true, "118,4": true, "118,0": false, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": true, "122,5": true, "122,6": false, "121,1": false, "121,2": false, "121,3": false, "121,4": false, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "divide_by_larger",
+      "comment": "7/8= → 0",
+      "ticks": 96,
+      "components": [
+        {"type": "generator", "target": [0, 7], "pattern": "10"},
+        {"type": "generator", "target": [0, 8], "pattern": "0010"},
+        {"type": "generator", "target": [0, 13], "pattern": "010"},
+        {"type": "generator", "target": [0, 14], "pattern": "00010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": false, "118,0": true, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": true, "122,5": true, "122,6": false, "121,1": false, "121,2": false, "121,3": false, "121,4": false, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "divide_max_steps",
+      "comment": "99999999/1= → 99999999",
+      "ticks": 103,
+      "components": [
+        {"type": "generator", "target": [0, 1], "pattern": "00000000010"},
+        {"type": "generator", "target": [0, 9], "pattern": "111111110"},
+        {"type": "generator", "target": [0, 13], "pattern": "0000000010"},
+        {"type": "generator", "target": [0, 14], "pattern": "000000000010"}
+      ],
+      "expected": {
+        "101,0": true, "101,1": true, "101,2": true, "101,3": true, "101,4": false, "101,5": true, "101,6": true, "100,1": true, "100,2": false, "100,3": false, "100,4": true, "100,0": false, "104,0": true, "104,1": true, "104,2": true, "104,3": true,
+        "104,4": false, "104,5": true, "104,6": true, "103,1": true, "103,2": false, "103,3": false, "103,4": true, "103,0": false, "107,0": true, "107,1": true, "107,2": true, "107,3": true, "107,4": false, "107,5": true, "107,6": true, "106,1": true,
+        "106,2": false, "106,3": false, "106,4": true, "106,0": false, "110,0": true, "110,1": true, "110,2": true, "110,3": true, "110,4": false, "110,5": true, "110,6": true, "109,1": true, "109,2": false, "109,3": false, "109,4": true, "109,0": false,
+        "113,0": true, "113,1": true, "113,2": true, "113,3": true, "113,4": false, "113,5": true, "113,6": true, "112,1": true, "112,2": false, "112,3": false, "112,4": true, "112,0": false, "116,0": true, "116,1": true, "116,2": true, "116,3": true,
+        "116,4": false, "116,5": true, "116,6": true, "115,1": true, "115,2": false, "115,3": false, "115,4": true, "115,0": false, "119,0": true, "119,1": true, "119,2": true, "119,3": true, "119,4": false, "119,5": true, "119,6": true, "118,1": true,
+        "118,2": false, "118,3": false, "118,4": true, "118,0": false, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": false, "122,5": true, "122,6": true, "121,1": true, "121,2": false, "121,3": false, "121,4": true, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "divide_negative",
+      "comment": "3-10/2= → -3（0 の方向に切り捨て）",
+      "ticks": 99,
+      "components": [
+        {"type": "generator", "target": [0, 0], "pattern": "00010"},
+        {"type": "generator", "target": [0, 1], "pattern": "0010"},
+        {"type": "generator", "target": [0, 2], "pattern": "0000010"},
+        {"type": "generator", "target": [0, 3], "pattern": "10"},
+        {"type": "generator", "target": [0, 11], "pattern": "010"},
+        {"type": "generator", "target": [0, 13], "pattern": "000010"},
+        {"type": "generator", "target": [0, 14], "pattern": "00000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": false, "118,0": true, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": false, "122,5": false, "122,6": true, "121,1": false, "121,2": false, "121,3": true, "121,4": true, "121,0": false,
+        "124,0": true, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "chain_left_to_right",
+      "comment": "2+3*4-6/7= → 2（左から順に計算する）",
+      "ticks": 194,
+      "components": [
+        {"type": "generator", "target": [0, 2], "pattern": "10"},
+        {"type": "generator", "target": [0, 3], "pattern": "0010"},
+        {"type": "generator", "target": [0, 4], "pattern": "000010"},
+        {"type": "generator", "target": [0, 6], "pattern": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"},
+        {"type": "generator", "target": [0, 7], "pattern": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"},
+        {"type": "generator", "target": [0, 10], "pattern": "010"},
+        {"type": "generator", "target": [0, 11], "pattern": "0000010"},
+        {"type": "generator", "target": [0, 12], "pattern": "00010"},
+        {"type": "generator", "target": [0, 13], "pattern": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"},
+        {"type": "generator", "target": [0, 14], "pattern": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": false, "118,0": true, "122,0": true, "122,1": true, "122,2": false, "122,3": true, "122,4": true, "122,5": false, "122,6": true, "121,1": false, "121,2": false, "121,3": true, "121,4": false, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "result_then_operator",
+      "comment": "6*7=+8= → 50",
+      "ticks": 99,
+      "components": [
+        {"type": "generator", "target": [0, 6], "pattern": "10"},
+        {"type": "generator", "target": [0, 7], "pattern": "0010"},
+        {"type": "generator", "target": [0, 8], "pattern": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"},
+        {"type": "generator", "target": [0, 10], "pattern": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"},
+        {"type": "generator", "target": [0, 12], "pattern": "010"},
+        {"type": "generator", "target": [0, 14], "pattern": "0001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": true, "119,1": false, "119,2": true, "119,3": true, "119,4": false, "119,5": true, "119,6": true, "118,1": false,
+        "118,2": true, "118,3": false, "118,4": true, "118,0": false, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": true, "122,5": true, "122,6": false, "121,1": false, "121,2": false, "121,3": false, "121,4": false, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "result_then_new_number",
+      "comment": "6*7=5+1= → 6",
+      "ticks": 100,
+      "components": [
+        {"type": "generator", "target": [0, 1], "pattern": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"},
+        {"type": "generator", "target": [0, 5], "pattern": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"},
+        {"type": "generator", "target": [0, 6], "pattern": "10"},
+        {"type": "generator", "target": [0, 7], "pattern": "0010"},
+        {"type": "generator", "target": [0, 10], "pattern": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"},
+        {"type": "generator", "target": [0, 12], "pattern": "010"},
+        {"type": "generator", "target": [0, 14], "pattern": "00010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": false, "118,0": true, "122,0": true, "122,1": false, "122,2": true, "122,3": true, "122,4": true, "122,5": true, "122,6": true, "121,1": false, "121,2": true, "121,3": true, "121,4": false, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "operator_replaced",
+      "comment": "8+*2= → 16（演算子の打ち直し）",
+      "ticks": 97,
+      "components": [
+        {"type": "generator", "target": [0, 2], "pattern": "00010"},
+        {"type": "generator", "target": [0, 8], "pattern": "10"},
+        {"type": "generator", "target": [0, 10], "pattern": "010"},
+        {"type": "generator", "target": [0, 12], "pattern": "0010"},
+        {"type": "generator", "target": [0, 14], "pattern": "000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": true, "119,2": true, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": true, "118,0": false, "122,0": true, "122,1": false, "122,2": true, "122,3": true, "122,4": true, "122,5": true, "122,6": true, "121,1": false, "121,2": true, "121,3": true, "121,4": false, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "equals_repeated",
+      "comment": "4+5== → 9（2 回目の = は何もしない）",
+      "ticks": 5,
+      "components": [
+        {"type": "generator", "target": [0, 4], "pattern": "10"},
+        {"type": "generator", "target": [0, 5], "pattern": "0010"},
+        {"type": "generator", "target": [0, 10], "pattern": "010"},
+        {"type": "generator", "target": [0, 14], "pattern": "000110"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": false, "118,0": true, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": false, "122,5": true, "122,6": true, "121,1": true, "121,2": false, "121,3": false, "121,4": true, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "entry_display_after_operator",
+      "comment": "12+3 → 3（入力中の数を表示する）",
+      "ticks": 4,
+      "components": [
+        {"type": "generator", "target": [0, 1], "pattern": "10"},
+        {"type": "generator", "target": [0, 2], "pattern": "010"},
+        {"type": "generator", "target": [0, 3], "pattern": "00010"},
+        {"type": "generator", "target": [0, 10], "pattern": "0010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": false, "118,0": true, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": false, "122,5": false, "122,6": true, "121,1": false, "121,2": false, "121,3": true, "121,4": true, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "add_overflow",
+      "comment": "99999999+1= → ERR",
+      "ticks": 11,
+      "components": [
+        {"type": "generator", "target": [0, 1], "pattern": "00000000010"},
+        {"type": "generator", "target": [0, 9], "pattern": "111111110"},
+        {"type": "generator", "target": [0, 10], "pattern": "0000000010"},
+        {"type": "generator", "target": [0, 14], "pattern": "000000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false, "104,4": false, "104,5": false, "104,6": false, "103,0": true,
+        "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false, "116,4": false, "116,5": false, "116,6": false, "115,0": true,
+        "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,0": true, "122,0": false, "122,1": false, "122,2": false, "122,3": false, "122,4": false, "122,5": false, "122,6": false, "121,0": true,
+        "124,0": false, "124,1": true, "124,2": false
+      }
+    },
+    {
+      "name": "multiply_overflow",
+      "comment": "99999999*2= → ERR",
+      "ticks": 103,
+      "components": [
+        {"type": "generator", "target": [0, 2], "pattern": "00000000010"},
+        {"type": "generator", "target": [0, 9], "pattern": "111111110"},
+        {"type": "generator", "target": [0, 12], "pattern": "0000000010"},
+        {"type": "generator", "target": [0, 14], "pattern": "000000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false, "104,4": false, "104,5": false, "104,6": false, "103,0": true,
+        "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false, "116,4": false, "116,5": false, "116,6": false, "115,0": true,
+        "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,0": true, "122,0": false, "122,1": false, "122,2": false, "122,3": false, "122,4": false, "122,5": false, "122,6": false, "121,0": true,
+        "124,0": false, "124,1": true, "124,2": false
+      }
+    },
+    {
+      "name": "multiply_overflow_by_shift",
+      "comment": "10000000*10= → ERR（桁送りであふれる）",
+      "ticks": 104,
+      "components": [
+        {"type": "generator", "target": [0, 0], "pattern": "011111110010"},
+        {"type": "generator", "target": [0, 1], "pattern": "10000000010"},
+        {"type": "generator", "target": [0, 12], "pattern": "0000000010"},
+        {"type": "generator", "target": [0, 14], "pattern": "0000000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false, "104,4": false, "104,5": false, "104,6": false, "103,0": true,
+        "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false, "116,4": false, "116,5": false, "116,6": false, "115,0": true,
+        "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,0": true, "122,0": false, "122,1": false, "122,2": false, "122,3": false, "122,4": false, "122,5": false, "122,6": false, "121,0": true,
+        "124,0": false, "124,1": true, "124,2": false
+      }
+    },
+    {
+      "name": "subtract_overflow",
+      "comment": "0-99999999-1= → ERR",
+      "ticks": 13,
+      "components": [
+        {"type": "generator", "target": [0, 0], "pattern": "10"},
+        {"type": "generator", "target": [0, 1], "pattern": "0000000000010"},
+        {"type": "generator", "target": [0, 9], "pattern": "00111111110"},
+        {"type": "generator", "target": [0, 11], "pattern": "010000000010"},
+        {"type": "generator", "target": [0, 14], "pattern": "00000000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false, "104,4": false, "104,5": false, "104,6": false, "103,0": true,
+        "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false, "116,4": false, "116,5": false, "116,6": false, "115,0": true,
+        "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,0": true, "122,0": false, "122,1": false, "122,2": false, "122,3": false, "122,4": false, "122,5": false, "122,6": false, "121,0": true,
+        "124,0": false, "124,1": true, "124,2": false
+      }
+    },
+    {
+      "name": "divide_by_zero",
+      "comment": "5/0= → ERR",
+      "ticks": 96,
+      "components": [
+        {"type": "generator", "target": [0, 0], "pattern": "0010"},
+        {"type": "generator", "target": [0, 5], "pattern": "10"},
+        {"type": "generator", "target": [0, 13], "pattern": "010"},
+        {"type": "generator", "target": [0, 14], "pattern": "00010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false, "104,4": false, "104,5": false, "104,6": false, "103,0": true,
+        "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false, "116,4": false, "116,5": false, "116,6": false, "115,0": true,
+        "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,0": true, "122,0": false, "122,1": false, "122,2": false, "122,3": false, "122,4": false, "122,5": false, "122,6": false, "121,0": true,
+        "124,0": false, "124,1": true, "124,2": false
+      }
+    },
+    {
+      "name": "error_ignores_keys",
+      "comment": "5/0=1+2= → ERR",
+      "ticks": 100,
+      "components": [
+        {"type": "generator", "target": [0, 0], "pattern": "0010"},
+        {"type": "generator", "target": [0, 1], "pattern": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"},
+        {"type": "generator", "target": [0, 2], "pattern": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"},
+        {"type": "generator", "target": [0, 5], "pattern": "10"},
+        {"type": "generator", "target": [0, 10], "pattern": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"},
+        {"type": "generator", "target": [0, 13], "pattern": "010"},
+        {"type": "generator", "target": [0, 14], "pattern": "00010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false, "104,4": false, "104,5": false, "104,6": false, "103,0": true,
+        "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false, "116,4": false, "116,5": false, "116,6": false, "115,0": true,
+        "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,0": true, "122,0": false, "122,1": false, "122,2": false, "122,3": false, "122,4": false, "122,5": false, "122,6": false, "121,0": true,
+        "124,0": false, "124,1": true, "124,2": false
+      }
+    },
+    {
+      "name": "clear_after_error",
+      "comment": "5/0=C7+8= → 15",
+      "ticks": 101,
+      "components": [
+        {"type": "generator", "target": [0, 0], "pattern": "0010"},
+        {"type": "generator", "target": [0, 5], "pattern": "10"},
+        {"type": "generator", "target": [0, 7], "pattern": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"},
+        {"type": "generator", "target": [0, 8], "pattern": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"},
+        {"type": "generator", "target": [0, 10], "pattern": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"},
+        {"type": "generator", "target": [0, 13], "pattern": "010"},
+        {"type": "generator", "target": [0, 14], "pattern": "000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"},
+        {"type": "generator", "target": [0, 15], "pattern": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": true, "119,2": true, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": true, "118,0": false, "122,0": true, "122,1": false, "122,2": true, "122,3": true, "122,4": false, "122,5": true, "122,6": true, "121,1": false, "121,2": true, "121,3": false, "121,4": true, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "clear_mid_entry",
+      "comment": "12+34C5= → 5",
+      "ticks": 8,
+      "components": [
+        {"type": "generator", "target": [0, 1], "pattern": "10"},
+        {"type": "generator", "target": [0, 2], "pattern": "010"},
+        {"type": "generator", "target": [0, 3], "pattern": "00010"},
+        {"type": "generator", "target": [0, 4], "pattern": "000010"},
+        {"type": "generator", "target": [0, 5], "pattern": "00000010"},
+        {"type": "generator", "target": [0, 10], "pattern": "0010"},
+        {"type": "generator", "target": [0, 14], "pattern": "000000010"},
+        {"type": "generator", "target": [0, 15], "pattern": "0000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": false, "118,0": true, "122,0": true, "122,1": false, "122,2": true, "122,3": true, "122,4": false, "122,5": true, "122,6": true, "121,1": false, "121,2": true, "121,3": false, "121,4": true, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "busy_blanks_display",
+      "comment": "× の途中は BUSY だけ点灯",
+      "ticks": 20,
+      "components": [
+        {"type": "generator", "target": [0, 9], "pattern": "10111111110"},
+        {"type": "generator", "target": [0, 12], "pattern": "010"},
+        {"type": "generator", "target": [0, 14], "pattern": "000000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false, "104,4": false, "104,5": false, "104,6": false, "103,0": true,
+        "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false, "116,4": false, "116,5": false, "116,6": false, "115,0": true,
+        "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,0": true, "122,0": false, "122,1": false, "122,2": false, "122,3": false, "122,4": false, "122,5": false, "122,6": false, "121,0": true,
+        "124,0": false, "124,1": false, "124,2": true
+      }
+    },
+    {
+      "name": "busy_ignores_keys",
+      "comment": "3*99999= の途中に押した 5 + 5 は無視",
+      "ticks": 100,
+      "components": [
+        {"type": "generator", "target": [0, 3], "pattern": "10"},
+        {"type": "generator", "target": [0, 5], "pattern": "000000000000100010"},
+        {"type": "generator", "target": [0, 9], "pattern": "00111110"},
+        {"type": "generator", "target": [0, 10], "pattern": "0000000000000010"},
+        {"type": "generator", "target": [0, 12], "pattern": "010"},
+        {"type": "generator", "target": [0, 14], "pattern": "000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": true, "107,1": true, "107,2": false, "107,3": true, "107,4": true, "107,5": false, "107,6": true, "106,1": false,
+        "106,2": false, "106,3": true, "106,4": false, "106,0": false, "110,0": true, "110,1": true, "110,2": true, "110,3": true, "110,4": false, "110,5": true, "110,6": true, "109,1": true, "109,2": false, "109,3": false, "109,4": true, "109,0": false,
+        "113,0": true, "113,1": true, "113,2": true, "113,3": true, "113,4": false, "113,5": true, "113,6": true, "112,1": true, "112,2": false, "112,3": false, "112,4": true, "112,0": false, "116,0": true, "116,1": true, "116,2": true, "116,3": true,
+        "116,4": false, "116,5": true, "116,6": true, "115,1": true, "115,2": false, "115,3": false, "115,4": true, "115,0": false, "119,0": true, "119,1": true, "119,2": true, "119,3": true, "119,4": false, "119,5": true, "119,6": true, "118,1": true,
+        "118,2": false, "118,3": false, "118,4": true, "118,0": false, "122,0": true, "122,1": true, "122,2": true, "122,3": false, "122,4": false, "122,5": false, "122,6": false, "121,1": false, "121,2": true, "121,3": true, "121,4": true, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "clear_aborts_busy",
+      "comment": "× の途中の C で中断し、続けて 4+5=",
+      "ticks": 26,
+      "components": [
+        {"type": "generator", "target": [0, 4], "pattern": "00000000000000000000010"},
+        {"type": "generator", "target": [0, 5], "pattern": "0000000000000000000000010"},
+        {"type": "generator", "target": [0, 9], "pattern": "10111111110"},
+        {"type": "generator", "target": [0, 10], "pattern": "000000000000000000000010"},
+        {"type": "generator", "target": [0, 12], "pattern": "010"},
+        {"type": "generator", "target": [0, 14], "pattern": "00000000001000000000000010"},
+        {"type": "generator", "target": [0, 15], "pattern": "0000000000000000000010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": false, "118,0": true, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": false, "122,5": true, "122,6": true, "121,1": true, "121,2": false, "121,3": false, "121,4": true, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "clear_wins_over_other_keys",
+      "comment": "C と 7・+・= を同時に押す",
+      "ticks": 3,
+      "components": [
+        {"type": "generator", "target": [0, 1], "pattern": "10"},
+        {"type": "generator", "target": [0, 2], "pattern": "010"},
+        {"type": "generator", "target": [0, 7], "pattern": "0010"},
+        {"type": "generator", "target": [0, 10], "pattern": "0010"},
+        {"type": "generator", "target": [0, 14], "pattern": "0010"},
+        {"type": "generator", "target": [0, 15], "pattern": "0010"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": false, "119,2": false, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": false, "118,0": true, "122,0": true, "122,1": true, "122,2": true, "122,3": true, "122,4": true, "122,5": true, "122,6": false, "121,1": false, "121,2": false, "121,3": false, "121,4": false, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    },
+    {
+      "name": "display_every_tick",
+      "comment": "7+5= → 12（tick ごとの表示の 1 の位を検証）",
+      "ticks": 4,
+      "components": [
+        {"type": "generator", "target": [0, 5], "pattern": "0010"},
+        {"type": "generator", "target": [0, 7], "pattern": "10"},
+        {"type": "generator", "target": [0, 10], "pattern": "010"},
+        {"type": "generator", "target": [0, 14], "pattern": "00010"},
+        {"type": "tester", "target": [121, 4], "expected": "1110"},
+        {"type": "tester", "instance": "d0", "target": [0, 4], "expected": "1110"},
+        {"type": "tester", "target": [121, 3], "expected": "1101"},
+        {"type": "tester", "instance": "d0", "target": [0, 3], "expected": "1101"},
+        {"type": "tester", "target": [121, 2], "expected": "1110"},
+        {"type": "tester", "instance": "d0", "target": [0, 2], "expected": "1110"},
+        {"type": "tester", "target": [121, 1], "expected": "0000"},
+        {"type": "tester", "instance": "d0", "target": [0, 1], "expected": "0000"}
+      ],
+      "expected": {
+        "101,0": false, "101,1": false, "101,2": false, "101,3": false, "101,4": false, "101,5": false, "101,6": false, "100,1": false, "100,2": false, "100,3": false, "100,4": false, "100,0": true, "104,0": false, "104,1": false, "104,2": false, "104,3": false,
+        "104,4": false, "104,5": false, "104,6": false, "103,1": false, "103,2": false, "103,3": false, "103,4": false, "103,0": true, "107,0": false, "107,1": false, "107,2": false, "107,3": false, "107,4": false, "107,5": false, "107,6": false, "106,1": false,
+        "106,2": false, "106,3": false, "106,4": false, "106,0": true, "110,0": false, "110,1": false, "110,2": false, "110,3": false, "110,4": false, "110,5": false, "110,6": false, "109,1": false, "109,2": false, "109,3": false, "109,4": false, "109,0": true,
+        "113,0": false, "113,1": false, "113,2": false, "113,3": false, "113,4": false, "113,5": false, "113,6": false, "112,1": false, "112,2": false, "112,3": false, "112,4": false, "112,0": true, "116,0": false, "116,1": false, "116,2": false, "116,3": false,
+        "116,4": false, "116,5": false, "116,6": false, "115,1": false, "115,2": false, "115,3": false, "115,4": false, "115,0": true, "119,0": false, "119,1": true, "119,2": true, "119,3": false, "119,4": false, "119,5": false, "119,6": false, "118,1": false,
+        "118,2": false, "118,3": false, "118,4": true, "118,0": false, "122,0": true, "122,1": true, "122,2": false, "122,3": true, "122,4": true, "122,5": false, "122,6": true, "121,1": false, "121,2": false, "121,3": true, "121,4": false, "121,0": false,
+        "124,0": false, "124,1": false, "124,2": false
+      }
+    }
+  ]
+}

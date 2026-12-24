@@ -3,6 +3,14 @@ tests:
     type: simulation
     path: simulation/example/half_adder
     comment: "半加算器の真理値表テスト"
+  - name: calculator
+    type: simulation
+    path: simulation/example/calculator
+    comment: "8 桁の整数電卓（tools/samples/calculator.py で生成）"
+  - name: life_game
+    type: simulation
+    path: simulation/example/life_game
+    comment: "16×16 トーラスのライフゲーム（tools/samples/life.py で生成）"
   - name: generator_pattern
     type: simulation
     path: simulation/generator/generator_pattern
