@@ -76,7 +76,7 @@ sim.free();
 | API | 説明 |
 |---|---|
 | `run(ticks: bigint): WasmTickResult` | 指定 tick 数を実行し、最終状態を返す。`runSteps()` で tick の途中（`isUpdating`）なら、最初の 1 tick は残りのセルだけを処理して完了させる |
-| `runSteps(maxSteps: number): WasmStepRunResult` | 最大 `maxSteps` セル分だけ処理を進める。1 ステップはサブ回路を展開した後のセル 1 個（モジュールの内部セルも 1 個ずつ数える）なので、1 回の呼び出しのコストは `maxSteps` に比例する。tick が完了した時点で止まり `completed: true` を返す |
+| `runSteps(maxSteps: number): WasmStepRunResult` | 最大 `maxSteps` セル分だけ処理を進める。1 ステップはサブ回路を展開した後のセル 1 個（モジュールの内部セルも 1 個ずつ数える）なので、1 回の呼び出しのコストは `maxSteps` に比例する。tick が完了した時点で止まり `completed: true` を返す。`maxSteps` が 0〜2^32−1 の整数でなければ例外（`invalid-max-steps`） |
 | `currentTick: bigint`（読み取り専用） | 完了した tick 数 |
 | `isUpdating: boolean`（読み取り専用） | tick の途中かどうか。`true` の間、`getState()` / `getValues()` / `getCell()` は前 tick の値を含む |
 | `getState(): WasmCellState[]` | 全セルの状態を返す。呼ぶたびにセルの数だけ JS オブジェクトを作るので、毎フレーム取得する用途では `getValues()` を使う |
@@ -92,6 +92,8 @@ sim.free();
 | `setRandomSeed(seed: bigint): void` | rand_in のシードを設定する。次の tick の開始時から効く。tick の途中（`isUpdating`）でも呼べ、そのときも次の tick から効く（完了した tick の値は変わらない） |
 | `getRandomSeed(): bigint` | rand_in の現在のシード（0〜2^64−1）。既定値は `0` |
 | `free(): void` | wasm 側のメモリを解放する |
+
+座標の引数（`x`, `y`）は 32 ビット整数です。範囲外の値・小数・`NaN`・`undefined` はどのセルも指しません。値を読む API（`getCell` / `getInstanceCell`）は `undefined` を返し、値を設定する API（`setCell` / `setInteractiveInput`）は例外（`invalid-coordinate`）をスローします。`number` でない値は、JavaScript の数値への変換を受けます（`null` は 0 になります。主な防御は TypeScript の型定義です）。
 
 ### rand_in のシード
 
@@ -157,7 +159,7 @@ tester（`type: "tester"`）も指定できますが、検証結果は WASM の�
 
 ## エラー
 
-`simulate`、`WasmSimulator` の `constructor` / `fromJson()` / `setCell()` / `getInstanceCell()` / `setInteractiveInput()` は、失敗すると `Error` インスタンスを throw します。`message` に加えて、[構造化されたエラー情報](circuit-json.md#構造化されたエラー情報) と同じプロパティを持ちます。TypeScript では、生成される `.d.ts` がエクスポートする `WasmErrorInfo` を使い、`Error & WasmErrorInfo` として扱えます。
+`simulate`、`WasmSimulator` の `constructor` / `fromJson()` / `runSteps()` / `setCell()` / `getInstanceCell()` / `setInteractiveInput()` は、失敗すると `Error` インスタンスを throw します。`message` に加えて、[構造化されたエラー情報](circuit-json.md#構造化されたエラー情報) と同じプロパティを持ちます。TypeScript では、生成される `.d.ts` がエクスポートする `WasmErrorInfo` を使い、`Error & WasmErrorInfo` として扱えます。
 
 ```typescript
 // 生成される WasmErrorInfo
@@ -183,6 +185,6 @@ try {
 }
 ```
 
-コードの一覧は [spec/circuit-json.md の「制約とエラー」](circuit-json.md#制約とエラー) を参照してください。ほかに、シミュレーション出力 JSON の生成失敗（`output`）、`setCell()` で存在しないセルを指定した場合（`unknown-cell`）、tick の途中に `setCell()` を呼んだ場合（`set-cell-while-updating`）、`simulate` の出力が大きすぎる場合（`output-limit-exceeded`）、`getInstanceCell()` / `setInteractiveInput()` のパスがどのインスタンスも指さない場合（`unknown-instance`）、`setInteractiveInput()` で指したセルがボタンでない場合（`not-interactive-input`。`pos` はパスが空のときだけ設定され、インスタンスの中を指したときは `null`）があります。
+コードの一覧は [spec/circuit-json.md の「制約とエラー」](circuit-json.md#制約とエラー) を参照してください。ほかに、シミュレーション出力 JSON の生成失敗（`output`）、`setCell()` で存在しないセルを指定した場合（`unknown-cell`）、tick の途中に `setCell()` を呼んだ場合（`set-cell-while-updating`）、`simulate` の出力が大きすぎる場合（`output-limit-exceeded`）、`getInstanceCell()` / `setInteractiveInput()` のパスがどのインスタンスも指さない場合（`unknown-instance`）、`setInteractiveInput()` で指したセルがボタンでない場合（`not-interactive-input`。`pos` はパスが空のときだけ設定され、インスタンスの中を指したときは `null`）、`setCell()` / `setInteractiveInput()` の座標が 32 ビット整数でない場合（`invalid-coordinate`。`pos` は `null`）、`runSteps()` のステップ数が正しくない場合（`invalid-max-steps`）があります。
 
 型付きコンストラクタ（`new WasmSimulator(input)`）で、`input` が型定義に合わない（必須フィールドの欠落など）場合も、コード `json` のエラーになります（`line` / `column` は `null`）。

@@ -66,6 +66,7 @@ src/
 ├── wasm_api/           # WASM エクスポート（wasm feature のみ。base, circuit, parser, simulation に依存）
 │   ├── simulator.rs    #   WasmSimulator（ステートフル API）
 │   ├── legacy.rs       #   simulate（JSON 文字列を返す旧 API）
+│   ├── number.rs       #   JS の number → 座標・ステップ数（整数でない値・範囲外の値を拒否）
 │   ├── error.rs        #   ErrorInfo → throw する Error オブジェクト
 │   └── types.rs        #   TS 型を生成する出力型・WasmExpansionLimits（tsify）
 └── bin/lgcell2/        # CLI（cli feature のみ）

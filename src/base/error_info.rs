@@ -96,7 +96,10 @@ impl SimulationError {
                     info.pos = Some(*pos)
                 }
             }
-            SimulationError::OutputLimitExceeded { .. } | SimulationError::UnknownInstance(_) => {}
+            SimulationError::OutputLimitExceeded { .. }
+            | SimulationError::UnknownInstance(_)
+            | SimulationError::InvalidCoordinate { .. }
+            | SimulationError::InvalidMaxSteps(_) => {}
         }
         info
     }

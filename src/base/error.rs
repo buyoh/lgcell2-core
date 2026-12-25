@@ -451,6 +451,15 @@ pub enum SimulationError {
         instance: String,
         pos: crate::base::Pos,
     },
+
+    /// 外部（WASM API）から渡された座標が、32 ビット整数の組でない。
+    /// どのセルの座標にもならないので `Pos` では持てず、渡された値を文字列で持つ。
+    #[error("invalid coordinate: ({x}, {y}) (x and y must be 32-bit integers)")]
+    InvalidCoordinate { x: String, y: String },
+
+    /// 外部（WASM API）から渡されたステップ数が、32 ビットの符号なし整数でない。
+    #[error("invalid max steps: {0} (must be an integer from 0 to 4294967295)")]
+    InvalidMaxSteps(String),
 }
 
 // ---- エラーコード ----
@@ -665,6 +674,8 @@ impl SimulationError {
             SimulationError::OutputLimitExceeded { .. } => "output-limit-exceeded",
             SimulationError::UnknownInstance(_) => "unknown-instance",
             SimulationError::NotInteractiveInput { .. } => "not-interactive-input",
+            SimulationError::InvalidCoordinate { .. } => "invalid-coordinate",
+            SimulationError::InvalidMaxSteps(_) => "invalid-max-steps",
         }
     }
 }

@@ -289,6 +289,17 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             },
             "not-interactive-input",
         ),
+        (
+            SimulationError::InvalidCoordinate {
+                x: "0.5".into(),
+                y: "0".into(),
+            },
+            "invalid-coordinate",
+        ),
+        (
+            SimulationError::InvalidMaxSteps("-1".into()),
+            "invalid-max-steps",
+        ),
     ];
     let other = [(ErrorInfo::output("x").code, "output")];
 
