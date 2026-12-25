@@ -79,7 +79,7 @@ fn run_loop<C: Console>(
 
         if let Some(key) = console.poll_event(timeout)? {
             match key {
-                KeyInput::Char('q') => break,
+                KeyInput::Char('q') | KeyInput::Interrupt => break,
                 KeyInput::Char(' ') => paused = !paused,
                 KeyInput::Up => renderer.scroll(0, -1),
                 KeyInput::Down => renderer.scroll(0, 1),
