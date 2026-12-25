@@ -4,3 +4,4 @@
 /pkg
 /pkg-dev
 /tmp
+__pycache__/
