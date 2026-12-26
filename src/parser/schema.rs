@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Deserializer};
 
 /// 回路 JSON（スキーマ v2）のルート。WASM の型付き入力も兼ねる。
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Clone, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(tsify_next::Tsify), tsify(hashmap_as_object))]
 pub struct CircuitJson {
     pub wires: Vec<WireJson>,
@@ -55,7 +55,7 @@ pub struct CircuitJson {
 }
 
 /// モジュール（定義を親に配置したもの）。
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Clone, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
 pub struct ModuleJson {
     /// インスタンス名（任意）。同じ本体の中で一意。インスタンスパス（例: `adder0/ha1`）で使う。
@@ -91,7 +91,7 @@ pub struct ModuleJson {
 }
 
 /// 定義（`defs.<name>`）。
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Clone, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
 pub struct DefJson {
     pub wires: Vec<WireJson>,
