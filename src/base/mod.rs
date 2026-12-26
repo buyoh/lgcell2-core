@@ -5,7 +5,7 @@ pub mod rect;
 
 pub use error::{
     CircuitError, ExpansionKind, FormatError, InstanceReferrer, JsonError, ParseError,
-    SimulationError,
+    ScenarioError, SimulationError,
 };
 pub use error_info::ErrorInfo;
 pub use pos::Pos;

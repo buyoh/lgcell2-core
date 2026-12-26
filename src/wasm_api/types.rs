@@ -227,6 +227,8 @@ pub struct WasmErrorInfo {
     pub console_name: Option<String>,
     /// 関係するコンソール部品の添字（`consoles[].components` の 0 始まり）。コンソールの部品のエラーだけが持つ。
     pub console_component_index: Option<usize>,
+    /// シナリオ JSON の中の場所。シナリオは WASM に公開していないので、常に `null`。
+    pub scenario_location: Option<String>,
 }
 
 impl From<crate::base::ErrorInfo> for WasmErrorInfo {
@@ -240,6 +242,7 @@ impl From<crate::base::ErrorInfo> for WasmErrorInfo {
             column: info.column,
             console_name: info.console_name,
             console_component_index: info.console_component_index,
+            scenario_location: info.scenario_location,
         }
     }
 }

@@ -431,6 +431,75 @@ impl From<serde_json::Error> for ParseError {
     }
 }
 
+/// シナリオ（`scenario`）の読み込みと、回路に対する参照の解決のエラー。
+///
+/// location はシナリオ JSON の中の場所（`events[3]`、`expect[1]`、`observe.cells[0]`。元の配列の添字）。
+/// pos はインスタンスの定義のローカル座標（instance が空ならルートの座標）。
+#[derive(Debug, thiserror::Error)]
+pub enum ScenarioError {
+    /// JSON の構文・型の誤り、未知のフィールド、必須フィールドの欠落。
+    #[error("invalid scenario: {0}")]
+    Json(serde_json::Error),
+
+    /// ボタンの参照の書き方（`target` と `console`・`index` の組み合わせ）の誤り。
+    #[error("{location}: invalid button reference: {reason}")]
+    InvalidRef {
+        location: String,
+        reason: &'static str,
+    },
+
+    /// 操作・期待値の tick が、実行する tick の範囲の外。
+    #[error("{location}: tick {tick} is out of range (ticks is {ticks})")]
+    TickOutOfRange {
+        location: String,
+        tick: u64,
+        ticks: u64,
+    },
+
+    #[error("{location}: unknown instance path: {path:?}")]
+    UnknownInstance { location: String, path: String },
+
+    #[error("{location}: cell {pos} does not exist{}", in_instance(.instance))]
+    UnknownCell {
+        location: String,
+        instance: String,
+        pos: crate::base::Pos,
+    },
+
+    #[error("{location}: {pos} is not a button{}", in_instance(.instance))]
+    NotButton {
+        location: String,
+        instance: String,
+        pos: crate::base::Pos,
+    },
+
+    /// コンソールの部品が `button` でない。セルを指していないので `NotButton` と分ける（コードは同じ）。
+    #[error("{location}: console {name:?} component #{index} is not a button")]
+    ConsoleComponentNotButton {
+        location: String,
+        name: String,
+        index: usize,
+    },
+
+    #[error(
+        "{location}: {pos} is not the target of an input component{}",
+        in_instance(.instance)
+    )]
+    NotInput {
+        location: String,
+        instance: String,
+        pos: crate::base::Pos,
+    },
+
+    /// 名前のコンソールがないか、部品の添字が範囲の外。
+    #[error("{location}: console {name:?} component #{index} does not exist")]
+    UnknownConsole {
+        location: String,
+        name: String,
+        index: usize,
+    },
+}
+
 /// Errors that occur during simulation execution.
 #[derive(Debug, thiserror::Error)]
 pub enum SimulationError {
@@ -671,6 +740,54 @@ impl ParseError {
             ParseError::SubCircuitNotFound { .. } => "sub-circuit-not-found",
             ParseError::CircularDependency(_) => "circular-dependency",
             ParseError::InSubCircuit { source, .. } => source.code(),
+        }
+    }
+}
+
+impl ScenarioError {
+    /// 安定したエラーコードを返す。
+    pub fn code(&self) -> &'static str {
+        match self {
+            ScenarioError::Json(_) => "scenario-json",
+            ScenarioError::InvalidRef { .. } => "scenario-invalid-ref",
+            ScenarioError::TickOutOfRange { .. } => "scenario-tick-out-of-range",
+            ScenarioError::UnknownInstance { .. } => "scenario-unknown-instance",
+            ScenarioError::UnknownCell { .. } => "scenario-unknown-cell",
+            ScenarioError::NotButton { .. } | ScenarioError::ConsoleComponentNotButton { .. } => {
+                "scenario-not-button"
+            }
+            ScenarioError::NotInput { .. } => "scenario-not-input",
+            ScenarioError::UnknownConsole { .. } => "scenario-unknown-console",
+        }
+    }
+
+    /// シナリオ JSON の中の場所（JSON のエラーは行・列で示すので持たない）。
+    pub fn location(&self) -> Option<&str> {
+        match self {
+            ScenarioError::Json(_) => None,
+            ScenarioError::InvalidRef { location, .. }
+            | ScenarioError::TickOutOfRange { location, .. }
+            | ScenarioError::UnknownInstance { location, .. }
+            | ScenarioError::UnknownCell { location, .. }
+            | ScenarioError::NotButton { location, .. }
+            | ScenarioError::ConsoleComponentNotButton { location, .. }
+            | ScenarioError::NotInput { location, .. }
+            | ScenarioError::UnknownConsole { location, .. } => Some(location),
+        }
+    }
+
+    /// エラーに関係するルートのセル。インスタンスのローカル座標は、ルートの座標として扱われてしまうので返さない。
+    pub fn pos(&self) -> Option<crate::base::Pos> {
+        match self {
+            ScenarioError::UnknownCell { instance, pos, .. }
+            | ScenarioError::NotButton { instance, pos, .. }
+            | ScenarioError::NotInput { instance, pos, .. } => instance.is_empty().then_some(*pos),
+            ScenarioError::Json(_)
+            | ScenarioError::InvalidRef { .. }
+            | ScenarioError::TickOutOfRange { .. }
+            | ScenarioError::UnknownInstance { .. }
+            | ScenarioError::ConsoleComponentNotButton { .. }
+            | ScenarioError::UnknownConsole { .. } => None,
         }
     }
 }

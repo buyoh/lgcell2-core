@@ -73,6 +73,20 @@ impl Serialize for TickSequence<'_> {
     }
 }
 
+/// 検証の不一致 1 件の JSON。通常モードの `verification` とシナリオの `mismatch` レコードで、フィールドをそろえる。
+#[derive(Debug, Clone, Serialize)]
+pub struct MismatchJson<'a> {
+    /// インスタンスパス。空ならルート。
+    pub instance: &'a str,
+    /// セル（インスタンスの定義のローカル座標）。
+    pub target: [i32; 2],
+    /// 検証した tick。初期状態の検証（シナリオの `ticks` が 0）なら null。
+    pub tick: Option<u64>,
+    /// 0 / 1。
+    pub expected: u8,
+    pub actual: u8,
+}
+
 /// 単一 tick のセル状態。
 #[derive(Serialize)]
 struct TickStateJson {

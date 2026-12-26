@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use crate::base::{
     CircuitError, ErrorInfo, ExpansionKind, FormatError, InstanceReferrer, JsonError, ParseError,
-    Pos, SimulationError,
+    Pos, ScenarioError, SimulationError,
 };
 
 fn p() -> Pos {
@@ -269,6 +269,66 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             "circular-dependency",
         ),
     ];
+    let location = || "events[0]".to_string();
+    let scenario_json_err = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
+    // ConsoleComponentNotButton は NotButton と同じコードなので、ここには入れない
+    let scenario = [
+        (ScenarioError::Json(scenario_json_err), "scenario-json"),
+        (
+            ScenarioError::InvalidRef {
+                location: location(),
+                reason: "x",
+            },
+            "scenario-invalid-ref",
+        ),
+        (
+            ScenarioError::TickOutOfRange {
+                location: location(),
+                tick: 1,
+                ticks: 1,
+            },
+            "scenario-tick-out-of-range",
+        ),
+        (
+            ScenarioError::UnknownInstance {
+                location: location(),
+                path: "a".into(),
+            },
+            "scenario-unknown-instance",
+        ),
+        (
+            ScenarioError::UnknownCell {
+                location: location(),
+                instance: String::new(),
+                pos: p(),
+            },
+            "scenario-unknown-cell",
+        ),
+        (
+            ScenarioError::NotButton {
+                location: location(),
+                instance: String::new(),
+                pos: p(),
+            },
+            "scenario-not-button",
+        ),
+        (
+            ScenarioError::NotInput {
+                location: location(),
+                instance: String::new(),
+                pos: p(),
+            },
+            "scenario-not-input",
+        ),
+        (
+            ScenarioError::UnknownConsole {
+                location: location(),
+                name: "c".into(),
+                index: 0,
+            },
+            "scenario-unknown-console",
+        ),
+    ];
     let simulation = [
         (SimulationError::UnknownCell(p()), "unknown-cell"),
         (
@@ -307,6 +367,7 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
     let mut result = Vec::new();
     result.extend(circuit.iter().map(|(e, c)| (e.code(), *c)));
     result.extend(format.iter().map(|(e, c)| (e.code(), *c)));
+    result.extend(scenario.iter().map(|(e, c)| (e.code(), *c)));
     result.extend(parse.iter().map(|(e, c)| (e.code(), *c)));
     result.extend(simulation.iter().map(|(e, c)| (e.code(), *c)));
     result.extend(other);
@@ -380,6 +441,7 @@ fn info_serializes_pos_as_array() {
             "column": null,
             "console_name": null,
             "console_component_index": null,
+            "scenario_location": null,
         })
     );
 }
@@ -433,4 +495,25 @@ fn console_target_errors_have_pos_only_for_root() {
         let message = err.to_string();
         assert!(message.ends_with(r#" in instance "a/b""#), "{message}");
     }
+}
+
+/// シナリオのエラーは場所を持ち、pos はルートを指すときだけ持つ。
+#[test]
+fn scenario_errors_have_location_and_pos_only_for_root() {
+    let not_input = |instance: &str| ScenarioError::NotInput {
+        location: "events[3]".into(),
+        instance: instance.into(),
+        pos: p(),
+    };
+    let root = not_input("").info();
+    assert_eq!(root.scenario_location.as_deref(), Some("events[3]"));
+    assert_eq!(root.pos, Some(p()));
+    assert_eq!(not_input("a").info().pos, None);
+
+    let console = ScenarioError::ConsoleComponentNotButton {
+        location: "events[3]".into(),
+        name: "c".into(),
+        index: 0,
+    };
+    assert_eq!(console.code(), "scenario-not-button");
 }
