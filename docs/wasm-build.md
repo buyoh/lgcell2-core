@@ -112,6 +112,7 @@ node tools/wasm-test/test.mjs
 - 不正 JSON 入力でエラーが返ること
 - 不正ワイヤ種別でエラーが返ること
 - throw されたエラーの `code` / `line` / `sub_circuit_path` / `pos`（`simulate`、`WasmSimulator.fromJson()`、`setCell()`）
+- 整数でない・i32 の範囲外の座標で、`setCell()` / `setInteractiveInput()` が `invalid-coordinate` になり、`getCell()` / `getInstanceCell()` が `undefined` を返すこと
 - 型付きコンストラクタが `fromJson` と同じ結果になること、変換の失敗もコード付きのエラーになること
 - `getCellPositions()` / `getValues()` が型付き配列で、`getState()` と同じ順・同じ値であること
 - `limits` 引数で上限を引き下げられること

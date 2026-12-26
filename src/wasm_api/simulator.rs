@@ -9,6 +9,7 @@ use crate::parser::schema::CircuitJson;
 use crate::simulation::clock::duration_from_millis;
 use crate::simulation::{Simulator, SimulatorSimple, StepResult};
 
+use super::coord::pos_from_js;
 use super::error::to_js_error;
 use super::types::{
     WasmCellState, WasmConsole, WasmConsoleComponent, WasmConsoleLightRef, WasmConsoleRegion,
@@ -159,47 +160,51 @@ impl WasmSimulator {
             .collect()
     }
 
-    /// 指定セルの値を取得する。
+    /// 指定セルの値を取得する。セルがなければ `undefined`（整数でない・i32 の範囲外の座標も同じ）。
     #[wasm_bindgen(js_name = "getCell")]
-    pub fn get_cell(&self, x: i32, y: i32) -> Option<bool> {
-        let pos = Pos::new(x, y);
+    pub fn get_cell(&self, x: f64, y: f64) -> Option<bool> {
+        let pos = pos_from_js(x, y).ok()?;
         self.simulator.last_output().cells.get(&pos).copied()
     }
 
     /// インスタンスパス（モジュール名を `/` でつないだもの。例: `"adder0/ha1"`。空文字列はルート）が
-    /// 指すインスタンスの、定義のローカル座標 (x, y) のセルの値を返す。セルがなければ `undefined`。
+    /// 指すインスタンスの、定義のローカル座標 (x, y) のセルの値を返す。セルがなければ `undefined`
+    /// （整数でない・i32 の範囲外の座標も同じ）。
     /// 値は直近に完了した tick のもの。パスがどのインスタンスも指さないなら `unknown-instance` を throw する。
     #[wasm_bindgen(js_name = "getInstanceCell")]
-    pub fn get_instance_cell(&self, path: &str, x: i32, y: i32) -> Result<Option<bool>, JsValue> {
+    pub fn get_instance_cell(&self, path: &str, x: f64, y: f64) -> Result<Option<bool>, JsValue> {
+        let pos = pos_from_js(x, y).ok();
+        // 座標が不正でもパスの誤りは unknown-instance にするため、パスは必ず引く
         self.simulator
-            .instance_cell(path, Pos::new(x, y))
+            .instance_cell(path, pos.unwrap_or(Pos::new(0, 0)))
+            .map(|value| pos.and(value))
             .map_err(|e| to_js_error(e.info()))
     }
 
     /// 指定セルの値を設定する（入力注入用）。
-    /// 存在しないセルなら `unknown-cell`、tick の途中（`isUpdating`）なら
-    /// `set-cell-while-updating` のエラーを throw する。
+    /// 座標が整数でないか i32 の範囲外なら `invalid-coordinate`、存在しないセルなら `unknown-cell`、
+    /// tick の途中（`isUpdating`）なら `set-cell-while-updating` のエラーを throw する。
     #[wasm_bindgen(js_name = "setCell")]
-    pub fn set_cell(&mut self, x: i32, y: i32, value: bool) -> Result<(), JsValue> {
-        self.simulator
-            .set_cell(Pos::new(x, y), value)
+    pub fn set_cell(&mut self, x: f64, y: f64, value: bool) -> Result<(), JsValue> {
+        pos_from_js(x, y)
+            .and_then(|pos| self.simulator.set_cell(pos, value))
             .map_err(|e| to_js_error(e.info()))
     }
 
     /// インスタンスパス `path`（空文字列はルート）の、定義のローカル座標 (x, y) のボタンの値を設定する。
     /// 値は次の tick の開始時に対象セルへ書き込まれる（tick の途中でも呼べ、次の tick から効く）。
-    /// パスがどのインスタンスも指さないなら `unknown-instance`、ボタンでないなら
-    /// `not-interactive-input` を throw する。
+    /// 座標が整数でないか i32 の範囲外なら `invalid-coordinate`、パスがどのインスタンスも指さないなら
+    /// `unknown-instance`、ボタンでないなら `not-interactive-input` を throw する。
     #[wasm_bindgen(js_name = "setInteractiveInput")]
     pub fn set_interactive_input(
         &mut self,
         path: &str,
-        x: i32,
-        y: i32,
+        x: f64,
+        y: f64,
         value: bool,
     ) -> Result<(), JsValue> {
-        self.simulator
-            .set_button(path, Pos::new(x, y), value)
+        pos_from_js(x, y)
+            .and_then(|pos| self.simulator.set_button(path, pos, value))
             .map_err(|e| to_js_error(e.info()))
     }
 
@@ -427,12 +432,27 @@ mod tests {
             }
         }))
         .unwrap();
-        assert_eq!(sim.get_instance_cell("n", 1, 0).ok(), Some(Some(false)));
+        assert_eq!(sim.get_instance_cell("n", 1.0, 0.0).ok(), Some(Some(false)));
 
         sim.run(1);
-        assert_eq!(sim.get_instance_cell("n", 1, 0).ok(), Some(Some(true)));
-        assert_eq!(sim.get_instance_cell("n", 9, 9).ok(), Some(None));
-        assert_eq!(sim.get_cell(4, 0), Some(true));
+        assert_eq!(sim.get_instance_cell("n", 1.0, 0.0).ok(), Some(Some(true)));
+        assert_eq!(sim.get_instance_cell("n", 9.0, 9.0).ok(), Some(None));
+        assert_eq!(sim.get_cell(4.0, 0.0), Some(true));
+    }
+
+    /// 以前は座標が ToInt32 でラップ・切り捨てされ、別のセルの値を返していた。
+    /// （書き込みのエラーは JsValue を作るため、tools/wasm-test と coord_tests で確かめる）
+    #[test]
+    fn getters_return_none_for_coordinates_outside_i32() {
+        let sim = typed(json!({
+            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }]
+        }))
+        .unwrap();
+        assert_eq!(sim.get_cell(0.0, 0.0), Some(false));
+        for x in [4294967296.0, 0.5, f64::NAN] {
+            assert_eq!(sim.get_cell(x, 0.0), None, "{x}");
+            assert_eq!(sim.get_instance_cell("", x, 0.0).ok(), Some(None), "{x}");
+        }
     }
 
     /// 03-wasm-build-broken: 型付き入力の generator が target に反映されることを確認する。
@@ -447,7 +467,7 @@ mod tests {
         let mut observed = Vec::new();
         for _ in 0..6 {
             sim.run(1);
-            observed.push(sim.get_cell(0, 0).unwrap());
+            observed.push(sim.get_cell(0.0, 0.0).unwrap());
         }
         assert_eq!(observed, vec![true, true, false, true, true, false]);
     }
@@ -679,17 +699,17 @@ mod tests {
             ]
         );
 
-        assert!(sim.set_interactive_input("", 0, 0, true).is_ok());
-        assert!(sim.set_interactive_input("p", 1, 0, true).is_ok());
+        assert!(sim.set_interactive_input("", 0.0, 0.0, true).is_ok());
+        assert!(sim.set_interactive_input("p", 1.0, 0.0, true).is_ok());
         assert!(sim.get_interactive_inputs()[0].value);
         sim.run(1);
-        assert_eq!(sim.get_cell(1, 0), Some(true));
-        assert_eq!(sim.get_cell(1, 2), Some(true));
+        assert_eq!(sim.get_cell(1.0, 0.0), Some(true));
+        assert_eq!(sim.get_cell(1.0, 2.0), Some(true));
         // pulse は 1 tick だけ
         assert!(!sim.get_interactive_inputs()[1].value);
         sim.run(1);
-        assert_eq!(sim.get_cell(1, 0), Some(true));
-        assert_eq!(sim.get_cell(1, 2), Some(false));
+        assert_eq!(sim.get_cell(1.0, 0.0), Some(true));
+        assert_eq!(sim.get_cell(1.0, 2.0), Some(false));
     }
 
     /// advanceTime / elapsedTime: 経過時間の合計を返し、次の tick から clock の値に効く。
@@ -715,11 +735,11 @@ mod tests {
         assert_eq!(sim2.elapsed_time(), 33.3);
 
         sim.run(1);
-        assert_eq!(sim.get_cell(0, 0), Some(false));
+        assert_eq!(sim.get_cell(0.0, 0.0), Some(false));
         sim.advance_time(1000.0).unwrap();
         sim.run(1);
-        assert_eq!(sim.get_cell(0, 0), Some(true));
-        assert_eq!(sim.get_cell(1, 0), Some(true));
+        assert_eq!(sim.get_cell(0.0, 0.0), Some(true));
+        assert_eq!(sim.get_cell(1.0, 0.0), Some(true));
     }
 
     /// getRandomSeed の既定値は 0。setRandomSeed の値が読め、次の tick の rand_in の値になる。
@@ -740,7 +760,7 @@ mod tests {
         let key = stream_key(u64::MAX, stream_id("", Pos::new(0, 0)));
         for tick in 0..32 {
             sim.run(1);
-            assert_eq!(sim.get_cell(0, 0), Some(random_bit(key, tick)));
+            assert_eq!(sim.get_cell(0.0, 0.0), Some(random_bit(key, tick)));
         }
     }
 
@@ -781,10 +801,10 @@ mod tests {
             ]
         );
         // ルートの 3 端子はセルになり、右下はならない
-        for (x, y) in [(4, 0), (5, 0), (4, 1)] {
+        for (x, y) in [(4.0, 0.0), (5.0, 0.0), (4.0, 1.0)] {
             assert_eq!(sim.get_cell(x, y), Some(false), "({x}, {y})");
         }
-        assert_eq!(sim.get_cell(5, 1), None);
+        assert_eq!(sim.get_cell(5.0, 1.0), None);
         assert_eq!(
             serde_json::to_value(WasmOutputKind::CellColor3Light).unwrap(),
             json!("cell_color3_light")

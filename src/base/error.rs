@@ -565,6 +565,11 @@ pub enum SimulationError {
     /// ms は渡された値の表示（`f64` は `Eq` を持たないため文字列で持つ）。
     #[error("invalid time advance: {ms} ms (must be a finite non-negative number)")]
     InvalidTimeAdvance { ms: String },
+
+    /// 座標（WASM の `setCell` などの `x` / `y`）が整数でないか、i32 の範囲外。
+    /// x / y は渡された値の表示（`Pos` で表せないため文字列で持つ）。
+    #[error("invalid coordinate: ({x}, {y}) (must be integers in the 32-bit signed range)")]
+    InvalidCoordinate { x: String, y: String },
 }
 
 // ---- エラーコード ----
@@ -838,6 +843,7 @@ impl SimulationError {
             SimulationError::NotInteractiveInput { .. } => "not-interactive-input",
             SimulationError::NotInputTarget { .. } => "not-input-target",
             SimulationError::InvalidTimeAdvance { .. } => "invalid-time-advance",
+            SimulationError::InvalidCoordinate { .. } => "invalid-coordinate",
         }
     }
 }

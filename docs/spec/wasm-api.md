@@ -83,10 +83,10 @@ sim.free();
 | `getState(): WasmCellState[]` | 全セルの状態を返す。呼ぶたびにセルの数だけ JS オブジェクトを作るので、毎フレーム取得する用途では `getValues()` を使う |
 | `getCellPositions(): Int32Array` | ルート回路のセルの座標を `[x0, y0, x1, y1, ...]` で返す。順序は処理順（座標の辞書順）。回路は不変なので、構築後に 1 回取得すればよい |
 | `getValues(): Uint8Array` | `getCellPositions()` と同じ順のセルの値（0 / 1）。`getState()` と同じく、直近に完了した tick の値 |
-| `getCell(x: number, y: number): boolean \| undefined` | 指定セルの値を返す。セルがなければ `undefined` |
-| `getInstanceCell(path: string, x: number, y: number): boolean \| undefined` | インスタンスパス（例: `"adder0/ha1"`。空文字列はルート。[sub-circuit.md](sub-circuit.md#インスタンス名とインスタンスパス)）が指すインスタンスの、定義のローカル座標のセルの値を返す。値は直近に完了した tick のもの。セルがなければ `undefined`、パスがどのインスタンスも指さないなら例外（`unknown-instance`） |
-| `setCell(x: number, y: number, value: boolean): void` | 指定セルの値を設定する（入力注入用）。現在の値と前 tick の値の両方を設定する。ワイヤで駆動されるセルの値は次の tick で再計算されるが、そのセルを入力元とする遅延ワイヤは設定した値を読む（順序回路の初期状態に使える）。存在しないセルなら例外（`unknown-cell`）、tick の途中（`isUpdating`）なら例外（`set-cell-while-updating`） |
-| `setInteractiveInput(path: string, x: number, y: number, value: boolean): void` | インスタンスパス（空文字列はルート）の、定義のローカル座標のボタン（`toggle_btn` / `pulse_btn` / `push_btn`）の値を設定する。値は次の tick の開始時に対象セルへ書き込まれ、すぐには `getCell()` などに反映されない。tick の途中（`isUpdating`）でも呼べ、次の tick から効く。`pulse_btn` は書き込んだ 1 tick だけ `true` で、その後 `false` に戻る。`toggle_btn` の反転は呼び出し側で行う（現在の値は `getInteractiveInputs()`）。パスがどのインスタンスも指さないなら例外（`unknown-instance`）、ボタンでないなら例外（`not-interactive-input`） |
+| `getCell(x: number, y: number): boolean \| undefined` | 指定セルの値を返す。セルがなければ `undefined`（[不正な座標](#座標の引数)も同じ） |
+| `getInstanceCell(path: string, x: number, y: number): boolean \| undefined` | インスタンスパス（例: `"adder0/ha1"`。空文字列はルート。[sub-circuit.md](sub-circuit.md#インスタンス名とインスタンスパス)）が指すインスタンスの、定義のローカル座標のセルの値を返す。値は直近に完了した tick のもの。セルがなければ `undefined`（[不正な座標](#座標の引数)も同じ）、パスがどのインスタンスも指さないなら例外（`unknown-instance`） |
+| `setCell(x: number, y: number, value: boolean): void` | 指定セルの値を設定する（入力注入用）。現在の値と前 tick の値の両方を設定する。ワイヤで駆動されるセルの値は次の tick で再計算されるが、そのセルを入力元とする遅延ワイヤは設定した値を読む（順序回路の初期状態に使える）。[不正な座標](#座標の引数)なら例外（`invalid-coordinate`）、存在しないセルなら例外（`unknown-cell`）、tick の途中（`isUpdating`）なら例外（`set-cell-while-updating`） |
+| `setInteractiveInput(path: string, x: number, y: number, value: boolean): void` | インスタンスパス（空文字列はルート）の、定義のローカル座標のボタン（`toggle_btn` / `pulse_btn` / `push_btn`）の値を設定する。値は次の tick の開始時に対象セルへ書き込まれ、すぐには `getCell()` などに反映されない。tick の途中（`isUpdating`）でも呼べ、次の tick から効く。`pulse_btn` は書き込んだ 1 tick だけ `true` で、その後 `false` に戻る。`toggle_btn` の反転は呼び出し側で行う（現在の値は `getInteractiveInputs()`）。[不正な座標](#座標の引数)なら例外（`invalid-coordinate`）、パスがどのインスタンスも指さないなら例外（`unknown-instance`）、ボタンでないなら例外（`not-interactive-input`） |
 | `getInteractiveInputs(): WasmInteractiveInput[]` | ボタンの一覧と現在の値（次の tick で書き込まれる値）。ルートのボタン（`components` の順）、続いて各インスタンスの定義のボタン（インスタンスパス、座標の順）。rand_in は操作できる入力ではないので含まない |
 | `getOutputComponents(): WasmOutputComponent[]` | 出力コンポーネント（tester・cell_light・cell_color3_light）の一覧。ルートの出力（`components` の順）、続いて各インスタンスの定義の cell_light・cell_color3_light（2 種類を合わせて、インスタンスパス、座標の順）。cell_color3_light の `x`, `y` は左上（R 端子）。cell_light の点灯状態は `getCell()` / `getInstanceCell()` で読む。cell_color3_light の端子の値は `getCell(x, y)`（R）・`getCell(x+1, y)`（G）・`getCell(x, y+1)`（B）で読む（インスタンスの中は `getInstanceCell(instance, ...)`。定義ポートの端子は、同一視した親側のセルの値になる） |
 | `getConsoles(): WasmConsole[]` | 回路のコンソール（[回路 JSON 仕様の「Console オブジェクト」](circuit-json.md#console-オブジェクト)）の配置を、回路 JSON の `consoles` の順で返す。コンソールがなければ空の配列。button・light には参照先の種類（`kind`）を解決して加える。回路は不変なので、構築後に 1 回取得すればよい（[コンソールの描画と操作](#コンソールの描画と操作)） |
@@ -95,6 +95,13 @@ sim.free();
 | `advanceTime(ms: number): void` | 経過時間を `ms` ミリ秒進める（tick は進めない）。次の tick の開始時から clock の値に効く。tick の途中（`isUpdating`）でも呼べ、そのときも次の tick から効く。負・`NaN`・無限大・大きすぎる値は例外（`invalid-time-advance`。経過時間は変わらない） |
 | `elapsedTime: number`（読み取り専用） | 経過時間（ミリ秒）。初期値は `0` |
 | `free(): void` | wasm 側のメモリを解放する |
+
+### 座標の引数
+
+`getCell` / `getInstanceCell` / `setCell` / `setInteractiveInput` の `x` / `y` は、符号付き 32 bit 整数の範囲（−2^31〜2^31−1）の整数です。整数でない値（小数・`NaN`・無限大）と範囲外の値は不正な座標で、別のセルに読み替えることはありません。`number` 以外の値（`null` など、型定義に反する値）を渡したときの動作は保証しません。
+
+- `setCell` / `setInteractiveInput`: 例外（`invalid-coordinate`）。値は変わらない。ほかのエラー（`unknown-instance`、`set-cell-while-updating` など）より先に判定する
+- `getCell` / `getInstanceCell`: `undefined`。`getInstanceCell` のパスがどのインスタンスも指さなければ、座標にかかわらず例外（`unknown-instance`）
 
 ### rand_in のシード
 
@@ -213,6 +220,6 @@ try {
 }
 ```
 
-コードの一覧は [spec/circuit-json.md の「制約とエラー」](circuit-json.md#制約とエラー) を参照してください。ほかに、シミュレーション出力 JSON の生成失敗（`output`）、`setCell()` で存在しないセルを指定した場合（`unknown-cell`）、tick の途中に `setCell()` を呼んだ場合（`set-cell-while-updating`）、`simulate` の出力が大きすぎる場合（`output-limit-exceeded`）、`getInstanceCell()` / `setInteractiveInput()` のパスがどのインスタンスも指さない場合（`unknown-instance`）、`setInteractiveInput()` で指したセルがボタンでない場合（`not-interactive-input`。`pos` はパスが空のときだけ設定され、インスタンスの中を指したときは `null`）、`advanceTime()` に負・`NaN`・無限大・大きすぎる値を渡した場合（`invalid-time-advance`）があります。
+コードの一覧は [spec/circuit-json.md の「制約とエラー」](circuit-json.md#制約とエラー) を参照してください。ほかに、シミュレーション出力 JSON の生成失敗（`output`）、`setCell()` / `setInteractiveInput()` に整数でない・32 bit 整数の範囲外の座標を渡した場合（`invalid-coordinate`。`pos` は `null`）、`setCell()` で存在しないセルを指定した場合（`unknown-cell`）、tick の途中に `setCell()` を呼んだ場合（`set-cell-while-updating`）、`simulate` の出力が大きすぎる場合（`output-limit-exceeded`）、`getInstanceCell()` / `setInteractiveInput()` のパスがどのインスタンスも指さない場合（`unknown-instance`）、`setInteractiveInput()` で指したセルがボタンでない場合（`not-interactive-input`。`pos` はパスが空のときだけ設定され、インスタンスの中を指したときは `null`）、`advanceTime()` に負・`NaN`・無限大・大きすぎる値を渡した場合（`invalid-time-advance`）があります。
 
 型付きコンストラクタ（`new WasmSimulator(input)`）で、`input` が型定義に合わない（必須フィールドの欠落など）場合も、コード `json` のエラーになります（`line` / `column` は `null`）。

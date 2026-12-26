@@ -1,5 +1,6 @@
 pub mod error;
 pub mod error_info;
+pub(crate) mod js_number;
 pub mod pos;
 pub mod rect;
 

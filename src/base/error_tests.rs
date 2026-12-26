@@ -378,6 +378,13 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             SimulationError::InvalidTimeAdvance { ms: "-1".into() },
             "invalid-time-advance",
         ),
+        (
+            SimulationError::InvalidCoordinate {
+                x: "0.5".into(),
+                y: "0".into(),
+            },
+            "invalid-coordinate",
+        ),
     ];
     let other = [(ErrorInfo::output("x").code, "output")];
 

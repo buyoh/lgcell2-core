@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use crate::base::SimulationError;
+use crate::base::js_number::format_js_number;
 use crate::circuit::flat::{CellAddr, FlatCircuit, InstanceId};
 use crate::circuit::{ClockInterval, Input};
 
@@ -137,22 +138,8 @@ impl ClockInputs {
 #[cfg_attr(not(feature = "wasm"), allow(dead_code))]
 pub fn duration_from_millis(ms: f64) -> Result<Duration, SimulationError> {
     Duration::try_from_secs_f64(ms / 1000.0).map_err(|_| SimulationError::InvalidTimeAdvance {
-        ms: format_millis(ms),
+        ms: format_js_number(ms),
     })
-}
-
-/// エラーメッセージ用のミリ秒の表示。JS の表記（`NaN`・`Infinity`）に合わせ、
-/// 極端な値は指数表記にする（f64 の Display は指数表記を使わず、`1e300` が 301 文字になるため）。
-fn format_millis(ms: f64) -> String {
-    if ms.is_nan() {
-        "NaN".to_string()
-    } else if ms.is_infinite() {
-        if ms > 0.0 { "Infinity" } else { "-Infinity" }.to_string()
-    } else if ms == 0.0 || (1e-6..1e15).contains(&ms.abs()) {
-        ms.to_string()
-    } else {
-        format!("{ms:e}")
-    }
 }
 
 #[cfg(test)]

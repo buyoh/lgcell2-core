@@ -16,6 +16,7 @@ src/
 ├── base/               # 共通の基本型（最下層・依存なし）
 │   ├── pos.rs          #   グリッド座標 Pos
 │   ├── rect.rs         #   矩形領域 Rect（ビューポート指定用）
+│   ├── js_number.rs    #   JS の数のエラーメッセージ用の表示（format_js_number）
 │   ├── error.rs        #   エラー型 CircuitError / FormatError / ParseError（JsonError）/ SimulationError と code()
 │   └── error_info.rs   #   ErrorInfo（code・message・sub_circuit_path・pos・console_name・console_component_index 等の構造化エラー情報）
 ├── circuit/            # 回路データモデル（base に依存）
@@ -76,6 +77,7 @@ src/
 ├── wasm_api/           # WASM エクスポート（wasm feature のみ。base, circuit, parser, simulation に依存）
 │   ├── simulator.rs    #   WasmSimulator（ステートフル API）
 │   ├── legacy.rs       #   simulate（JSON 文字列を返す旧 API）
+│   ├── coord.rs        #   JS の数の座標 → Pos（pos_from_js。i32 で表せない値はエラー）
 │   ├── error.rs        #   ErrorInfo → throw する Error オブジェクト
 │   └── types.rs        #   TS 型を生成する出力型・WasmExpansionLimits（tsify）
 └── bin/lgcell2/        # CLI（cli feature のみ）

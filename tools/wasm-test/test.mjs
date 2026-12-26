@@ -158,6 +158,52 @@ const { simulate, WasmSimulator } = bg;
   console.log("PASS: setCell error info");
 }
 
+// 整数でない・i32 の範囲外の座標: 書き込みは invalid-coordinate、読み取りは undefined
+// （以前は ToInt32 で変換され、2**32 や 0.5 が黙ってセル (0, 0) に当たっていた）
+{
+  const sim = WasmSimulator.fromJson(
+    JSON.stringify({
+      wires: [{ src: [0, 0], dst: [1, 0], kind: "positive" }],
+      components: [{ type: "toggle_btn", target: [0, 0] }],
+    }),
+  );
+  const isInvalidCoordinate = (e) => {
+    assert.ok(e instanceof Error, "thrown value is an Error");
+    assert.equal(e.code, "invalid-coordinate");
+    assert.equal(e.pos, null);
+    return true;
+  };
+  for (const value of [2 ** 32, -(2 ** 32), 2 ** 31, 0.5, NaN, Infinity, undefined]) {
+    for (const [x, y] of [[value, 0], [0, value]]) {
+      assert.throws(() => sim.setCell(x, y, true), isInvalidCoordinate, `setCell(${x}, ${y})`);
+      assert.throws(
+        () => sim.setInteractiveInput("", x, y, true),
+        isInvalidCoordinate,
+        `setInteractiveInput(${x}, ${y})`,
+      );
+      assert.equal(sim.getCell(x, y), undefined, `getCell(${x}, ${y})`);
+      assert.equal(sim.getInstanceCell("", x, y), undefined, `getInstanceCell(${x}, ${y})`);
+    }
+  }
+  assert.equal(sim.getCell(0, 0), false, "cell unchanged after rejected setCell");
+  assert.equal(sim.getInteractiveInputs()[0].value, false, "button unchanged after rejection");
+  // 座標が不正でも、パスの誤りは unknown-instance のまま
+  assert.throws(
+    () => sim.getInstanceCell("none", 2 ** 32, 0),
+    (e) => {
+      assert.equal(e.code, "unknown-instance");
+      return true;
+    },
+  );
+  // 書き込みは、パスの誤り・tick の途中より先に座標を判定する
+  assert.throws(() => sim.setInteractiveInput("none", 0.5, 0, true), isInvalidCoordinate);
+  sim.runSteps(1);
+  assert.equal(sim.isUpdating, true, "in the middle of a tick");
+  assert.throws(() => sim.setCell(0.5, 0, true), isInvalidCoordinate);
+  sim.free();
+  console.log("PASS: invalid coordinates");
+}
+
 // 型付きコンストラクタ: fromJson と同じ形のオブジェクト（CircuitJson）を受け取る
 const inverterCircuit = {
   wires: [{ src: [0, 0], dst: [2, 0], kind: "positive" }],

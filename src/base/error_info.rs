@@ -119,7 +119,9 @@ impl SimulationError {
             }
             SimulationError::OutputLimitExceeded { .. }
             | SimulationError::UnknownInstance(_)
-            | SimulationError::InvalidTimeAdvance { .. } => {}
+            | SimulationError::InvalidTimeAdvance { .. }
+            // Pos で表せない座標なので pos はない
+            | SimulationError::InvalidCoordinate { .. } => {}
         }
         info
     }
