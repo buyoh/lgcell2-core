@@ -1,85 +1,129 @@
-use std::fs;
-use std::io::{self, BufWriter, Read};
-use std::path::PathBuf;
+use std::io::BufWriter;
+use std::path::Path;
 
 use clap::Parser;
+use lgcell2_core::circuit::Circuit;
 use lgcell2_core::parser::json::parse_circuit_json;
-use lgcell2_core::simulation::report::write_simulation_output;
+use lgcell2_core::scenario::{JsonLinesSink, ScenarioRun, parse_scenario_json};
+use lgcell2_core::simulation::SimulatorSimple;
+use lgcell2_core::simulation::report::{ReportOptions, write_simulation_output};
 
+mod args;
 mod error;
+mod io;
 mod output;
 mod view;
 
-use error::{CliError, ErrorFormat, report_error};
+use args::{Cli, Mode, ScenarioSource, select_mode};
+use error::{CliError, report_error};
+use io::{CliIo, RealIo};
 
-/// LGCELL2 回路シミュレータ
-#[derive(Debug, Parser)]
-#[command(name = "lgcell2")]
-struct Cli {
-    /// 回路定義 JSON ファイル。省略時は標準入力から読み込み。
-    file: Option<PathBuf>,
+/// 検証（tester・シナリオの期待値）の不一致で終わるときの終了コード。
+const EXIT_VERIFICATION_FAILED: i32 = 3;
 
-    /// シミュレーションする tick 数
-    #[arg(short, long)]
-    ticks: Option<u64>,
-
-    /// TUI ビューモードで実行
-    #[arg(short = 'v', long)]
-    view: bool,
-
-    /// エラーの出力形式（human: `error[<code>]: <message>`、json: 1 行の JSON）
-    #[arg(long, value_enum, default_value_t = ErrorFormat::Human)]
-    error_format: ErrorFormat,
+/// エラーにならずに終わったときの結果。
+#[derive(Debug, PartialEq, Eq)]
+enum ExitStatus {
+    Success,
+    /// 検証の不一致があった。
+    VerificationFailed,
 }
 
-/// Bug fix: 以前は io::Error をそのまま返しており、`No such file or directory (os error 2)`
-/// のように、どの入力の問題かが分からなかった。エラーに入力名（パスまたは standard input）を付ける。
-fn read_input(file: Option<PathBuf>) -> Result<String, CliError> {
-    match file {
-        Some(path) => fs::read_to_string(&path).map_err(|source| CliError::Read {
-            input: path.display().to_string(),
-            source,
-        }),
-        None => {
-            let mut buf = String::new();
-            io::stdin()
-                .read_to_string(&mut buf)
-                .map_err(|source| CliError::Read {
-                    input: "standard input".to_string(),
-                    source,
-                })?;
-            Ok(buf)
+impl ExitStatus {
+    fn from_passed(passed: bool) -> Self {
+        if passed {
+            ExitStatus::Success
+        } else {
+            ExitStatus::VerificationFailed
         }
     }
 }
 
-fn run(cli: Cli) -> Result<(), CliError> {
-    if cli.view && cli.ticks.is_some() {
-        return Err(CliError::InvalidArguments(
-            "--ticks and --view cannot be used together".to_string(),
-        ));
-    }
+/// 入力を読み込む。`file` が `None` なら標準入力。
+///
+/// Bug fix: 以前は io::Error をそのまま返しており、`No such file or directory (os error 2)`
+/// のように、どの入力の問題かが分からなかった。エラーに入力名（パスまたは standard input）を付ける。
+fn read_input(io: &mut impl CliIo, file: Option<&Path>) -> Result<String, CliError> {
+    let (input, result) = match file {
+        Some(path) => (path.display().to_string(), io.read_file(path)),
+        None => ("standard input".to_string(), io.read_stdin()),
+    };
+    result.map_err(|source| CliError::Read { input, source })
+}
 
-    let input = read_input(cli.file)?;
+fn run(cli: Cli, io: &mut impl CliIo) -> Result<ExitStatus, CliError> {
+    let mode = select_mode(&cli)?;
+    let input = read_input(io, cli.file.as_deref())?;
     let circuit = parse_circuit_json(&input)?;
 
-    if cli.view {
-        view::run_view_mode(circuit).map_err(CliError::View)?;
-    } else {
-        let ticks = cli.ticks.unwrap_or(100);
-        // tick ごとに書き出す（全 tick をメモリに溜めない）。上限は設けない
-        let mut out = BufWriter::new(io::stdout().lock());
-        output::write_output(&mut out, |w| write_simulation_output(w, circuit, ticks))?;
+    match mode {
+        Mode::Normal {
+            ticks,
+            verify,
+            seed,
+        } => run_normal(io, circuit, ticks, verify, seed),
+        Mode::Scenario(source) => run_scenario(io, circuit, source),
+        Mode::View => {
+            view::run_view_mode(circuit).map_err(CliError::View)?;
+            Ok(ExitStatus::Success)
+        }
     }
+}
 
-    Ok(())
+/// 通常モード。tick ごとに書き出す（全 tick をメモリに溜めない）。tick 数に上限は設けない。
+fn run_normal(
+    io: &mut impl CliIo,
+    circuit: Circuit,
+    ticks: u64,
+    verify: bool,
+    seed: Option<u64>,
+) -> Result<ExitStatus, CliError> {
+    let mut simulator = SimulatorSimple::new(circuit);
+    if let Some(seed) = seed {
+        simulator.set_random_seed(seed);
+    }
+    let mut out = BufWriter::new(io.stdout());
+    let written = output::write_output(&mut out, |w| {
+        write_simulation_output(w, simulator, ticks, ReportOptions { verify })
+    })?;
+    // 読み手が先に終了したら（written が None）検証も途中なので、成功として扱う
+    let verification = written.flatten();
+    Ok(ExitStatus::from_passed(
+        verification.is_none_or(|summary| summary.passed()),
+    ))
+}
+
+/// シナリオモード。読み手が先に終了しても実行と検証を続け、終了コードは検証の結果で決める。
+fn run_scenario(
+    io: &mut impl CliIo,
+    circuit: Circuit,
+    source: ScenarioSource,
+) -> Result<ExitStatus, CliError> {
+    let input = match &source {
+        ScenarioSource::File(path) => read_input(io, Some(path))?,
+        ScenarioSource::Stdin => read_input(io, None)?,
+    };
+    let scenario = parse_scenario_json(&input)?;
+    let run = ScenarioRun::new(circuit, &scenario)?;
+    let mut sink = JsonLinesSink::new(BufWriter::new(io.stdout()));
+    let summary = run.run(&mut sink).map_err(CliError::Write)?;
+    Ok(ExitStatus::from_passed(summary.passed()))
 }
 
 fn main() {
     let cli = Cli::parse();
     let error_format = cli.error_format;
-    if let Err(err) = run(cli) {
-        report_error(&mut io::stderr(), &err.info(), error_format);
-        std::process::exit(1);
+    let mut io = RealIo::new();
+    match run(cli, &mut io) {
+        Ok(ExitStatus::Success) => {}
+        Ok(ExitStatus::VerificationFailed) => std::process::exit(EXIT_VERIFICATION_FAILED),
+        Err(err) => {
+            report_error(&mut io.stderr(), &err.info(), error_format);
+            std::process::exit(1);
+        }
     }
 }
+
+#[cfg(test)]
+#[path = "main_tests.rs"]
+mod main_tests;

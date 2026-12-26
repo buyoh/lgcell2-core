@@ -85,10 +85,11 @@ src/
 ## モジュール間の依存関係
 
 ```text
-bin/lgcell2 ──→ parser, simulation, view, platform, circuit, base
+bin/lgcell2 ──→ scenario, parser, simulation, view, platform, circuit, base
 wasm_api    ──→ parser, simulation, circuit, base
 parser      ──→ circuit, base
 view        ──→ circuit, base
+scenario    ──→ simulation, circuit, base
 simulation  ──→ circuit, base
 circuit     ──→ base
 base        ──→ (内部依存なし)
@@ -138,9 +139,16 @@ platform    ──→ (内部依存なし)
 - モジュールの依存は `json` → `defs` / `console` → `convert` → `schema`（上位は下位を直接使ってよい。逆向きの依存はない）
 - シミュレーション出力 JSON（`write_simulation_output()`。tick ごとに書き出し、全 tick をメモリに溜めない）は parser ではなく `simulation::report` にある。parser は simulation に依存しない
 
+### `scenario/`
+
+- 仕様は [docs/spec/scenario.md](../docs/spec/scenario.md)。CLI の `--scenario` とリソーステスト（`tests/support/test_helpers.rs`）が同じ `ScenarioRun` を使う
+- `ScenarioRun::new` がすべての参照を解決して誤りを報告するので、実行中に起きるエラーは `ScenarioSink`（出力先）のものだけ
+- 回路は `Circuit` で受け取り、parser に依存しない
+
 ### `view/`、`platform/`、`bin/lgcell2/`
 
 - `ViewRenderer` はセル状態と tick 数からフレーム文字列を作るだけで、端末を知らない。端末操作は `platform::console::Console` に閉じ込め、`bin/lgcell2/view.rs` が両者をつなぐ
+- CLI の入出力は `CliIo`（`bin/lgcell2/io.rs`）を通す。`run` の結果（`ExitStatus`・`CliError`）と出力は、フェイクの `CliIo` で `main_tests.rs` が確かめる。引数の組み合わせの検証は `args.rs` の `select_mode`
 - CLI の使い方は [docs/cli.md](../docs/cli.md) と [docs/view-mode.md](../docs/view-mode.md)
 
 ### `wasm_api/`

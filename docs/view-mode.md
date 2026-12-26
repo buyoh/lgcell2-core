@@ -13,7 +13,7 @@ lgcell2 -v circuit.json
 cat circuit.json | lgcell2 --view
 ```
 
-`--view` と `--ticks` は同時に使用できません。両方を指定するとエラーになります。
+`--view` は、`--ticks` などの通常モードの引数や `--scenario` と同時に使用できません。指定するとエラーになります（[cli.md](cli.md#起動方法)）。
 
 ## 画面構成
 

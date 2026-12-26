@@ -51,13 +51,13 @@ Negative ワイヤを 2 本束ねることで NAND ゲートを構成できま�
 
 完了 tick 数が n のとき、次に実行する tick の番号は n です。
 
-1 秒あたりの tick の数は決まっていません（環境・回路の大きさ・GUI の設定で変わります）。実時間に合わせて動く clock（[circuit-json.md](spec/circuit-json.md#clock)）は、tick とは別の**経過時間**で動きます。経過時間はシミュレータを動かす側（GUI の `advanceTime`、CLI のビューモード）が進め、CLI の通常モードと WASM の `simulate` では進みません。
+1 秒あたりの tick の数は決まっていません（環境・回路の大きさ・GUI の設定で変わります）。実時間に合わせて動く clock（[circuit-json.md](spec/circuit-json.md#clock)）は、tick とは別の**経過時間**で動きます。経過時間はシミュレータを動かす側（GUI の `advanceTime`、CLI のビューモード、シナリオの `tick_duration_ms`）が進め、CLI の通常モードと WASM の `simulate` では進みません。
 
 ## 使い方
 
 | ドキュメント | 内容 |
 |---|---|
-| [cli.md](cli.md) | コマンドラインの使い方（通常モード） |
+| [cli.md](cli.md) | コマンドラインの使い方（通常モード・シナリオモード） |
 | [view-mode.md](view-mode.md) | ビューモード（`--view`）の使い方 |
 | [wasm-build.md](wasm-build.md) | WASM のビルドとテスト |
 | [tools/samples/README.md](../tools/samples/README.md) | 大規模サンプル（電卓・ライフゲーム）の生成と実行 |
@@ -68,4 +68,5 @@ Negative ワイヤを 2 本束ねることで NAND ゲートを構成できま�
 |---|---|
 | [spec/circuit-json.md](spec/circuit-json.md) | 回路 JSON ファイルの仕様 |
 | [spec/sub-circuit.md](spec/sub-circuit.md) | サブ回路（再利用可能な回路テンプレート）の仕様 |
+| [spec/scenario.md](spec/scenario.md) | シナリオ（`--scenario`。操作の列・期待値・観測）と、その出力の仕様 |
 | [spec/wasm-api.md](spec/wasm-api.md) | WASM API（`simulate`、`WasmSimulator`、入出力の型、エラー）の仕様 |

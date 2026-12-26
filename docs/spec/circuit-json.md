@@ -101,7 +101,7 @@
 
 - tick `t` の完了時点の target の値を `expected[t]` と比較します（`loop: true` のときは `expected[t mod len]`）
 - `loop: false` で `t ≥ len` のときは検証しません
-- 検証結果は CLI の JSON 出力にも WASM の出力にも**含まれません**。ライブラリ API の `Simulator::run_with_verification` と、`resources/tests` のテストハーネスだけが使います
+- 検証は、CLI の `--verify`（[cli.md](../cli.md)）とシナリオモード（[scenario.md](scenario.md)）、ライブラリ API の `Simulator::run_with_verification`、`resources/tests` のテストハーネスが行います。それ以外の CLI の実行と WASM の出力には、検証結果は**含まれません**
 
 #### toggle_btn / pulse_btn / push_btn（ボタン）
 
@@ -124,7 +124,7 @@ GUI から操作する入力コンポーネントです。値は WASM API の `s
 
 挙動:
 
-- 既定値は `false` です。CLI（`lgcell2`）にはボタンを操作する手段がないので、常に `false` を出力します
+- 既定値は `false` です。CLI（`lgcell2`）の通常モードはボタンを操作しないので、`false` のままです。操作するには、シナリオモード（[scenario.md](scenario.md)）の `press` / `release` / `set_button` を使います
 - 設定した値は、次の tick の処理開始時に target のセルへ書き込まれます（tick の途中に設定した場合も次の tick から）。tick を挟まずに `true` → `false` と設定した場合、押下は反映されません
 - target は外部駆動セルです（generator と同じ制約）
 - 定義（`defs.<name>.components`）の中にも置けます（インスタンスごとに実体化されます）
@@ -145,7 +145,7 @@ GUI から操作する入力コンポーネントです。値は WASM API の `s
 - tick ごとに `true` / `false` を等確率（1/2）で、tick の処理開始時に target のセルへ書き込みます
 - 値は、シミュレータのシード（回路 JSON には書きません。既定値 `0`。WASM API の `setRandomSeed` で変えます。[wasm-api.md](wasm-api.md)）と、コンポーネントの位置（インスタンスパスとローカル座標）と、tick 番号だけで決まります。同じシード・同じ回路なら、何度実行しても、どの環境でも同じ値になります。rand_in を動かす・モジュールの名前を変えると値の系列が変わります。値を決めるアルゴリズムはバージョン間で変わることがあります
 - 定義の中の rand_in は、インスタンスごとに別の系列になります
-- CLI（`lgcell2`）は既定のシードで動きます
+- CLI（`lgcell2`）は既定のシードで動きます。通常モードの `--seed`（[cli.md](../cli.md)）とシナリオの `seed`（[scenario.md](scenario.md)）で変えられます。シナリオの `force` で、値を固定することもできます
 - target は外部駆動セルです（generator・ボタンと同じ制約）。`setCell` で設定した値は、次の tick の処理開始時に上書きされます
 - 定義（`defs.<name>.components`）の中にも置けます（インスタンスごとに実体化されます）。定義の `in` / `out` のセルには置けません
 
@@ -180,7 +180,7 @@ GUI から操作する入力コンポーネントです。値は WASM API の `s
 - 経過時間が同じ tick の間では、反転は 1 回までです（1 回 `advanceTime` した後に何 tick 進めても、反転は 1 回）
 - 反転の回数の合計は、過ぎた境界の数を超えません（間隔より速くはなりません）。tick の時刻の小さなゆらぎで境界を 2 つ過ぎたときは、1 回分を次に時間が進んだ tick に持ち越します。時間が大きく飛んだとき（境界を 4 つ以上過ぎたとき）は、反転は 1 回だけで、残りの境界は捨てます
 - 同じ間隔の clock は、置いた場所（インスタンスの中を含む）によらず同じ値になります
-- 経過時間を進めない実行（CLI の通常モード、WASM の `simulate`）では、`false` のままです
+- 経過時間を進めない実行（CLI の通常モード、WASM の `simulate`）では、`false` のままです。シナリオモードでは `tick_duration_ms`（[scenario.md](scenario.md#ルート)）で進めます
 - target は外部駆動セルです（generator・ボタン・rand_in と同じ制約）。`setCell` で設定した値は、次の tick の処理開始時に上書きされます
 - 定義（`defs.<name>.components`）の中にも置けます（インスタンスごとに実体化されます）。定義の `in` / `out` のセルには置けません
 
@@ -438,6 +438,7 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | `line` / `column` | 数値または `null` | `json` エラーの位置（serde_json の値）。`line` は 1 始まりの行、`column` は行頭からの**バイト数**で、ファイル末尾のエラーでは 0 になることがあります。JSON 文字列を入力したときだけ設定され、WASM の型付きコンストラクタ（JS オブジェクトの入力）では `null` です |
 | `console_name` | 文字列または `null` | 関係するコンソールの名前。[コンソール](#コンソール)の幾何・参照のエラー（メッセージに `console "<name>"` を含むもの）と `duplicate-console-name`（重複した名前）で設定されます。`invalid-console-name` とほかのエラーでは `null` です |
 | `console_component_index` | 数値または `null` | 関係するコンソール部品の添字（そのコンソールの `components` の 0 始まり）。コンソールの部品のエラー（メッセージに `#<index>` を含むもの）だけで設定されます。ほかのエラー（`invalid-console-viewport` を含む）では `null` です |
+| `scenario_location` | 文字列または `null` | シナリオ（[scenario.md](scenario.md)）の中のエラーの場所（例: `events[3]`）。シナリオのエラーだけで設定され、WASM では常に `null` です |
 
 #### モジュールの位置
 
@@ -703,4 +704,24 @@ CLI の通常モード（[cli.md](../cli.md)）と、WASM の旧 API `simulate`�
 
 - 最初の tick 完了後の要素は `tick: 0` です
 - `cells` にはルート回路の全セルが含まれます。モジュールの内部セル（定義の中のセル）は含まれません
-- tester の検証結果は含まれません
+- tester の検証結果は、CLI で `--verify` を指定したときだけ、ルートの `verification` に入ります（WASM の `simulate` の出力には含まれません）
+
+```json
+{
+  "ticks": [ ... ],
+  "verification": {
+    "passed": false,
+    "mismatches": [ { "instance": "", "target": [3, 0], "tick": 2, "expected": 1, "actual": 0 } ]
+  }
+}
+```
+
+| フィールド | 型 | 説明 |
+|---|---|---|
+| `passed` | `bool` | 不一致がなければ `true` |
+| `mismatches` | `object[]` | 不一致の一覧。tick の順、同じ tick では tester の順（`components` の順） |
+| `mismatches[].instance` / `target` | `string` / `[i32, i32]` | tester のインスタンスパス（ルートなら空文字列）と対象のセル |
+| `mismatches[].tick` | `u64` | 不一致があった tick の tick 番号 |
+| `mismatches[].expected` / `actual` | `0` / `1` | 期待値と実際の値 |
+
+シナリオモードの出力の形式は [scenario.md](scenario.md#出力json-lines) を参照してください。

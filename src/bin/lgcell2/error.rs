@@ -1,4 +1,4 @@
-use lgcell2_core::base::{ErrorInfo, ParseError};
+use lgcell2_core::base::{ErrorInfo, ParseError, ScenarioError};
 
 /// CLI で起こるエラー。回路のエラー（`ParseError`）に、CLI 固有の失敗を加える。
 #[derive(Debug, thiserror::Error)]
@@ -22,6 +22,9 @@ pub enum CliError {
     #[error(transparent)]
     Parse(#[from] ParseError),
 
+    #[error(transparent)]
+    Scenario(#[from] ScenarioError),
+
     /// シミュレーション出力 JSON の生成に失敗。
     #[error(transparent)]
     Output(serde_json::Error),
@@ -36,6 +39,7 @@ impl CliError {
     pub fn info(&self) -> ErrorInfo {
         match self {
             CliError::Parse(e) => e.info(),
+            CliError::Scenario(e) => e.info(),
             CliError::InvalidArguments(m) => ErrorInfo::new("invalid-arguments", m.clone()),
             CliError::Read { .. } | CliError::Write(_) => ErrorInfo::new("io", self.to_string()),
             CliError::Output(e) => ErrorInfo::output(e.to_string()),

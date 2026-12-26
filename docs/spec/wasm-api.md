@@ -196,6 +196,7 @@ interface WasmErrorInfo {
   column: number | null;           // 行頭からのバイト数（EOF では 0 もありうる）
   console_name: string | null;     // 関係するコンソールの名前
   console_component_index: number | null; // 関係するコンソール部品の添字（consoles[].components の 0 始まり）
+  scenario_location: string | null; // CLI のシナリオのエラー用。WASM では常に null
 }
 ```
 
