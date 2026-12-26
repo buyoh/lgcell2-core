@@ -918,6 +918,22 @@ tests:
     path: simulation/schema/all_fields
     comment: "すべてのフィールドを書いた回路（未知のフィールドの検出の表と DTO の照合）"
 
+  # === 遅延の宣言（expect_delayed） ===
+  - name: validation_wire_delay_declared_false
+    type: parse_error
+    path: parse_error/wire_delay_declared_false
+    comment: "即時と宣言したワイヤが、座標では遅延する"
+
+  - name: validation_wire_delay_declared_true
+    type: parse_error
+    path: parse_error/wire_delay_declared_true
+    comment: "遅延すると宣言したワイヤが、座標では即時"
+
+  - name: validation_wire_delay_in_def
+    type: parse_error
+    path: parse_error/wire_delay_in_def
+    comment: "定義の中の遅延の宣言の食い違い（使われていない定義も検証する）"
+
   # === 定義の中のセル・入力の操作 ===
   - name: def_button_events
     type: simulation

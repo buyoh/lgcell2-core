@@ -1,6 +1,6 @@
 //! 回路 JSON の要素（ワイヤ、座標、パターン）をドメインの型に変換する。
 
-use crate::base::FormatError;
+use crate::base::{CircuitError, FormatError};
 use crate::circuit::{ClockInterval, Pos, Wire, WireKind};
 use crate::parser::schema::{ClockIntervalJson, WireJson, WireKindJson};
 
@@ -28,10 +28,23 @@ impl From<ClockIntervalJson> for ClockInterval {
     }
 }
 
-/// ワイヤの JSON モデルを Wire に変換する（ルートと定義で共通）。
-impl From<&WireJson> for Wire {
-    fn from(wire: &WireJson) -> Self {
-        Wire::new(to_pos(wire.src), to_pos(wire.dst), wire.kind.into())
+/// ワイヤの JSON モデルを Wire に変換する（ルートと定義で共通）。遅延の宣言（`expect_delayed`）は
+/// 座標で決まる遅延と比べるだけで、座標から導けるので Wire には持たせない。
+impl TryFrom<&WireJson> for Wire {
+    type Error = CircuitError;
+
+    fn try_from(json: &WireJson) -> Result<Self, CircuitError> {
+        let wire = Wire::new(to_pos(json.src), to_pos(json.dst), json.kind.into());
+        match json.expect_delayed {
+            Some(declared) if declared != wire.is_delayed() => {
+                Err(CircuitError::WireDelayMismatch {
+                    src: wire.src,
+                    dst: wire.dst,
+                    declared,
+                })
+            }
+            _ => Ok(wire),
+        }
     }
 }
 

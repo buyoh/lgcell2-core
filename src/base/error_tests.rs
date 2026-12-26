@@ -21,6 +21,14 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             "duplicate-wire",
         ),
         (
+            CircuitError::WireDelayMismatch {
+                src: p(),
+                dst: p(),
+                declared: true,
+            },
+            "wire-delay-mismatch",
+        ),
+        (
             CircuitError::InputTargetHasIncomingWires(p()),
             "input-target-has-incoming-wires",
         ),

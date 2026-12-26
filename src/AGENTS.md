@@ -81,6 +81,7 @@ src/
     ├── main.rs         #   入口（run）。通常モード（JSON 出力）とシナリオモード（JSON Lines）
     ├── args.rs         #   引数（Cli）と実行モードの決定（select_mode）
     ├── io.rs           #   CliIo trait（標準入出力・ファイル）と RealIo。テストはフェイク
+    ├── inspect.rs      #   診断モード（--inspect。遅延ワイヤと未知のフィールドの一覧）
     ├── error.rs        #   CliError、警告と標準エラー出力の形式（--error-format）
     └── view.rs         #   ビューモード（--view）
 ```
@@ -164,7 +165,7 @@ platform    ──→ (内部依存なし)
 ## 主要な設計パターン
 
 1. **イミュータブル Circuit + ミュータブル SimulatorSimple**: `Circuit` は構築後不変。`SimulatorSimple` が変更可能な状態を管理する
-2. **座標順序ベースのシミュレーション**: `Pos` の `Ord` が処理順を決定し、ワイヤ遅延も自動決定される。明示的な遅延宣言は不要
+2. **座標順序ベースのシミュレーション**: `Pos` の `Ord` が処理順を決定し、ワイヤ遅延も自動決定される。回路 JSON の `expect_delayed` は座標で決まる遅延と照合するだけの宣言で、`Wire` には持たせない
 3. **ステップ実行エンジン**: async/await を使わずに中断・再開できる明示的なステートマシン
 4. **JSON スキーマの分離**: `CircuitJson` ↔ `Circuit` を `TryFrom` で変換し、スキーマと内部実装を隔離する
 

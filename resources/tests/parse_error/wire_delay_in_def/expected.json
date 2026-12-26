@@ -1,0 +1,11 @@
+{
+  "error_contains": "in sub-circuit 'd': wire is delayed",
+  "code": "wire-delay-mismatch",
+  "sub_circuit_path": [
+    "d"
+  ],
+  "pos": [
+    2,
+    0
+  ]
+}

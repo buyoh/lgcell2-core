@@ -127,6 +127,11 @@ pub struct WireJson {
     pub src: [i32; 2],
     pub dst: [i32; 2],
     pub kind: WireKindJson,
+    /// 遅延の有無の宣言（省略可）。遅延は座標で決まり（`dst < src` なら 1 tick）、宣言と違えば
+    /// エラー（`wire-delay-mismatch`）。シミュレーションの意味は変えない。
+    #[serde(default)]
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub expect_delayed: Option<bool>,
 }
 
 /// ワイヤの極性。未知の値は serde のエラー（コード `json`）になる。

@@ -1,7 +1,7 @@
 {
   "wires": [
     { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
-    { "src": [1, 0], "dst": [0, 1], "kind": "negative" }
+    { "src": [1, 0], "dst": [0, 1], "kind": "negative", "expect_delayed": true }
   ],
   "components": [
     { "type": "generator", "target": [0, 0], "pattern": "01", "loop": true },
@@ -18,7 +18,7 @@
   "modules": [{ "name": "m", "def": "outer", "in": [[1, 0]], "out": [[20, 0]] }],
   "defs": {
     "outer": {
-      "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+      "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive", "expect_delayed": false }],
       "in": [[0, 0]],
       "out": [[5, 0]],
       "modules": [{ "name": "n", "def": "inner", "in": [[1, 0]], "out": [[5, 0]] }],

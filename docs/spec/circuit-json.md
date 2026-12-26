@@ -59,6 +59,10 @@
 | `src` | `[i32, i32]` | はい | 入力元セルの座標 `[x, y]` |
 | `dst` | `[i32, i32]` | はい | 出力先セルの座標 `[x, y]` |
 | `kind` | `string` | はい | ワイヤの極性。`"positive"` または `"negative"` |
+| `expect_delayed` | `bool` | いいえ | このワイヤの遅延の有無の宣言。座標で決まる遅延（`dst < src` なら 1 tick 遅延。[index.md](../index.md#伝搬遅延)）と違えばエラー（`wire-delay-mismatch`）。省略すると検証しない |
+
+- `expect_delayed` は確認のための宣言で、シミュレーションの結果は変えません。即時のつもりのワイヤに `"expect_delayed": false` を書いておくと、配置を変えて逆向きになったときにエラーで分かります。帰還のワイヤには `true` を書けます
+- 遅延するワイヤの一覧は、CLI の `--inspect`（[cli.md](../cli.md#診断モード)）で得られます
 
 ### Component オブジェクト
 
@@ -469,6 +473,7 @@ serde_json が行・列番号をメッセージに付けます。未知のフィ
 |---|---|---|---|
 | `src` と `dst` が同じ（self-loop） | `self-loop` | `SelfLoop` | `self-loop wire is not allowed: src=<pos>, dst=<pos>` |
 | 同じ `(src, dst)` のワイヤが複数（`kind` を問わない） | `duplicate-wire` | `DuplicateWire` | `duplicate wire is not allowed: src=<pos>, dst=<pos>` |
+| `expect_delayed` の宣言が、座標で決まる遅延と違う | `wire-delay-mismatch` | `WireDelayMismatch` | `wire is delayed by coordinates but declared "expect_delayed": false: src=<pos>, dst=<pos>`、`wire is not delayed by coordinates but declared "expect_delayed": true: src=<pos>, dst=<pos>` |
 
 ### 入出力コンポーネント
 

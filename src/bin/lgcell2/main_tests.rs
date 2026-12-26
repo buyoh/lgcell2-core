@@ -99,10 +99,10 @@ fn stdout(io: &FakeIo) -> &str {
 
 #[test]
 fn invalid_argument_combinations_are_rejected_before_reading() {
-    let cases: [(&[&str], &str); 6] = [
+    let cases: [(&[&str], &str); 7] = [
         (
             &["c.json", "--scenario", "s.json", "-v"],
-            "--scenario and --view cannot be used together",
+            "--scenario, --inspect and --view cannot be used together",
         ),
         (
             &["c.json", "-t", "3", "-v"],
@@ -121,6 +121,10 @@ fn invalid_argument_combinations_are_rejected_before_reading() {
             "--seed cannot be used with --scenario",
         ),
         (&["--scenario", "-"], "--scenario - requires FILE"),
+        (
+            &["c.json", "--inspect", "-t", "1"],
+            "--ticks cannot be used with --inspect",
+        ),
     ];
     for (args, message) in cases {
         let info = run_args(&mut FakeIo::default(), args).unwrap_err().info();
@@ -274,5 +278,61 @@ fn unknown_fields_are_warned_before_parsing() {
         stderr,
         "{\"severity\":\"warning\",\"code\":\"unknown-field\",\
           \"message\":\"unknown field at $.x\",\"path\":\"$.x\"}\n"
+    );
+}
+
+/// 遅延ワイヤはルート、使われている定義（ネストを含む。名前の順に 1 回ずつ）の順に並ぶ。
+/// 未知のフィールドは警告ではなく出力に入る。
+#[test]
+fn inspect_lists_delayed_wires_and_unknown_fields() {
+    let circuit = r#"{
+        "wires": [
+            { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
+            { "src": [1, 0], "dst": [0, 0], "kind": "negative", "expect_delayed": true }
+        ],
+        "modules": [
+            { "def": "outer", "in": [[1, 0]], "out": [[9, 0]] },
+            { "def": "outer", "in": [[1, 1]], "out": [[9, 1]] }
+        ],
+        "defs": {
+            "outer": {
+                "wires": [{ "src": [2, 0], "dst": [1, 0], "kind": "positive" }],
+                "modules": [{ "def": "inner", "in": [[1, 0]], "out": [[5, 0]] }],
+                "in": [[0, 0]],
+                "out": [[5, 0]]
+            },
+            "inner": {
+                "wires": [{ "src": [2, 0], "dst": [1, 5], "kind": "negative" }],
+                "in": [[0, 0]],
+                "out": [[3, 0]]
+            },
+            "unused": {
+                "wires": [{ "src": [2, 0], "dst": [1, 0], "kind": "positive" }],
+                "in": [[0, 0]],
+                "out": [[3, 0]]
+            }
+        },
+        "x": 1
+    }"#;
+    let mut io = FakeIo {
+        stdin: circuit.to_string(),
+        ..FakeIo::default()
+    };
+    assert_eq!(
+        run_args(&mut io, &["--inspect"]).unwrap(),
+        ExitStatus::Success
+    );
+    assert_eq!(io.stderr, b"");
+    let output: serde_json::Value = serde_json::from_str(stdout(&io)).unwrap();
+    assert_eq!(
+        output,
+        serde_json::json!({
+            "delayed_wires": [
+                { "def": null, "src": [1, 0], "dst": [0, 0], "kind": "negative", "declared": true },
+                { "def": "inner", "src": [2, 0], "dst": [1, 5], "kind": "negative", "declared": null },
+                { "def": "outer", "src": [2, 0], "dst": [1, 0], "kind": "positive", "declared": null }
+            ],
+            "unknown_fields": [{ "path": "$.x" }]
+        })
     );
 }

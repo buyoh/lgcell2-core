@@ -67,7 +67,12 @@ static ROOT: Shape = Shape::Plain(&[
     ("sub_circuits", Leaf),
 ]);
 
-static WIRE: Shape = Shape::Plain(&[("src", Leaf), ("dst", Leaf), ("kind", Leaf)]);
+static WIRE: Shape = Shape::Plain(&[
+    ("src", Leaf),
+    ("dst", Leaf),
+    ("kind", Leaf),
+    ("expect_delayed", Leaf),
+]);
 
 static MODULE: Shape = Shape::Plain(&[
     ("name", Leaf),

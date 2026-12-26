@@ -1,0 +1,8 @@
+{
+  "error_contains": "wire is not delayed by coordinates but declared \"expect_delayed\": true",
+  "code": "wire-delay-mismatch",
+  "pos": [
+    0,
+    0
+  ]
+}

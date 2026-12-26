@@ -6,6 +6,7 @@
 |---|---|
 | 通常モード（既定） | 指定した tick 数だけシミュレーションし、全 tick のセルの値を JSON で出力する |
 | [シナリオモード](#シナリオモード)（`--scenario`） | ボタンの操作などを与えて実行し、観測するセルの変化と検証の結果を JSON Lines で出力する |
+| [診断モード](#診断モード)（`--inspect`） | シミュレーションはせず、遅延ワイヤと未知のフィールドの一覧を JSON で出力する |
 | ビューモード（`--view`） | 端末に表示する（[view-mode.md](view-mode.md)） |
 
 ## 起動方法
@@ -13,6 +14,7 @@
 ```bash
 lgcell2 [FILE] [-t <N> | --ticks <N>] [--verify] [--seed <N>]   # 通常モード
 lgcell2 [FILE] --scenario <SCENARIO>                             # シナリオモード
+lgcell2 [FILE] --inspect                                         # 診断モード
 lgcell2 [FILE] -v | --view                                       # ビューモード
 # 共通: [--strict] [--error-format <human|json>]
 ```
@@ -24,11 +26,12 @@ lgcell2 [FILE] -v | --view                                       # ビューモ�
 | `--verify` | tester を検証し、結果を出力に加える。不一致があれば終了コード 3（通常モードだけ） |
 | `--seed <N>` | rand_in のシード（[circuit-json.md](spec/circuit-json.md#rand_in)）。既定値 0（通常モードだけ。シナリオではシナリオ JSON の `seed` で指定する） |
 | `--scenario <SCENARIO>` | シナリオモードで実行する。`SCENARIO` はシナリオ JSON のファイル（[spec/scenario.md](spec/scenario.md)）。`-` なら標準入力から読み込む（`FILE` の指定が必要） |
+| `--inspect` | 診断モードで実行する |
 | `-v`, `--view` | ビューモードで起動する（[view-mode.md](view-mode.md)） |
 | `--strict` | 回路 JSON に未知のフィールドがあれば、警告ではなくエラーにする（[未知のフィールドの警告](#未知のフィールドの警告)） |
 | `--error-format <human\|json>` | エラーと警告の出力形式（[エラー](#エラー)）。既定値 `human` |
 
-`--scenario` と `--view` は併用できません。通常モードだけの引数（`--ticks`・`--verify`・`--seed`）は、ほかのモードと併用できません。
+`--scenario`・`--inspect`・`--view` は、どれか 1 つだけ指定できます。通常モードだけの引数（`--ticks`・`--verify`・`--seed`）は、ほかのモードと併用できません。
 
 ビルド: `cargo build --release`（`cli` feature はデフォルトで有効）
 
@@ -54,6 +57,29 @@ echo '{"ticks":1000,"observe":{"mode":"final"}}' | lgcell2 calc.json --scenario 
 
 - 出力は JSON Lines（1 行 1 レコード）です。既定では、値が変わった tick の変わったセルだけを出します。観測するセルは `observe` で選べます（インスタンスの中のセルも可）
 - 回路の tester とシナリオの期待値（`expect`）を必ず検証します。不一致があれば終了コード 3 で終了します
+
+## 診断モード
+
+`--inspect` は、回路の診断を 1 つの JSON で標準出力に出します。シミュレーションはしません。
+
+```json
+{
+  "delayed_wires": [
+    { "def": null, "src": [5, 0], "dst": [2, 0], "kind": "positive", "declared": null },
+    { "def": "adder", "src": [3, 1], "dst": [1, 1], "kind": "negative", "declared": true }
+  ],
+  "unknown_fields": [{ "path": "$.componets" }]
+}
+```
+
+| フィールド | 説明 |
+|---|---|
+| `delayed_wires` | 1 tick 遅延するワイヤ（[伝搬遅延](index.md#伝搬遅延)）の一覧。ルート、続いてモジュールから使われている定義（名前の順に 1 回ずつ）の順で、それぞれの中は `wires` の順 |
+| `delayed_wires[].def` | ワイヤのある定義の名前。ルートなら `null`。定義の中のワイヤの座標は、定義のローカル座標 |
+| `delayed_wires[].declared` | ワイヤの `expect_delayed`（[circuit-json.md](spec/circuit-json.md#wire-オブジェクト)）。書かれていなければ `null`。意図した遅延に `true` を書いておけば、`null` のものだけを確かめればよくなる |
+| `unknown_fields` | [未知のフィールド](#未知のフィールドの警告)の場所（`path`）の一覧。このモードでは標準エラー出力に警告を出さない |
+
+回路に誤りがあれば、ほかのモードと同じくエラーで終了します。`--strict` を指定して未知のフィールドがある場合も、一覧は出力せずにエラーで終了します。
 
 ## 終了コード
 

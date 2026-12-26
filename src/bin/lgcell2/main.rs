@@ -11,6 +11,7 @@ use lgcell2_core::simulation::report::{ReportOptions, write_simulation_output};
 
 mod args;
 mod error;
+mod inspect;
 mod io;
 mod output;
 mod view;
@@ -57,23 +58,26 @@ fn run(cli: Cli, io: &mut impl CliIo) -> Result<ExitStatus, CliError> {
     let input = read_input(io, cli.file.as_deref())?;
     // 打ち間違い（`modlues` など）は解析のエラー（`instance-not-found` など）の原因にもなるので、解析の前に知らせる
     let unknown_fields = find_unknown_fields(&input);
-    for field in &unknown_fields {
-        report_warning(&mut io.stderr(), field, cli.error_format);
+    // --inspect は出力の JSON に含めるので、警告は出さない
+    if mode != Mode::Inspect {
+        for field in &unknown_fields {
+            report_warning(&mut io.stderr(), field, cli.error_format);
+        }
     }
     if cli.strict {
         reject_unknown_fields(&unknown_fields)?;
     }
-    let circuit = parse_circuit_json(&input)?;
 
     match mode {
         Mode::Normal {
             ticks,
             verify,
             seed,
-        } => run_normal(io, circuit, ticks, verify, seed),
-        Mode::Scenario(source) => run_scenario(io, circuit, source),
+        } => run_normal(io, parse_circuit_json(&input)?, ticks, verify, seed),
+        Mode::Scenario(source) => run_scenario(io, parse_circuit_json(&input)?, source),
+        Mode::Inspect => run_inspect(io, &input, &unknown_fields),
         Mode::View => {
-            view::run_view_mode(circuit).map_err(CliError::View)?;
+            view::run_view_mode(parse_circuit_json(&input)?).map_err(CliError::View)?;
             Ok(ExitStatus::Success)
         }
     }
@@ -88,6 +92,19 @@ fn reject_unknown_fields(fields: &[UnknownField]) -> Result<(), CliError> {
             count: fields.len(),
         }),
     }
+}
+
+/// 診断モード。遅延の宣言（`expect_delayed`）はドメインの型にないので、回路 JSON の DTO も使う。
+fn run_inspect(
+    io: &mut impl CliIo,
+    input: &str,
+    unknown_fields: &[UnknownField],
+) -> Result<ExitStatus, CliError> {
+    let (json, circuit) = inspect::parse(input)?;
+    let inspection = inspect::inspect(&json, &circuit, unknown_fields);
+    let mut out = BufWriter::new(io.stdout());
+    output::write_output(&mut out, |w| serde_json::to_writer_pretty(w, &inspection))?;
+    Ok(ExitStatus::Success)
 }
 
 /// 通常モード。tick ごとに書き出す（全 tick をメモリに溜めない）。tick 数に上限は設けない。

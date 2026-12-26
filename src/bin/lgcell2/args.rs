@@ -33,6 +33,10 @@ pub struct Cli {
     #[arg(long, value_name = "SCENARIO")]
     pub scenario: Option<PathBuf>,
 
+    /// 回路を診断し、遅延ワイヤと未知のフィールドの一覧を JSON で出力する（シミュレーションはしない）
+    #[arg(long)]
+    pub inspect: bool,
+
     /// TUI ビューモードで実行
     #[arg(short = 'v', long)]
     pub view: bool,
@@ -57,6 +61,8 @@ pub enum Mode {
     },
     /// シナリオを実行する。
     Scenario(ScenarioSource),
+    /// 回路を診断する。
+    Inspect,
     /// TUI で表示する。
     View,
 }
@@ -72,7 +78,11 @@ pub enum ScenarioSource {
 ///
 /// clap の `conflicts_with` を使うと書式誤り（終了コード 2、コードなし）になるので、コード付きのエラーにする。
 pub fn select_mode(cli: &Cli) -> Result<Mode, CliError> {
-    let modes = [("--scenario", cli.scenario.is_some()), ("--view", cli.view)];
+    let modes = [
+        ("--scenario", cli.scenario.is_some()),
+        ("--inspect", cli.inspect),
+        ("--view", cli.view),
+    ];
     let mut used_modes = modes.iter().filter(|(_, used)| *used).map(|(name, _)| name);
     let Some(mode) = used_modes.next() else {
         return Ok(Mode::Normal {
@@ -82,7 +92,7 @@ pub fn select_mode(cli: &Cli) -> Result<Mode, CliError> {
         });
     };
     if used_modes.next().is_some() {
-        return invalid("--scenario and --view cannot be used together");
+        return invalid("--scenario, --inspect and --view cannot be used together");
     }
 
     let normal_only = [
@@ -101,6 +111,7 @@ pub fn select_mode(cli: &Cli) -> Result<Mode, CliError> {
             None => invalid("--scenario - requires FILE"),
         },
         Some(path) => Ok(Mode::Scenario(ScenarioSource::File(path.clone()))),
+        None if cli.inspect => Ok(Mode::Inspect),
         None => Ok(Mode::View),
     }
 }

@@ -21,6 +21,17 @@ pub enum CircuitError {
         dst: crate::base::Pos,
     },
 
+    /// ワイヤの遅延の宣言（回路 JSON の `expect_delayed`）が、座標で決まる遅延と違う。
+    #[error(
+        "wire is {} by coordinates but declared \"expect_delayed\": {declared}: src={src}, dst={dst}",
+        if *.declared { "not delayed" } else { "delayed" }
+    )]
+    WireDelayMismatch {
+        src: crate::base::Pos,
+        dst: crate::base::Pos,
+        declared: bool,
+    },
+
     #[error("input target {0} must not have incoming wires")]
     InputTargetHasIncomingWires(crate::base::Pos),
 
@@ -553,6 +564,7 @@ impl CircuitError {
             CircuitError::WireSrcNotFound(_) => "wire-src-not-found",
             CircuitError::WireDstNotFound(_) => "wire-dst-not-found",
             CircuitError::DuplicateWire { .. } => "duplicate-wire",
+            CircuitError::WireDelayMismatch { .. } => "wire-delay-mismatch",
             CircuitError::InputTargetHasIncomingWires(_) => "input-target-has-incoming-wires",
             CircuitError::DuplicateInputTarget(_) => "duplicate-input-target",
             CircuitError::EmptyGeneratorPattern(_) => "empty-generator-pattern",
@@ -607,12 +619,12 @@ impl CircuitError {
 
 impl CircuitError {
     /// エラーに関係するセルの座標を返す（あれば）。
-    /// ワイヤのエラー（`SelfLoop` / `DuplicateWire`）は `src` を返す。
+    /// ワイヤのエラー（`SelfLoop` / `DuplicateWire` / `WireDelayMismatch`）は `src` を返す。
     pub fn pos(&self) -> Option<crate::base::Pos> {
         match self {
-            CircuitError::SelfLoop { src, .. } | CircuitError::DuplicateWire { src, .. } => {
-                Some(*src)
-            }
+            CircuitError::SelfLoop { src, .. }
+            | CircuitError::DuplicateWire { src, .. }
+            | CircuitError::WireDelayMismatch { src, .. } => Some(*src),
             CircuitError::WireSrcNotFound(pos)
             | CircuitError::WireDstNotFound(pos)
             | CircuitError::InputTargetHasIncomingWires(pos)

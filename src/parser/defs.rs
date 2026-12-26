@@ -168,7 +168,7 @@ fn build_def(
     let mut builder = CircuitBuilder::new();
 
     for wire in &def_json.wires {
-        let wire = Wire::from(wire);
+        let wire = Wire::try_from(wire)?;
         builder.add_wire(wire.src, wire.dst, wire.kind);
     }
 
