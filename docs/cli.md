@@ -77,7 +77,7 @@ echo '{"ticks":1000,"observe":{"mode":"final"}}' | lgcell2 calc.json --scenario 
 | `delayed_wires` | 1 tick 遅延するワイヤ（[伝搬遅延](index.md#伝搬遅延)）の一覧。ルート、続いてモジュールから使われている定義（名前の順に 1 回ずつ）の順で、それぞれの中は `wires` の順 |
 | `delayed_wires[].def` | ワイヤのある定義の名前。ルートなら `null`。定義の中のワイヤの座標は、定義のローカル座標 |
 | `delayed_wires[].declared` | ワイヤの `expect_delayed`（[circuit-json.md](spec/circuit-json.md#wire-オブジェクト)）。書かれていなければ `null`。意図した遅延に `true` を書いておけば、`null` のものだけを確かめればよくなる |
-| `unknown_fields` | [未知のフィールド](#未知のフィールドの警告)の場所（`path`）の一覧。一覧を出力できたときは、標準エラー出力に警告を出さない |
+| `unknown_fields` | [未知のフィールド](#未知のフィールドの警告)の場所（`path`）の一覧。一覧を出力できたときは、標準エラー出力に警告を出さない。調べられなければ `null`（標準エラー出力に警告を出す） |
 
 回路に誤りがあれば、ほかのモードと同じくエラーで終了します。`--strict` を指定して未知のフィールドがある場合も、一覧は出力せずにエラーで終了します。どちらの場合も、未知のフィールドは標準エラー出力に警告します。
 
@@ -136,7 +136,7 @@ echo '{"ticks":1000,"observe":{"mode":"final"}}' | lgcell2 calc.json --scenario 
   {"severity":"warning","code":"unknown-field","message":"unknown field at $.componets","path":"$.componets"}
   ```
 
-`--strict` を指定すると、警告を出した後、回路を解析せずにエラー `unknown-field`（終了コード 1）で終了します。`path` は JSON の中の場所で、配列の要素は `[0]`、定義は `$.defs["adder"]` のように書きます。
+`--strict` を指定すると、警告を出した後、回路を解析せずにエラー `unknown-field`（終了コード 1）で終了します。`path` は JSON の中の場所で、配列の要素は `[0]`、定義は `$.defs["adder"]` のように書きます。100 文字を超える名前は、後ろを `…` で省略します。
 
 未知のフィールドの値が読めない（`1e999`、深すぎる入れ子など）ために調べられないときは、`cannot check for unknown fields: ...` と警告し（`path` は `null`）、`--strict` では同じメッセージのエラー `unknown-field` にします。
 

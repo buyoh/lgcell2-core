@@ -8,12 +8,16 @@
 //! （DTO だけに足した場合は見つからない）。
 //! `serde_ignored` は、内部タグ付きの enum（コンポーネント）の中のキーを報告できないので使わない。
 
+use std::borrow::Cow;
+
 use serde_json::{Map, Value};
 
 /// 回路 JSON の未知のフィールド 1 つ。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnknownField {
     /// JSON の中の場所。例: `$.componets`、`$.components[2].pattrn`、`$.defs["adder"].wires[0].knd`
+    ///
+    /// 表示用。長いキー・定義名は `…` で省略する（`MAX_NAME_CHARS`）。
     pub path: String,
 }
 
@@ -30,6 +34,13 @@ pub fn find_unknown_fields(input: &str) -> Result<Vec<UnknownField>, serde_json:
     walk_object(&root, &ROOT, "$", &mut found);
     Ok(found)
 }
+
+/// 場所の表記に書くキー・定義名の最大の文字数。これより長い分は `…` にする。
+///
+/// Bug fix (scenario-runner のレビュー): 以前は名前をそのまま書いていた。場所は未知のフィールドごとに作るので、
+/// 長い名前の定義の中に未知のフィールドが多数あると、メモリと警告の出力が（フィールドの数 × 名前の長さ）になり、
+/// 1.3 MB の回路 JSON で 4 GB に達した。入れ子の深さは表で決まるので、名前を省略すれば場所の長さに上限が付く。
+const MAX_NAME_CHARS: usize = 100;
 
 /// オブジェクトの種類。
 enum Shape {
@@ -216,7 +227,12 @@ fn walk_object(value: &Value, shape: &Shape, path: &str, found: &mut Vec<Unknown
             }
             Some((_, Child::Map(shape))) => {
                 for (name, item) in value.as_object().into_iter().flatten() {
-                    walk_object(item, shape, &format!("{path}[{}]", quoted(name)), found);
+                    walk_object(
+                        item,
+                        shape,
+                        &format!("{path}[{}]", quoted(&abbreviated(name))),
+                        found,
+                    );
                 }
             }
         }
@@ -239,6 +255,7 @@ fn known_fields(map: &Map<String, Value>, shape: &Shape) -> Option<Fields> {
 
 /// `path` のオブジェクトの `key` の場所。識別子として書けないキーは `["..."]` にする。
 fn field_path(path: &str, key: &str) -> String {
+    let key = abbreviated(key);
     let is_identifier = key
         .bytes()
         .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'$')
@@ -246,7 +263,15 @@ fn field_path(path: &str, key: &str) -> String {
     if is_identifier {
         format!("{path}.{key}")
     } else {
-        format!("{path}[{}]", quoted(key))
+        format!("{path}[{}]", quoted(&key))
+    }
+}
+
+/// `MAX_NAME_CHARS` 文字を超える名前を省略する。
+fn abbreviated(name: &str) -> Cow<'_, str> {
+    match name.char_indices().nth(MAX_NAME_CHARS) {
+        Some((end, _)) => Cow::Owned(format!("{}…", &name[..end])),
+        None => Cow::Borrowed(name),
     }
 }
 

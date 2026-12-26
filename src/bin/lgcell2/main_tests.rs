@@ -362,18 +362,36 @@ fn inspect_warns_when_it_cannot_output() {
 /// 未知のフィールドの値が読めず調べられないときも、`--strict` を素通りさせない。
 #[test]
 fn unreadable_unknown_fields_are_not_silently_accepted() {
-    let run_circuit = |args: &[&str]| {
+    let run_circuit = |circuit: &str, args: &[&str]| {
         let mut io = FakeIo {
-            stdin: r#"{ "wires": [], "x": 1e999 }"#.to_string(),
+            stdin: circuit.to_string(),
             ..FakeIo::default()
         };
-        let result = run_args(&mut io, args);
-        (result, String::from_utf8(io.stderr).unwrap())
+        let result = run_args(&mut io, args).map_err(|e| e.info().code);
+        let stdout = stdout(&io).to_string();
+        (result, stdout, String::from_utf8(io.stderr).unwrap())
     };
-    let (result, stderr) = run_circuit(&["-t", "0"]);
+    let warning = "warning[unknown-field]: cannot check for unknown fields: ";
+    let valid = r#"{ "wires": [], "x": 1e999 }"#;
+    let (result, _, stderr) = run_circuit(valid, &["-t", "0"]);
     assert_eq!(result.unwrap(), ExitStatus::Success);
-    assert!(stderr.starts_with("warning[unknown-field]: cannot check for unknown fields: "));
+    assert!(stderr.starts_with(warning));
 
-    let (result, _) = run_circuit(&["-t", "0", "--strict"]);
-    assert_eq!(result.unwrap_err().info().code, "unknown-field");
+    let (result, ..) = run_circuit(valid, &["-t", "0", "--strict"]);
+    assert_eq!(result.unwrap_err(), "unknown-field");
+
+    // --inspect の出力でも、未知のフィールドがない（[]）ことと区別する
+    let (_, stdout, stderr) = run_circuit(valid, &["--inspect"]);
+    let output: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(output["unknown_fields"], serde_json::Value::Null);
+    assert!(stderr.starts_with(warning));
+
+    // 回路にも誤りがある
+    let invalid =
+        r#"{ "wires": [], "x": 1e999, "modules": [{ "def": "n", "in": [], "out": [] }] }"#;
+    let (result, _, stderr) = run_circuit(invalid, &["-t", "0"]);
+    assert_eq!(result.unwrap_err(), "sub-circuit-not-found");
+    assert!(stderr.starts_with(warning));
+    let (result, ..) = run_circuit(invalid, &["-t", "0", "--strict"]);
+    assert_eq!(result.unwrap_err(), "unknown-field");
 }

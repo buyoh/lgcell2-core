@@ -2,6 +2,7 @@ use std::io::BufWriter;
 use std::path::Path;
 
 use clap::Parser;
+use lgcell2_core::base::ParseError;
 use lgcell2_core::circuit::Circuit;
 use lgcell2_core::parser::json::parse_circuit_json;
 use lgcell2_core::parser::unknown_fields::{UnknownField, find_unknown_fields};
@@ -57,13 +58,14 @@ fn run(cli: Cli, io: &mut impl CliIo) -> Result<ExitStatus, CliError> {
     let mode = select_mode(&cli)?;
     let input = read_input(io, cli.file.as_deref())?;
     // 打ち間違い（`modlues` など）は解析のエラー（`instance-not-found` など）の原因にもなるので、解析の前に知らせる
-    let unknown_fields = check_unknown_fields(io, &cli, &input)?;
+    let checked = check_unknown_fields(io, &cli, &input)?;
+    let unknown_fields = checked.as_deref().unwrap_or_default();
     // --inspect は出力の JSON に含めるので、JSON を出せるなら警告は出さない
     if mode != Mode::Inspect || cli.strict {
-        warn_unknown_fields(io, &unknown_fields, cli.error_format);
+        warn_unknown_fields(io, unknown_fields, cli.error_format);
     }
     if cli.strict {
-        reject_unknown_fields(&unknown_fields)?;
+        reject_unknown_fields(unknown_fields)?;
     }
 
     match mode {
@@ -74,10 +76,10 @@ fn run(cli: Cli, io: &mut impl CliIo) -> Result<ExitStatus, CliError> {
         } => run_normal(io, parse_circuit_json(&input)?, ticks, verify, seed),
         Mode::Scenario(source) => run_scenario(io, parse_circuit_json(&input)?, source),
         Mode::Inspect => {
-            let result = run_inspect(io, &input, &unknown_fields);
+            let result = run_inspect(io, &input, checked.as_deref());
             // 一覧を出せなかったら、解析のエラーの手掛かりとして警告を出す
             if result.is_err() {
-                warn_unknown_fields(io, &unknown_fields, cli.error_format);
+                warn_unknown_fields(io, unknown_fields, cli.error_format);
             }
             result
         }
@@ -88,17 +90,21 @@ fn run(cli: Cli, io: &mut impl CliIo) -> Result<ExitStatus, CliError> {
     }
 }
 
-/// 回路 JSON の未知のフィールドを探す。調べられなければ、`--strict` ではエラー、ほかは警告にして空を返す。
+/// 回路 JSON の未知のフィールドを探す。調べられなければ、`--strict` ではエラー、ほかは警告にして `None` を返す。
 fn check_unknown_fields(
     io: &mut impl CliIo,
     cli: &Cli,
     input: &str,
-) -> Result<Vec<UnknownField>, CliError> {
+) -> Result<Option<Vec<UnknownField>>, CliError> {
     match find_unknown_fields(input) {
-        Ok(fields) => Ok(fields),
+        Ok(fields) => Ok(Some(fields)),
         Err(e) => {
-            // 構文の誤りなら、解析のエラーとして報告する
-            parse_circuit_json(input)?;
+            // JSON の誤りなら、解析のエラーとして報告する。
+            // Bug fix (scenario-runner のレビュー): 以前は回路の誤りもここで返しており、
+            // 調べられなかったことが伝わらず、--strict でも unknown-field にならなかった
+            if let Err(e @ ParseError::Json(_)) = parse_circuit_json(input) {
+                return Err(e.into());
+            }
             let unchecked = CliError::UnknownFieldsUnchecked(e);
             if cli.strict {
                 return Err(unchecked);
@@ -109,7 +115,7 @@ fn check_unknown_fields(
                 None,
                 cli.error_format,
             );
-            Ok(Vec::new())
+            Ok(None)
         }
     }
 }
@@ -136,7 +142,7 @@ fn reject_unknown_fields(fields: &[UnknownField]) -> Result<(), CliError> {
 fn run_inspect(
     io: &mut impl CliIo,
     input: &str,
-    unknown_fields: &[UnknownField],
+    unknown_fields: Option<&[UnknownField]>,
 ) -> Result<ExitStatus, CliError> {
     let (json, circuit) = inspect::parse(input)?;
     let inspection = inspect::inspect(&json, &circuit, unknown_fields);

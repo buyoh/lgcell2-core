@@ -12,7 +12,8 @@ use serde::Serialize;
 #[derive(Debug, Serialize)]
 pub struct Inspection<'a> {
     delayed_wires: Vec<DelayedWire<'a>>,
-    unknown_fields: Vec<UnknownFieldJson<'a>>,
+    /// 調べられなければ None。
+    unknown_fields: Option<Vec<UnknownFieldJson<'a>>>,
 }
 
 /// 遅延ワイヤ 1 つ。
@@ -40,18 +41,20 @@ pub fn parse(input: &str) -> Result<(CircuitJson, Circuit), ParseError> {
     Ok((json, circuit))
 }
 
-/// 回路を診断する。`json` は `circuit` を作った回路 JSON。
+/// 回路を診断する。`json` は `circuit` を作った回路 JSON。`unknown_fields` は調べられなければ None。
 pub fn inspect<'a>(
     json: &'a CircuitJson,
     circuit: &'a Circuit,
-    unknown_fields: &'a [UnknownField],
+    unknown_fields: Option<&'a [UnknownField]>,
 ) -> Inspection<'a> {
     Inspection {
         delayed_wires: collect_delayed_wires(circuit, json),
-        unknown_fields: unknown_fields
-            .iter()
-            .map(|field| UnknownFieldJson { path: &field.path })
-            .collect(),
+        unknown_fields: unknown_fields.map(|fields| {
+            fields
+                .iter()
+                .map(|field| UnknownFieldJson { path: &field.path })
+                .collect()
+        }),
     }
 }
 

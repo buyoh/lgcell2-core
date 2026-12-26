@@ -104,3 +104,21 @@ fn unreadable_values_are_errors_even_if_the_circuit_parses() {
         assert!(find_unknown_fields(&json).is_err(), "{value}");
     }
 }
+
+/// 長い名前は省略する（場所の長さに上限を付ける）。
+#[test]
+fn long_names_are_abbreviated() {
+    let (just, long) = ("あ".repeat(100), "あ".repeat(101));
+    let json = format!(
+        r#"{{ "{long}": 1, "defs": {{ "{just}": {{ "x": 1 }}, "{long}": {{ "x": 1 }} }} }}"#
+    );
+    let mut found = paths(&json);
+    found.sort();
+    let mut expected = [
+        format!(r#"$["{just}…"]"#),
+        format!(r#"$.defs["{just}"].x"#),
+        format!(r#"$.defs["{just}…"].x"#),
+    ];
+    expected.sort();
+    assert_eq!(found, expected);
+}
