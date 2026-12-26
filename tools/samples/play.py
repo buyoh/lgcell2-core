@@ -4,7 +4,7 @@
     python3 tools/samples/play.py calculator "12+34*5="     # キーを打つたびの表示
     python3 tools/samples/play.py life_game glider 8        # 0..8 世代の盤面
 
-CLI は回路の components を外から差し替えられないので、入力を generator に置き換えた回路 JSON を作って渡す。
+ボタンの操作をシナリオ（--scenario）で渡し、表示部のセルの変化だけを受け取る。
 """
 
 import json
@@ -13,23 +13,21 @@ import sys
 
 import calculator
 import life
-from generate import OUT, SAMPLES
+import scenario
+from generate import OUT, SAMPLES, TESTS
 
-CLI = OUT.parents[3] / "target/release/lgcell2"
+CLI = TESTS.parents[1] / "target/release/lgcell2"
 
 
-def run(name, inputs, ticks):
-    """入力コンポーネントを inputs（generator）で上書きして実行し、tick ごとのセルを返す。"""
-    circuit = json.loads((OUT / name / "circuit.json").read_text(encoding="utf-8"))
-    replaced = [c["target"] for c in inputs]
-    circuit["components"] = [c for c in circuit["components"] if c["target"] not in replaced] + inputs
-    circuit["consoles"] = []  # 置き換えたボタンを指すコンソールボタンはエラーになる
+def run(name, events, ticks, cells):
+    """操作の列を与えて実行し、cells（observe の CellSelector）の値を tick ごとに返す。"""
+    inputs = {"ticks": ticks, "events": events, "observe": {"mode": "changes", "cells": [cells]}}
     result = subprocess.run(
-        [CLI, "--ticks", str(ticks)], input=json.dumps(circuit), capture_output=True, text=True
+        [CLI, OUT / name / "circuit.json", "--scenario", "-"], input=json.dumps(inputs), capture_output=True, text=True
     )
     if result.returncode:
         sys.exit(result.stderr)
-    return [t["cells"] for t in json.loads(result.stdout)["ticks"]]
+    return scenario.replay(result.stdout)
 
 
 def main():
@@ -38,13 +36,14 @@ def main():
     if sys.argv[1] == "calculator":
         keys = sys.argv[2]
         times, ticks = calculator.schedule(keys)
-        states = run("calculator", calculator.press(times, keys), ticks)
+        states = run("calculator", calculator.press(times, keys), ticks, scenario.DISPLAY)
         for key, end in zip(keys, [*times[1:], ticks]):
             print(key, calculator.render(states[end - 1]), f"(tick {end - 1})")
     else:
         generations = int(sys.argv[3]) if len(sys.argv) > 3 else 4
         case = life.case("play", "", life.cells_of(sys.argv[2]), generations)
-        for generation, cells in enumerate(run("life_game", case["components"], generations + 1)):
+        states = run("life_game", case["events"], generations + 1, scenario.BOARD)
+        for generation, cells in enumerate(states):
             print(f"generation {generation}\n{life.render(cells)}\n")
 
 

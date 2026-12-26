@@ -384,14 +384,8 @@ def schedule(keys):
 
 
 def press(times, keys):
-    """各キーの generator。押した tick だけ 1（最後は 0 のまま）。"""
-    out = []
-    for y, k in enumerate(KEYS):
-        ticks = {t for t, pressed in zip(times, keys) if pressed == k}
-        if ticks:
-            pattern = "".join("01"[t in ticks] for t in range(max(ticks) + 2))
-            out.append({"type": "generator", "target": [0, y], "pattern": pattern})
-    return out
+    """キーを押す操作の列（シナリオの events と同じ形）。"""
+    return [{"tick": t, "type": "press", "target": [0, KEYS.index(k)]} for t, k in zip(times, keys)]
 
 
 def case(name, keys, comment="", value=...):
@@ -400,7 +394,7 @@ def case(name, keys, comment="", value=...):
     shown = "ERR" if value is None else value
     return {
         "name": name, "comment": f"{keys} → {shown}" + (f"（{comment}）" if comment else ""),
-        "ticks": ticks, "components": press(times, keys), "expected": expected(value),
+        "ticks": ticks, "events": press(times, keys), "expected": expected(value),
     }  # fmt: skip
 
 
@@ -445,22 +439,23 @@ def cases():
     keys, times = "9*99999999=", list(range(11))
     out.append({
         "name": "busy_blanks_display", "comment": "× の途中は BUSY だけ点灯", "ticks": 20,
-        "components": press(times, keys), "expected": expected(0, busy=True),
+        "events": press(times, keys), "expected": expected(0, busy=True),
     })  # fmt: skip
     out.append({
         "name": "busy_ignores_keys", "comment": "3*99999= の途中に押した 5 + 5 は無視", "ticks": 8 + WAIT,
-        "components": press([*range(8), 12, 14, 16], "3*99999=5+5"), "expected": expected(299997),
+        "events": press([*range(8), 12, 14, 16], "3*99999=5+5"), "expected": expected(299997),
     })  # fmt: skip
     out.append({
         "name": "clear_aborts_busy", "comment": "× の途中の C で中断し、続けて 4+5=", "ticks": 26,
-        "components": press([*times, 20, 21, 22, 23, 24], keys + "C4+5="), "expected": expected(9),
+        "events": press([*times, 20, 21, 22, 23, 24], keys + "C4+5="), "expected": expected(9),
     })  # fmt: skip
     out.append({
         "name": "clear_wins_over_other_keys", "comment": "C と 7・+・= を同時に押す", "ticks": 3,
-        "components": press([0, 1, 2, 2, 2, 2], "12C7+="), "expected": expected(0),
+        "events": press([0, 1, 2, 2, 2, 2], "12C7+="), "expected": expected(0),
     })  # fmt: skip
     # 表示の移り変わりを tick ごとに検証する。1 の位の BCD と、レジスタの中（インスタンスのセル）
     watched = case("display_every_tick", "7+5=", "tick ごとの表示の 1 の位を検証")
+    watched["components"] = []
     ones = [7, 7, 5, 2]
     x = PANEL_X + 3 * (DIGITS - 1)
     for bit in range(4):

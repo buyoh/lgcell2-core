@@ -1,0 +1,13 @@
+{
+  "ticks": 9,
+  "events": [
+    {"tick": 0, "type": "press", "console": "edit", "index": 32},
+    {"tick": 0, "type": "press", "console": "edit", "index": 1},
+    {"tick": 0, "type": "press", "console": "edit", "index": 33},
+    {"tick": 0, "type": "press", "console": "edit", "index": 18},
+    {"tick": 0, "type": "press", "console": "edit", "index": 34},
+    {"tick": 0, "type": "press", "console": "board", "index": 1},
+    {"tick": 5, "type": "press", "console": "board", "index": 1}
+  ],
+  "observe": {"mode": "changes", "cells": [{"region": {"min": [20, 0], "max": [35, 15]}}, {"instance": "c2/r1", "target": [8, 0]}]}
+}

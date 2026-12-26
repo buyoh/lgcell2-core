@@ -150,17 +150,27 @@ def expected(live):
     return {f"{BOARD_X + x},{y}": (x, y) in live for y in range(SIZE) for x in range(SIZE)}
 
 
-def generator(target, pattern):
-    return {"type": "generator", "target": list(target), "pattern": pattern}
+def press(target, *ticks):
+    """target のボタンを各 tick に押す操作の列（シナリオの events と同じ形）。"""
+    return [{"tick": t, "type": "press", "target": list(target)} for t in ticks]
 
 
-def case(name, comment, live, generations, final=None, extra=(), run="1"):
-    """tick 0 で live を編集ボタンから置き、generations 世代進める。"""
-    seeds = [generator(p, "10") for p in sorted(live)]
-    components = [generator(CONTROL["run"], run), *seeds, *extra]
+def force_dice(values):
+    """全マスの rand_in を固定する操作の列。values は 1 にするマス。"""
+    return [
+        {"tick": 0, "type": "force", "instance": f"c{x}/r{y}", "target": list(DICE), "value": (x, y) in values}
+        for x in range(SIZE)
+        for y in range(SIZE)
+    ]
+
+
+def case(name, comment, live, generations, final=None, extra=(), run=(0,)):
+    """tick 0 で live を編集ボタンから置き、generations 世代進める。run は run ボタンを押す tick（押す度に切り替わる）。"""
+    seeds = [event for p in sorted(live) for event in press(p, 0)]
+    events = [*press(CONTROL["run"], *run), *seeds, *extra]
     final = after(live, generations) if final is None else final
     ticks = generations + 1
-    return {"name": name, "comment": comment, "ticks": ticks, "components": components, "expected": expected(final)}
+    return {"name": name, "comment": comment, "ticks": ticks, "events": events, "expected": expected(final)}
 
 
 def cases():
@@ -176,32 +186,36 @@ def cases():
     out.append(case("soup_20", "乱雑な盤面を 20 世代進める", soup(), 20))
     # グライダーは 4 世代で (1, 1) 進むので、一辺 16 のトーラスでは 64 世代で元の位置に戻る
     out.append(case("glider_wraps_around", "64 世代で一周して元に戻る", glider, 64, final=glider))
-    out.append(case("paused_board_holds", "run が 0 なら盤面を保持する", glider, 9, final=glider, run="0"))
-    out.append(case("run_can_pause", "3 世代進めてから止める", glider, 9, final=after(glider, 3), run="01110"))
+    out.append(case("paused_board_holds", "run が 0 なら盤面を保持する", glider, 9, final=glider, run=()))
+    out.append(case("run_can_pause", "3 世代進めてから止める", glider, 9, final=after(glider, 3), run=(1, 4)))
     toggled = glider ^ {(1, 0), (9, 9)}
     out.append(case(
         "edit_toggles_cell", "tick 2 で生きたマス (1,0) を消し、死んだマス (9,9) を置く", glider, 4, final=toggled,
-        extra=[generator((9, 9), "0010")], run="0",
+        extra=[*press((1, 0), 2), *press((9, 9), 2)], run=(),
     ))  # fmt: skip
-    out[-1]["components"] = [
-        generator((1, 0), "1010") if c["target"] == [1, 0] else c for c in out[-1]["components"]
-    ]
-    out.append(case("clear_erases_board", "tick 5 で全消去", glider, 6, final=set(), extra=[generator(CONTROL["clear"], "0000010")]))
-    # 同時に押したときの優先順位。乱数の値は仕様で固定されていないので、値によらない組み合わせだけを見る
+    out.append(case("clear_erases_board", "tick 5 で全消去", glider, 6, final=set(), extra=press(CONTROL["clear"], 5)))
+    # random は各マスの rand_in の値を盤面に入れる。乱数の値は仕様で固定されていないので、rand_in を固定して確かめる。
+    # 盤面が空だと、規則で更新・保持したマスがすべて死ぬので、優先順位の誤りに気づけない。先にグライダーを置く
+    dice = force_dice(soup())
+    random = press(CONTROL["random"], 1)
+    out.append(case("random_takes_dice", "tick 1 の random で乱雑な盤面を入れる", glider, 1, final=soup(), extra=[*dice, *random], run=()))
+    out.append(case("random_wins_over_run", "tick 1 で random と run", glider, 1, final=soup(), extra=[*dice, *random], run=(1,)))
+    # 同時に押したときの優先順位（乱数の値によらない組み合わせ）
     everything = {(x, y) for x in range(SIZE) for y in range(SIZE)}
-    clear, dice = generator(CONTROL["clear"], "10"), generator(CONTROL["random"], "10")
-    out.append(case("edit_wins_over_random", "全マスの編集と random", everything, 0, extra=[dice], run="0"))
-    out.append(case("clear_wins_over_all", "全マスの編集と random と clear", everything, 0, final=set(), extra=[dice, clear]))
+    clear, random = press(CONTROL["clear"], 0), press(CONTROL["random"], 0)
+    out.append(case("edit_wins_over_random", "全マスの編集と random", everything, 0, extra=random, run=()))
+    out.append(case("clear_wins_over_all", "全マスの編集と random と clear", everything, 0, final=set(), extra=[*random, *clear]))
     edited = step(step(glider)) ^ {(9, 9)}  # 編集した tick も、ほかのマスは 1 世代進む
-    out.append(case("edit_while_running", "tick 2 でマス (9,9) を置く", glider, 2, final=edited, extra=[generator((9, 9), "0010")]))
+    out.append(case("edit_while_running", "tick 2 でマス (9,9) を置く", glider, 2, final=edited, extra=press((9, 9), 2)))
     # initial（set_cell）で出力ポートに置いた盤面は「前の世代」になるので、tick 0 で 1 世代進む
     out.append({
         "name": "initial_state_on_module_outputs", "comment": "ボタンを使わず initial で盤面を与える", "ticks": 8,
         "initial": {k: True for k, v in expected(cells_of("r_pentomino")).items() if v},
-        "components": [generator(CONTROL["run"], "1")], "expected": expected(after(cells_of("r_pentomino"), 8)),
+        "events": press(CONTROL["run"], 0), "expected": expected(after(cells_of("r_pentomino"), 8)),
     })  # fmt: skip
     # 中間の世代も検証する: ブリンカーの端と中央を tester で毎 tick 見る。インスタンスの中のセルも同じ値になる
     blinker = case("blinker_every_tick", "ブリンカーの 4 マスを毎 tick 検証する", cells_of("blinker"), 9)
+    blinker["components"] = []
     for x, y, pattern in [(6, 7, "10"), (7, 7, "1"), (7, 6, "01"), (9, 7, "0")]:
         blinker["components"] += [
             {"type": "tester", "target": [BOARD_X + x, y], "expected": pattern, "loop": True},
@@ -211,6 +225,7 @@ def cases():
 
 
 ALIVE_X = life_cell().outputs[0].x
+DICE = next(cell.pos for kind, cell, *_ in life_cell().components if kind == "rand_in")
 
 
 def render(cells):

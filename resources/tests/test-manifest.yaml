@@ -971,6 +971,18 @@ tests:
     comment: "initial / expected のキーで、定義の中の順序回路の初期状態を与えて確かめる"
 
   # === シナリオの出力とエラー ===
+  - name: scenario_calculator_keys
+    type: scenario
+    path: scenario/calculator_keys
+    circuit: simulation/example/calculator
+    comment: "電卓のキーをコンソールから打ち、打つたびの表示を検証する（tools/samples/scenario.py で生成）"
+
+  - name: scenario_life_glider
+    type: scenario
+    path: scenario/life_glider
+    circuit: simulation/example/life_game
+    comment: "ライフゲームをコンソールから操作し、盤面の変化だけを出力する（tools/samples/scenario.py で生成）"
+
   - name: scenario_button_press
     type: scenario
     path: scenario/button_press
