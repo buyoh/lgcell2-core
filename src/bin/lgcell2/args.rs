@@ -37,6 +37,10 @@ pub struct Cli {
     #[arg(short = 'v', long)]
     pub view: bool,
 
+    /// 回路 JSON に未知のフィールドがあればエラーにする（既定では標準エラーに警告を出す）
+    #[arg(long)]
+    pub strict: bool,
+
     /// エラーの出力形式（human: `error[<code>]: <message>`、json: 1 行の JSON）
     #[arg(long, value_enum, default_value_t = ErrorFormat::Human)]
     pub error_format: ErrorFormat,

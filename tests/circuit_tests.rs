@@ -19,7 +19,9 @@ use std::process::ExitCode;
 use std::sync::Mutex;
 use std::time::Instant;
 
-use test_helpers::{case_names, test_scenario_case, test_simulation_case, test_validation_case};
+use test_helpers::{
+    case_names, test_scenario_case, test_simulation_case, test_unknown_fields, test_validation_case,
+};
 
 const MANIFEST_PATH: &str = "resources/tests/test-manifest.yaml";
 
@@ -207,6 +209,11 @@ fn collect_trials() -> Vec<Trial> {
         match entry.test_type {
             TestType::Simulation => match case_names(&entry.path) {
                 Ok(cases) => {
+                    let path = entry.path.clone();
+                    trials.push(Trial {
+                        name: format!("{}::circuit_json_unknown_fields", entry.name),
+                        run: Box::new(move || test_unknown_fields(&path)),
+                    });
                     for case in cases {
                         let path = entry.path.clone();
                         trials.push(Trial {

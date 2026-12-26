@@ -4,6 +4,7 @@ use std::path::Path;
 use clap::Parser;
 use lgcell2_core::circuit::Circuit;
 use lgcell2_core::parser::json::parse_circuit_json;
+use lgcell2_core::parser::unknown_fields::{UnknownField, find_unknown_fields};
 use lgcell2_core::scenario::{JsonLinesSink, ScenarioRun, parse_scenario_json};
 use lgcell2_core::simulation::SimulatorSimple;
 use lgcell2_core::simulation::report::{ReportOptions, write_simulation_output};
@@ -15,7 +16,7 @@ mod output;
 mod view;
 
 use args::{Cli, Mode, ScenarioSource, select_mode};
-use error::{CliError, report_error};
+use error::{CliError, report_error, report_warning};
 use io::{CliIo, RealIo};
 
 /// 検証（tester・シナリオの期待値）の不一致で終わるときの終了コード。
@@ -54,6 +55,14 @@ fn read_input(io: &mut impl CliIo, file: Option<&Path>) -> Result<String, CliErr
 fn run(cli: Cli, io: &mut impl CliIo) -> Result<ExitStatus, CliError> {
     let mode = select_mode(&cli)?;
     let input = read_input(io, cli.file.as_deref())?;
+    // 打ち間違い（`modlues` など）は解析のエラー（`instance-not-found` など）の原因にもなるので、解析の前に知らせる
+    let unknown_fields = find_unknown_fields(&input);
+    for field in &unknown_fields {
+        report_warning(&mut io.stderr(), field, cli.error_format);
+    }
+    if cli.strict {
+        reject_unknown_fields(&unknown_fields)?;
+    }
     let circuit = parse_circuit_json(&input)?;
 
     match mode {
@@ -67,6 +76,17 @@ fn run(cli: Cli, io: &mut impl CliIo) -> Result<ExitStatus, CliError> {
             view::run_view_mode(circuit).map_err(CliError::View)?;
             Ok(ExitStatus::Success)
         }
+    }
+}
+
+/// `--strict`。未知のフィールドが 1 つでもあればエラーにする。
+fn reject_unknown_fields(fields: &[UnknownField]) -> Result<(), CliError> {
+    match fields.first() {
+        None => Ok(()),
+        Some(first) => Err(CliError::UnknownField {
+            first: first.path.clone(),
+            count: fields.len(),
+        }),
     }
 }
 

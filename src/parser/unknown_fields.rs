@@ -1,0 +1,238 @@
+//! 回路 JSON の未知のフィールドの検出。
+//!
+//! 回路の読み込み（`parse_circuit_json`）は、前方互換のため未知のフィールドを無視する。打ち間違い
+//! （`componets` など）に気づけるよう、読み込みとは別に、既知のキーの表で `serde_json::Value` を走査する。
+//!
+//! 表は `schema.rs` の DTO と対応し、フィールドを足したら両方を直す。ずれはリソーステスト
+//! `simulation/schema/all_fields`（全フィールドを書いた回路）で見つかる。
+//! `serde_ignored` は、内部タグ付きの enum（コンポーネント）の中のキーを報告できないので使わない。
+
+use serde_json::{Map, Value};
+
+/// 回路 JSON の未知のフィールド 1 つ。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnknownField {
+    /// JSON の中の場所。例: `$.componets`、`$.components[2].pattrn`、`$.defs["adder"].wires[0].knd`
+    pub path: String,
+}
+
+/// 回路 JSON の文字列から未知のフィールドを探す。
+///
+/// JSON として読めない場合は空を返す（構文の誤りは `parse_circuit_json` が報告する）。型が違うところや
+/// 未知の `type` の中はたどらない（同じく `parse_circuit_json` のエラーになる）。
+pub fn find_unknown_fields(input: &str) -> Vec<UnknownField> {
+    let mut found = Vec::new();
+    if let Ok(root) = serde_json::from_str::<Value>(input) {
+        walk_object(&root, &ROOT, "$", &mut found);
+    }
+    found
+}
+
+/// オブジェクトの種類。
+enum Shape {
+    /// 既知のフィールドが決まっているオブジェクト。
+    Plain(Fields),
+    /// `type` の値で既知のフィールドが変わるオブジェクト。表は (`type` の値, フィールド)。
+    Tagged(&'static [(&'static str, Fields)]),
+}
+
+/// 既知のフィールドと、その値の中のたどり方。
+type Fields = &'static [(&'static str, Child)];
+
+/// フィールドの値の中のたどり方。
+enum Child {
+    /// 中にオブジェクトを持たない（または、解析でエラーになる旧フィールド）。
+    Leaf,
+    Object(&'static Shape),
+    /// オブジェクトの配列。
+    Array(&'static Shape),
+    /// 名前をキーとするオブジェクトのマップ。
+    Map(&'static Shape),
+}
+
+use Child::{Array, Leaf, Object};
+
+static ROOT: Shape = Shape::Plain(&[
+    ("wires", Array(&WIRE)),
+    ("components", Array(&COMPONENT)),
+    ("modules", Array(&MODULE)),
+    ("defs", Child::Map(&DEF)),
+    ("consoles", Array(&CONSOLE)),
+    // 旧スキーマのフィールド（解析でエラーになるので、未知のフィールドとしては報告しない）
+    ("input", Leaf),
+    ("output", Leaf),
+    ("subs", Leaf),
+    ("generators", Leaf),
+    ("testers", Leaf),
+    ("sub_circuits", Leaf),
+]);
+
+static WIRE: Shape = Shape::Plain(&[("src", Leaf), ("dst", Leaf), ("kind", Leaf)]);
+
+static MODULE: Shape = Shape::Plain(&[
+    ("name", Leaf),
+    ("def", Leaf),
+    ("in", Leaf),
+    ("out", Leaf),
+    // 旧スキーマのフィールド
+    ("type", Leaf),
+    ("sub_circuit", Leaf),
+    ("input", Leaf),
+    ("output", Leaf),
+]);
+
+static DEF: Shape = Shape::Plain(&[
+    ("wires", Array(&WIRE)),
+    ("in", Leaf),
+    ("out", Leaf),
+    ("modules", Array(&MODULE)),
+    ("components", Array(&DEF_COMPONENT)),
+    // 旧スキーマのフィールド
+    ("sub_input", Leaf),
+    ("sub_output", Leaf),
+]);
+
+/// ボタン・rand_in・ライト。`instance` は解析でエラーになる。
+const UI_COMPONENT: Fields = &[("type", Leaf), ("target", Leaf), ("instance", Leaf)];
+
+const CLOCK: Fields = &[
+    ("type", Leaf),
+    ("target", Leaf),
+    ("interval", Leaf),
+    ("instance", Leaf),
+];
+
+static COMPONENT: Shape = Shape::Tagged(&[
+    (
+        "generator",
+        &[
+            ("type", Leaf),
+            ("target", Leaf),
+            ("pattern", Leaf),
+            ("loop", Leaf),
+        ],
+    ),
+    (
+        "tester",
+        &[
+            ("type", Leaf),
+            ("target", Leaf),
+            ("expected", Leaf),
+            ("loop", Leaf),
+            ("instance", Leaf),
+        ],
+    ),
+    ("toggle_btn", UI_COMPONENT),
+    ("pulse_btn", UI_COMPONENT),
+    ("push_btn", UI_COMPONENT),
+    ("cell_light", UI_COMPONENT),
+    ("rand_in", UI_COMPONENT),
+    ("clock", CLOCK),
+    ("cell_color3_light", UI_COMPONENT),
+]);
+
+static DEF_COMPONENT: Shape = Shape::Tagged(&[
+    ("toggle_btn", UI_COMPONENT),
+    ("pulse_btn", UI_COMPONENT),
+    ("push_btn", UI_COMPONENT),
+    ("cell_light", UI_COMPONENT),
+    ("rand_in", UI_COMPONENT),
+    ("clock", CLOCK),
+    ("cell_color3_light", UI_COMPONENT),
+]);
+
+static CONSOLE: Shape = Shape::Plain(&[
+    ("name", Leaf),
+    ("title", Leaf),
+    ("viewport", Leaf),
+    ("components", Array(&CONSOLE_COMPONENT)),
+]);
+
+/// コンソールの button・light。
+const CONSOLE_REF: Fields = &[
+    ("type", Leaf),
+    ("pos", Leaf),
+    ("size", Leaf),
+    ("label", Leaf),
+    ("target", Leaf),
+    ("instance", Leaf),
+];
+
+static CONSOLE_COMPONENT: Shape = Shape::Tagged(&[
+    ("button", CONSOLE_REF),
+    ("light", CONSOLE_REF),
+    (
+        "window",
+        &[
+            ("type", Leaf),
+            ("pos", Leaf),
+            ("size", Leaf),
+            ("label", Leaf),
+            ("region", Object(&REGION)),
+            ("instance", Leaf),
+        ],
+    ),
+]);
+
+static REGION: Shape = Shape::Plain(&[("min", Leaf), ("max", Leaf)]);
+
+fn walk_object(value: &Value, shape: &Shape, path: &str, found: &mut Vec<UnknownField>) {
+    let Value::Object(map) = value else { return };
+    let Some(fields) = known_fields(map, shape) else {
+        return;
+    };
+    for (key, value) in map {
+        let path = field_path(path, key);
+        match fields.iter().find(|(name, _)| name == key) {
+            None => found.push(UnknownField { path }),
+            Some((_, Leaf)) => {}
+            Some((_, Object(shape))) => walk_object(value, shape, &path, found),
+            Some((_, Array(shape))) => {
+                for (i, item) in value.as_array().into_iter().flatten().enumerate() {
+                    walk_object(item, shape, &format!("{path}[{i}]"), found);
+                }
+            }
+            Some((_, Child::Map(shape))) => {
+                for (name, item) in value.as_object().into_iter().flatten() {
+                    walk_object(item, shape, &format!("{path}[{}]", quoted(name)), found);
+                }
+            }
+        }
+    }
+}
+
+/// オブジェクトの既知のフィールド。`type` がない・未知なら `None`。
+fn known_fields(map: &Map<String, Value>, shape: &Shape) -> Option<Fields> {
+    match shape {
+        Shape::Plain(fields) => Some(fields),
+        Shape::Tagged(variants) => {
+            let tag = map.get("type")?.as_str()?;
+            variants
+                .iter()
+                .find(|(name, _)| *name == tag)
+                .map(|(_, fields)| *fields)
+        }
+    }
+}
+
+/// `path` のオブジェクトの `key` の場所。識別子として書けないキーは `["..."]` にする。
+fn field_path(path: &str, key: &str) -> String {
+    let is_identifier = key
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'$')
+        && key.bytes().next().is_some_and(|b| !b.is_ascii_digit());
+    if is_identifier {
+        format!("{path}.{key}")
+    } else {
+        format!("{path}[{}]", quoted(key))
+    }
+}
+
+/// JSON の文字列としての表記（引用符・エスケープ付き）。
+fn quoted(s: &str) -> String {
+    Value::from(s).to_string()
+}
+
+#[cfg(test)]
+#[path = "unknown_fields_tests.rs"]
+mod unknown_fields_tests;

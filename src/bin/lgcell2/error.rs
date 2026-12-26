@@ -1,4 +1,5 @@
 use lgcell2_core::base::{ErrorInfo, ParseError, ScenarioError};
+use lgcell2_core::parser::unknown_fields::UnknownField;
 
 /// CLI で起こるエラー。回路のエラー（`ParseError`）に、CLI 固有の失敗を加える。
 #[derive(Debug, thiserror::Error)]
@@ -22,6 +23,10 @@ pub enum CliError {
     #[error(transparent)]
     Parse(#[from] ParseError),
 
+    /// `--strict` で、回路 JSON に未知のフィールドがある（`first` は最初の 1 つの場所、`count` は個数）。
+    #[error("unknown field at {first}{}", and_more(*.count))]
+    UnknownField { first: String, count: usize },
+
     #[error(transparent)]
     Scenario(#[from] ScenarioError),
 
@@ -41,10 +46,21 @@ impl CliError {
             CliError::Parse(e) => e.info(),
             CliError::Scenario(e) => e.info(),
             CliError::InvalidArguments(m) => ErrorInfo::new("invalid-arguments", m.clone()),
+            CliError::UnknownField { .. } => ErrorInfo::new(UNKNOWN_FIELD_CODE, self.to_string()),
             CliError::Read { .. } | CliError::Write(_) => ErrorInfo::new("io", self.to_string()),
             CliError::Output(e) => ErrorInfo::output(e.to_string()),
             CliError::View(m) => ErrorInfo::new("view", m.clone()),
         }
+    }
+}
+
+/// 未知のフィールドの警告・エラーのコード。
+const UNKNOWN_FIELD_CODE: &str = "unknown-field";
+
+fn and_more(count: usize) -> String {
+    match count {
+        0 | 1 => String::new(),
+        n => format!(" (and {} more)", n - 1),
     }
 }
 
@@ -67,6 +83,32 @@ pub fn report_error<W: std::io::Write>(out: &mut W, info: &ErrorInfo, format: Er
     let line = match format {
         ErrorFormat::Human => format!("error[{}]: {}", info.code, info.message),
         ErrorFormat::Json => serde_json::to_string(info).expect("ErrorInfo serializes to JSON"),
+    };
+    let _ = writeln!(out, "{line}").and_then(|()| out.flush());
+}
+
+/// 未知のフィールドの警告を指定の形式で 1 行にして `out`（標準エラー）に書き出す。
+/// 書き込みの失敗は `report_error` と同じく無視する。
+pub fn report_warning<W: std::io::Write>(out: &mut W, field: &UnknownField, format: ErrorFormat) {
+    /// 警告の JSON。エラーの行（`ErrorInfo`）とは `severity` の有無で区別できる。
+    #[derive(serde::Serialize)]
+    struct WarningJson<'a> {
+        severity: &'static str,
+        code: &'static str,
+        message: &'a str,
+        path: &'a str,
+    }
+
+    let message = format!("unknown field at {}", field.path);
+    let line = match format {
+        ErrorFormat::Human => format!("warning[{UNKNOWN_FIELD_CODE}]: {message}"),
+        ErrorFormat::Json => serde_json::to_string(&WarningJson {
+            severity: "warning",
+            code: UNKNOWN_FIELD_CODE,
+            message: &message,
+            path: &field.path,
+        })
+        .expect("warning serializes to JSON"),
     };
     let _ = writeln!(out, "{line}").and_then(|()| out.flush());
 }

@@ -1,5 +1,6 @@
 {
   "ticks": 2,
+  "unknown_fields": ["$.console", "$.defs[\"panel\"].consoles"],
   "cases": [
     {
       "name": "multiple_consoles_do_not_change_result",

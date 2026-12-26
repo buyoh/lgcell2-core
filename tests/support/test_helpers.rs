@@ -6,6 +6,7 @@ use lgcell2_core::base::{ErrorInfo, Pos};
 use lgcell2_core::circuit::Circuit;
 use lgcell2_core::parser::json::parse_circuit_json;
 use lgcell2_core::parser::schema::{CircuitJson, ComponentJson};
+use lgcell2_core::parser::unknown_fields::find_unknown_fields;
 use lgcell2_core::scenario::schema::{
     CellJson, EventJson, ExpectJson, ObserveJson, ObserveModeJson, ScenarioJson,
 };
@@ -26,6 +27,9 @@ struct CheckFile {
     /// rand_in のシード。省略時は 0。
     #[serde(default)]
     seed: u64,
+    /// `circuit.json` の未知のフィールドの場所。省略時はなし。`find_unknown_fields` の結果と一致すること。
+    #[serde(default)]
+    unknown_fields: Vec<String>,
     cases: Vec<TestCase>,
 }
 
@@ -123,6 +127,25 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
     );
 }
 
+/// simulation 型テストの `circuit.json` の未知のフィールドが、`check.json` の `unknown_fields` と一致することを確かめる。
+/// 検出の表（`parser/unknown_fields.rs`）と DTO のずれ、テストの回路の打ち間違いを見つける。
+pub fn test_unknown_fields(test_dir: &str) {
+    let circuit = read_file(&format!("resources/tests/{}/circuit.json", test_dir));
+    let check = read_check(test_dir).unwrap_or_else(|message| panic!("{message}"));
+    assert_unknown_fields(&circuit, &check.unknown_fields);
+}
+
+fn assert_unknown_fields(circuit: &str, expected: &[String]) {
+    let mut found: Vec<_> = find_unknown_fields(circuit)
+        .into_iter()
+        .map(|field| field.path)
+        .collect();
+    found.sort();
+    let mut expected = expected.to_vec();
+    expected.sort();
+    assert_eq!(found, expected, "unknown fields in circuit.json");
+}
+
 /// `check.json` のケースをシナリオに変換する。
 ///
 /// `initial` は tick 0 の `set_cell` にして `events` より前に置く（同じ tick の操作は書かれた順に適用される）。
@@ -195,7 +218,9 @@ impl ScenarioSink for CollectSink {
 /// `expected_error.json` があれば、代わりにシナリオのエラーを確かめる。
 pub fn test_scenario_case(test_dir: &str, circuit_dir: &str) {
     let circuit_path = format!("resources/tests/{}/circuit.json", circuit_dir);
-    let circuit = parse_circuit_json(&read_file(&circuit_path))
+    let circuit_content = read_file(&circuit_path);
+    assert_unknown_fields(&circuit_content, &[]);
+    let circuit = parse_circuit_json(&circuit_content)
         .unwrap_or_else(|e| panic!("Failed to build {}: {}", circuit_path, e));
     let scenario = read_file(&format!("resources/tests/{}/scenario.json", test_dir));
     let run = parse_scenario_json(&scenario).and_then(|s| ScenarioRun::new(circuit, &s));

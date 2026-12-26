@@ -241,3 +241,38 @@ fn broken_pipe_status_depends_on_mode() {
         ExitStatus::Success
     );
 }
+
+/// 未知のフィールドは解析の前に警告する。解析がエラーになるときも、原因の手掛かりとして出る。
+#[test]
+fn unknown_fields_are_warned_before_parsing() {
+    let run_circuit = |circuit: &str, args: &[&str]| {
+        let mut io = FakeIo {
+            stdin: circuit.to_string(),
+            ..FakeIo::default()
+        };
+        let result = run_args(&mut io, args);
+        (result, String::from_utf8(io.stderr).unwrap())
+    };
+
+    let typo = r#"{ "wires": [], "componets": [], "modlues": [] }"#;
+    let warnings = "warning[unknown-field]: unknown field at $.componets\n\
+                    warning[unknown-field]: unknown field at $.modlues\n";
+    let (result, stderr) = run_circuit(typo, &["-t", "0"]);
+    assert_eq!(result.unwrap(), ExitStatus::Success);
+    assert_eq!(stderr, warnings);
+
+    let (result, stderr) = run_circuit(typo, &["-t", "0", "--strict"]);
+    let info = result.unwrap_err().info();
+    assert_eq!(info.code, "unknown-field");
+    assert_eq!(info.message, "unknown field at $.componets (and 1 more)");
+    assert_eq!(stderr, warnings);
+
+    let invalid = r#"{ "wires": [{ "src": [0, 0], "dst": [0, 0], "kind": "positive" }], "x": 1 }"#;
+    let (result, stderr) = run_circuit(invalid, &["--error-format", "json"]);
+    assert_eq!(result.unwrap_err().info().code, "self-loop");
+    assert_eq!(
+        stderr,
+        "{\"severity\":\"warning\",\"code\":\"unknown-field\",\
+          \"message\":\"unknown field at $.x\",\"path\":\"$.x\"}\n"
+    );
+}

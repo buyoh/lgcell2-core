@@ -65,6 +65,7 @@ src/
 │   ├── json.rs         #   入口: 文字列 → CircuitJson → Circuit（parse_circuit_json / circuit_from_json / TryFrom）
 │   ├── defs.rs         #   定義（defs）の解決: 参照の検証、トポロジカルソート、循環の検出、構築
 │   ├── console.rs      #   コンソールの変換: ConsoleJson[] → ConsoleLayout[]（consoles_from_json）
+│   ├── unknown_fields.rs # 未知のフィールドの検出（find_unknown_fields）。既知のキーの表は schema.rs の DTO と対応させる
 │   └── convert.rs      #   要素の変換: ワイヤ・座標・パターン（DTO → ドメインの型）
 ├── view/               # TUI 描画（circuit に依存。端末にもシミュレータにも依存しない）
 │   └── renderer.rs     #   ViewRenderer
@@ -77,8 +78,10 @@ src/
 │   ├── error.rs        #   ErrorInfo → throw する Error オブジェクト
 │   └── types.rs        #   TS 型を生成する出力型・WasmExpansionLimits（tsify）
 └── bin/lgcell2/        # CLI（cli feature のみ）
-    ├── main.rs         #   引数解析と通常モード（JSON 出力）
-    ├── error.rs        #   CliError と標準エラー出力の形式（--error-format）
+    ├── main.rs         #   入口（run）。通常モード（JSON 出力）とシナリオモード（JSON Lines）
+    ├── args.rs         #   引数（Cli）と実行モードの決定（select_mode）
+    ├── io.rs           #   CliIo trait（標準入出力・ファイル）と RealIo。テストはフェイク
+    ├── error.rs        #   CliError、警告と標準エラー出力の形式（--error-format）
     └── view.rs         #   ビューモード（--view）
 ```
 
@@ -135,6 +138,7 @@ platform    ──→ (内部依存なし)
 
 - **`schema::CircuitJson`** などの DTO ↔ `Circuit` を `TryFrom`（上限は `ExpansionLimits::DEFAULT`）または `circuit_from_json`（引き下げた上限）で変換し、スキーマと内部モデルを隔離する。未知のフィールドは無視するが、旧スキーマ（v1）のフィールドは serde の段階でエラーにする
 - 定義は、参照の事前検証（`validate_module_refs`）→ トポロジカルソート → 依存順に `SubCircuitDef::new` で構築、の順で解決する。検証は各型のコンストラクタが行い、parser は変換と名前の解決だけを行う
+- `find_unknown_fields` は回路の読み込みとは独立で、CLI だけが呼ぶ（読み込みは未知のフィールドを無視する）
 - コンソールは `circuit_from_json` が回路の構築・展開サイズの判定の後に `consoles_from_json`（全コンソールの名前 → 名前の一意性 → 各コンソールの幾何）→ `Circuit::with_consoles`（参照の検証）の順で付ける
 - モジュールの依存は `json` → `defs` / `console` → `convert` → `schema`（上位は下位を直接使ってよい。逆向きの依存はない）
 - シミュレーション出力 JSON（`write_simulation_output()`。tick ごとに書き出し、全 tick をメモリに溜めない）は parser ではなく `simulation::report` にある。parser は simulation に依存しない
@@ -171,6 +175,7 @@ platform    ──→ (内部依存なし)
   - `type: simulation`: `resources/tests/simulation/**`（`circuit.json` と `check.json`）を実行し、期待値と比較する。ケースはシナリオに変換して `ScenarioRun`（CLI の `--scenario` と同じランナー）で実行する。`initial` / `expected` のキーは `"x,y"`（ルート）か `"<インスタンスパス>:x,y"`、`events` はシナリオの `events`（docs/spec/scenario.md）、`seed` は rand_in のシード（ファイルとケースの両方に書ける。省略時 0）。ケースの `components` は回路の components を上書きする（`merge_case_components`）。`check.json` の `tick_duration_ms`（ファイルとケースの両方に書ける。省略時 0）は 1 tick ごとに進める経過時間（ミリ秒）で、tick `k` の開始時の経過時間は `k × tick_duration_ms` になる（clock のテスト用）。ケースが入力コンポーネント（generator・ボタン・rand_in・clock）を持つときは、置き換えたボタンを指すコンソールボタンの参照が壊れないよう、回路の `consoles` を空にして構築する（そのケースの `events` はコンソールを指せない）
   - `type: scenario`: `resources/tests/scenario/**`（`scenario.json`）を `circuit.json` に与え、出力（JSON Lines）を `expected.jsonl` と行ごとに比較する。`expected_error.json`（`code`・`error_contains`）を置くと、シナリオのエラーを検証する。マニフェストの `circuit` で、回路を別のディレクトリの `circuit.json` から読める（複製しないため）
   - `type: parse_error`: `resources/tests/parse_error/**`（`circuit.json` と `expected.json`）で、エラーコード（`code`）・サブ回路パス（`sub_circuit_path`）と、メッセージの部分一致（`error_contains`）を検証する。`pos` / `console_name` / `console_component_index` はキーがあれば検証する（`null` なら `null` であること）
+  - simulation 型・scenario 型の回路は、未知のフィールドが `check.json` の `unknown_fields`（省略時は空。scenario 型は常に空）と一致することも確かめる（simulation 型のテスト名は `<name>::circuit_json_unknown_fields`）
   - 実行ロジックは `tests/support/test_helpers.rs`（`tests/` 直下に置くと、空のテストターゲットとしても扱われるため）
 - 外部リソースへのアクセスやファイル作成を伴うテストは必ずモックを使用する
 - Mock ライブラリによるメソッド差し替えは禁止。スタブ・依存性注入を使う

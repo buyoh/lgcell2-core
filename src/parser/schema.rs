@@ -3,6 +3,9 @@
 //! wasm feature のときは Tsify を derive し、TS の型定義を出力する（型定義のためだけで、
 //! `from_wasm_abi` は付けない。WASM 側は `JsValue` で受け取り、自分で変換する）。
 //! スキーマは docs/spec/circuit-json.md を参照。
+//!
+//! フィールドを足したら、未知のフィールドの検出の表（`unknown_fields.rs`）と、全フィールドを書いた
+//! リソーステスト（`resources/tests/simulation/schema/all_fields/circuit.json`）にも足す。
 
 use std::collections::HashMap;
 

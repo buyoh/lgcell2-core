@@ -912,6 +912,12 @@ tests:
     path: parse_error/console_instance_trailing_slash
     comment: "末尾が区切りのパス（a/）は a を指さない"
 
+  # === 回路 JSON のスキーマ ===
+  - name: all_fields
+    type: simulation
+    path: simulation/schema/all_fields
+    comment: "すべてのフィールドを書いた回路（未知のフィールドの検出の表と DTO の照合）"
+
   # === 定義の中のセル・入力の操作 ===
   - name: def_button_events
     type: simulation

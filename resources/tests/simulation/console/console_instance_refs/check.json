@@ -1,5 +1,6 @@
 {
   "ticks": 2,
+  "unknown_fields": ["$.defs[\"panel\"].consoles"],
   "cases": [
     {
       "name": "instance_refs_are_accepted",

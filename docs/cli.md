@@ -14,7 +14,7 @@
 lgcell2 [FILE] [-t <N> | --ticks <N>] [--verify] [--seed <N>]   # 通常モード
 lgcell2 [FILE] --scenario <SCENARIO>                             # シナリオモード
 lgcell2 [FILE] -v | --view                                       # ビューモード
-# 共通: [--error-format <human|json>]
+# 共通: [--strict] [--error-format <human|json>]
 ```
 
 | 引数 | 説明 |
@@ -25,7 +25,8 @@ lgcell2 [FILE] -v | --view                                       # ビューモ�
 | `--seed <N>` | rand_in のシード（[circuit-json.md](spec/circuit-json.md#rand_in)）。既定値 0（通常モードだけ。シナリオではシナリオ JSON の `seed` で指定する） |
 | `--scenario <SCENARIO>` | シナリオモードで実行する。`SCENARIO` はシナリオ JSON のファイル（[spec/scenario.md](spec/scenario.md)）。`-` なら標準入力から読み込む（`FILE` の指定が必要） |
 | `-v`, `--view` | ビューモードで起動する（[view-mode.md](view-mode.md)） |
-| `--error-format <human\|json>` | エラーの出力形式（[エラー](#エラー)）。既定値 `human` |
+| `--strict` | 回路 JSON に未知のフィールドがあれば、警告ではなくエラーにする（[未知のフィールドの警告](#未知のフィールドの警告)） |
+| `--error-format <human\|json>` | エラーと警告の出力形式（[エラー](#エラー)）。既定値 `human` |
 
 `--scenario` と `--view` は併用できません。通常モードだけの引数（`--ticks`・`--verify`・`--seed`）は、ほかのモードと併用できません。
 
@@ -75,6 +76,7 @@ echo '{"ticks":1000,"observe":{"mode":"final"}}' | lgcell2 calc.json --scenario 
 | 標準出力への書き込みに失敗 | `io` | `failed to write output: No space left on device (os error 28)` |
 | JSON の解析・回路の検証に失敗 | [spec/circuit-json.md の「制約とエラー」](spec/circuit-json.md#制約とエラー) を参照 | 同左 |
 | シナリオの解析・参照の解決に失敗 | [spec/scenario.md の「シナリオのエラー」](spec/scenario.md#シナリオのエラー)（`scenario-*`）を参照 | `events[0]: (1, 1) is not a button` |
+| `--strict` で、回路 JSON に未知のフィールドがある | `unknown-field` | `unknown field at $.componets (and 1 more)` |
 | 引数の組み合わせの誤り | `invalid-arguments` | `--ticks cannot be used with --view`、`--scenario - requires FILE` |
 | ビューモードの端末操作に失敗 | `view` | 端末操作のエラーのメッセージ |
 | 出力 JSON の生成に失敗 | `output` | serde_json のメッセージ |
@@ -96,6 +98,19 @@ echo '{"ticks":1000,"observe":{"mode":"final"}}' | lgcell2 calc.json --scenario 
 標準エラー出力に書き込めない場合（`2>&-` で閉じている場合など）も、終了コードは 1 です（エラーの 1 行は出力されません）。
 
 引数の書式誤り（未知のオプション、`--ticks` に数値以外など）は clap が検出し、終了コード 2 で終了します。この場合は `--error-format` に関わらず clap の形式で出力します。
+
+### 未知のフィールドの警告
+
+回路 JSON の未知のフィールドは無視されます（[circuit-json.md](spec/circuit-json.md#未知のフィールド)）が、フィールド名の打ち間違い（`componets` など）に気づけるよう、1 つごとに標準エラー出力へ警告を 1 行出します。警告は回路の解析の前に出すので、解析がエラーになる場合も、その前に出ます。形式は `--error-format` に従います。
+
+- `human`: `warning[unknown-field]: unknown field at $.componets`
+- `json`: エラーの行と違い、`severity` を持ちます
+
+  ```json
+  {"severity":"warning","code":"unknown-field","message":"unknown field at $.componets","path":"$.componets"}
+  ```
+
+`--strict` を指定すると、警告を出した後、回路を解析せずにエラー `unknown-field`（終了コード 1）で終了します。`path` は JSON の中の場所で、配列の要素は `[0]`、定義は `$.defs["adder"]` のように書きます。
 
 ## 例
 
