@@ -290,8 +290,9 @@ fn leave_is_called_once_even_if_loop_panics() {
     assert_eq!(data.borrow().leave_count, 1);
 }
 
+/// モジュールを含む回路を開ける。描画するのはルートのセル（モジュールのポートを含む）だけ。
 #[test]
-fn run_view_mode_rejects_circuit_with_modules() {
+fn circuit_with_modules_renders_module_ports() {
     let json = r#"{
         "wires":[],
         "modules":[{ "def":"inverter", "in":[[2,0]], "out":[[3,0]] }],
@@ -303,12 +304,18 @@ fn run_view_mode_rejects_circuit_with_modules() {
             }
         }
     }"#;
-
     let circuit = parse_circuit_json(json).expect("module circuit should parse");
-    let result = crate::view::run_view_mode(circuit);
-    assert!(result.is_err());
-    assert_eq!(
-        result.unwrap_err(),
-        "view mode does not support circuits with sub-circuit modules"
-    );
+    let console = StubConsole::new((20, 4), Vec::new());
+    let data = Rc::clone(&console.data);
+
+    // tick の間隔 0 で、描画のたびに 1 tick 進める
+    let result = run_view_loop_with_config(console, circuit, Duration::ZERO, Some(2));
+
+    assert!(result.is_ok(), "{result:?}");
+    let borrowed = data.borrow();
+    // 描画範囲の左上は (2, 0)。(2, 0) が入力ポート、(3, 0) が出力ポート
+    let first = borrowed.frames.first().expect("initial frame");
+    let last = borrowed.frames.last().expect("last frame");
+    assert!(first.contains("__...."), "{first}");
+    assert!(last.contains("_#...."), "{last}");
 }

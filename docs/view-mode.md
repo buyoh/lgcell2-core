@@ -75,11 +75,4 @@ tick:42 | running | (0,0)-(19,4)          (q:quit space:pause arrows:scroll)
 
 ## 制限事項
 
-- `modules` を 1 つ以上含む回路は View モードで開けません。次のエラーで終了します（終了コード 1）
-
-  ```text
-  view mode does not support circuits with sub-circuit modules
-  ```
-
-- `defs`（定義）があっても、`modules` が空なら起動できます
-- サブ回路を含む回路への対応は、サブ回路のフラット展開（spec-review 04 の Phase 2）で行う予定です
+- モジュールの内部セルは表示しません。表示するのは、ルート回路のセルとモジュールのポート（`modules[].in` / `out`）だけです

@@ -26,7 +26,7 @@ pub enum CliError {
     #[error(transparent)]
     Output(serde_json::Error),
 
-    /// ビューモードの失敗（非対応の回路、端末の操作）。
+    /// ビューモードの失敗（端末の操作）。
     #[error("{0}")]
     View(String),
 }

@@ -37,7 +37,7 @@ lgcell2 [FILE] [-t <N> | --ticks <N>] [-v | --view] [--error-format <human|json>
 | 標準出力への書き込みに失敗 | `io` | `failed to write output: No space left on device (os error 28)` |
 | JSON の解析・回路の検証に失敗 | [spec/circuit-json.md の「制約とエラー」](spec/circuit-json.md#制約とエラー) を参照 | 同左 |
 | `--ticks` と `--view` を同時に指定 | `invalid-arguments` | `--ticks and --view cannot be used together` |
-| `--view` で `modules` を含む回路を指定、ビューモードの端末操作に失敗 | `view` | `view mode does not support circuits with sub-circuit modules` |
+| ビューモードの端末操作に失敗 | `view` | 端末操作のエラーのメッセージ |
 | 出力 JSON の生成に失敗 | `output` | serde_json のメッセージ |
 
 出力形式は `--error-format` で選びます。
