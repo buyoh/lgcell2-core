@@ -26,7 +26,7 @@ fn render(circuit_json: &str, ticks: u64) -> String {
 #[test]
 fn output_json_has_expected_text() {
     let text = render(
-        r#"{ "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "negative" } ] }"#,
+        r#"{ "wires": [ { "s": [0, 0], "d": [1, 0], "k": "n" } ] }"#,
         2,
     );
 
@@ -62,7 +62,7 @@ fn zero_ticks_writes_empty_array() {
 #[test]
 fn verification_is_written_after_ticks() {
     let circuit = r#"{
-        "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+        "wires": [{ "s": [0, 0], "d": [1, 0], "k": "n" }],
         "components": [{ "type": "tester", "target": [1, 0], "expected": "0x0" }]
     }"#;
     let (text, summary) = render_with(circuit, 4, ReportOptions { verify: true });

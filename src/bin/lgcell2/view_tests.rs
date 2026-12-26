@@ -298,7 +298,7 @@ fn circuit_with_modules_renders_module_ports() {
         "modules":[{ "def":"inverter", "in":[[2,0]], "out":[[3,0]] }],
         "defs":{
             "inverter":{
-                "wires":[{"src":[0,0],"dst":[1,0],"kind":"negative"}],
+                "wires":[{"s":[0,0],"d":[1,0],"k":"n"}],
                 "in":[[0,0]],
                 "out":[[1,0]]
             }

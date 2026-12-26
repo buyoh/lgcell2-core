@@ -76,6 +76,7 @@ echo '{"ticks":1000,"observe":{"mode":"final"}}' | lgcell2 calc.json --scenario 
 |---|---|
 | `delayed_wires` | 1 tick 遅延するワイヤ（[伝搬遅延](index.md#伝搬遅延)）の一覧。ルート、続いてモジュールから使われている定義（名前の順に 1 回ずつ）の順で、それぞれの中は `wires` の順 |
 | `delayed_wires[].def` | ワイヤのある定義の名前。ルートなら `null`。定義の中のワイヤの座標は、定義のローカル座標 |
+| `delayed_wires[].src` / `dst` / `kind` | 入力元・出力先の座標と極性。回路 JSON のワイヤの `s` / `d` / `k` に当たり、極性は `"positive"` / `"negative"` で表す |
 | `delayed_wires[].declared` | ワイヤの `expect_delayed`（[circuit-json.md](spec/circuit-json.md#wire-オブジェクト)）。書かれていなければ `null`。意図した遅延に `true` を書いておけば、`null` のものだけを確かめればよくなる |
 | `unknown_fields` | [未知のフィールド](#未知のフィールドの警告)の場所（`path`）の一覧。一覧を出力できたときは、標準エラー出力に警告を出さない。調べられなければ `null`（標準エラー出力に警告を出す） |
 
@@ -146,7 +147,7 @@ echo '{"ticks":1000,"observe":{"mode":"final"}}' | lgcell2 calc.json --scenario 
 
 ```json
 {
-  "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+  "wires": [{ "s": [0, 0], "d": [1, 0], "k": "n" }],
   "components": [{ "type": "generator", "target": [0, 0], "pattern": "01" }]
 }
 ```

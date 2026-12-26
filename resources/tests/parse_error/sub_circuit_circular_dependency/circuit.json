@@ -3,13 +3,13 @@
   "modules": [{ "def": "alpha", "in": [[0, 0]], "out": [[1, 0]] }],
   "defs": {
     "alpha": {
-      "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+      "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }],
       "in": [[0, 0]],
       "out": [[1, 0]],
       "modules": [{ "def": "beta", "in": [[0, 0]], "out": [[1, 0]] }]
     },
     "beta": {
-      "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+      "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }],
       "in": [[0, 0]],
       "out": [[1, 0]],
       "modules": [{ "def": "alpha", "in": [[0, 0]], "out": [[1, 0]] }]

@@ -146,8 +146,8 @@ class Body:
         wires = []
         for src, dst, neg, delayed in self.wires:
             assert (dst.pos < src.pos) == delayed, f"遅延の想定違い: {src.pos} -> {dst.pos}"
-            kind = "negative" if neg else "positive"
-            wires.append({"src": src.pos, "dst": dst.pos, "kind": kind})
+            kind = "n" if neg else "p"
+            wires.append({"s": src.pos, "d": dst.pos, "k": kind})
         modules = [
             ({"name": n} if n else {})
             | {"def": d.name, "in": [c.pos for c in i], "out": [c.pos for c in o]}

@@ -26,7 +26,7 @@ const { simulate, WasmSimulator } = bg;
 // simulate (BigInt)
 {
   const circuit = JSON.stringify({
-    wires: [{ src: [0, 0], dst: [1, 0], kind: "positive" }],
+    wires: [{ s: [0, 0], d: [1, 0], k: "p" }],
   });
 
   const result = simulate(circuit, 3n);
@@ -40,7 +40,7 @@ const { simulate, WasmSimulator } = bg;
 // WasmSimulator の tick は bigint
 {
   const circuit = JSON.stringify({
-    wires: [{ src: [0, 0], dst: [1, 0], kind: "positive" }],
+    wires: [{ s: [0, 0], d: [1, 0], k: "p" }],
   });
   const sim = WasmSimulator.fromJson(circuit);
 
@@ -79,13 +79,13 @@ const { simulate, WasmSimulator } = bg;
 
 {
   const circuit = JSON.stringify({
-    wires: [{ src: [0, 0], dst: [1, 0], kind: "unknown" }],
+    wires: [{ s: [0, 0], d: [1, 0], k: "unknown" }],
   });
 
   assert.throws(
     () => simulate(circuit, 1n),
     (e) => {
-      // スキーマ v2 では kind は enum で、未知の値は serde のエラー（コード json）
+      // スキーマ v2 では k は enum で、未知の値は serde のエラー（コード json）
       assert.equal(e.code, "json");
       assert.equal(e.line, 1);
       return true;
@@ -102,7 +102,7 @@ const { simulate, WasmSimulator } = bg;
     wires: [],
     defs: {
       bad: {
-        wires: [{ src: [0, 0], dst: [0, 0], kind: "positive" }],
+        wires: [{ s: [0, 0], d: [0, 0], k: "p" }],
         in: [],
         out: [],
       },
@@ -126,7 +126,7 @@ const { simulate, WasmSimulator } = bg;
 // WasmSimulator.fromJson: 構造化されたエラー
 {
   assert.throws(
-    () => WasmSimulator.fromJson(JSON.stringify({ wires: [{ src: [0, 0], dst: [1, 0], kind: "foo" }] })),
+    () => WasmSimulator.fromJson(JSON.stringify({ wires: [{ s: [0, 0], d: [1, 0], k: "foo" }] })),
     (e) => {
       assert.ok(e instanceof Error, "thrown value is an Error");
       assert.equal(typeof e.stack, "string");
@@ -142,7 +142,7 @@ const { simulate, WasmSimulator } = bg;
 // WasmSimulator.setCell: 存在しないセル
 {
   const sim = WasmSimulator.fromJson(
-    JSON.stringify({ wires: [{ src: [0, 0], dst: [1, 0], kind: "positive" }] }),
+    JSON.stringify({ wires: [{ s: [0, 0], d: [1, 0], k: "p" }] }),
   );
   assert.throws(
     () => sim.setCell(99, 99, true),
@@ -163,7 +163,7 @@ const { simulate, WasmSimulator } = bg;
 {
   const sim = WasmSimulator.fromJson(
     JSON.stringify({
-      wires: [{ src: [0, 0], dst: [1, 0], kind: "positive" }],
+      wires: [{ s: [0, 0], d: [1, 0], k: "p" }],
       components: [{ type: "toggle_btn", target: [0, 0] }],
     }),
   );
@@ -206,7 +206,7 @@ const { simulate, WasmSimulator } = bg;
 
 // 型付きコンストラクタ: fromJson と同じ形のオブジェクト（CircuitJson）を受け取る
 const inverterCircuit = {
-  wires: [{ src: [0, 0], dst: [2, 0], kind: "positive" }],
+  wires: [{ s: [0, 0], d: [2, 0], k: "p" }],
   components: [
     { type: "generator", target: [0, 0], pattern: "01", loop: true },
     { type: "tester", target: [3, 0], expected: "10", loop: true },
@@ -214,7 +214,7 @@ const inverterCircuit = {
   modules: [{ def: "inverter", in: [[2, 0]], out: [[3, 0]] }],
   defs: {
     inverter: {
-      wires: [{ src: [0, 0], dst: [1, 0], kind: "negative" }],
+      wires: [{ s: [0, 0], d: [1, 0], k: "n" }],
       in: [[0, 0]],
       out: [[1, 0]],
     },
@@ -361,7 +361,7 @@ const inverterCircuit = {
 {
   const button = { type: "button", pos: [0, 0], size: [1, 1], target: [0, 0] };
   const sim = new WasmSimulator({
-    wires: [{ src: [0, 0], dst: [1, 0], kind: "positive", expect_delayed: false }],
+    wires: [{ s: [0, 0], d: [1, 0], k: "p", expect_delayed: false }],
     components: [
       { type: "toggle_btn", target: [0, 0] },
       { type: "cell_light", target: [1, 0] },

@@ -3,7 +3,7 @@
   "modules": [{ "def": "inverter", "in": [[0, 0]], "out": [[1, 0]] }],
   "defs": {
     "inverter": {
-      "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+      "wires": [{ "s": [0, 0], "d": [1, 0], "k": "n" }],
       "in": [[0, 0]],
       "out": [[1, 0]],
       "modules": []

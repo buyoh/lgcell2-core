@@ -8,7 +8,7 @@
 
 セルは明示的に定義しません。次の座標から自動的に登録されます。
 
-- ワイヤの端点（`src` / `dst`）
+- ワイヤの端点（`s` / `d`）
 - コンポーネントの `target`（tester の `instance` を指定したものを除く。cell_color3_light は 3 つの端子）
 - モジュールのポート（`modules[].in` / `out`）
 - 定義の中では、定義のポート（`defs.<name>.in` / `out`）と、定義の中のコンポーネントの `target`（cell_color3_light は 3 つの端子）
@@ -54,12 +54,14 @@
 
 ### Wire オブジェクト
 
+ワイヤは数が多いので、フィールド名と極性の値を 1 文字にしています（`s` = source、`d` = destination、`k` = kind）。
+
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
-| `src` | `[i32, i32]` | はい | 入力元セルの座標 `[x, y]` |
-| `dst` | `[i32, i32]` | はい | 出力先セルの座標 `[x, y]` |
-| `kind` | `string` | はい | ワイヤの極性。`"positive"` または `"negative"` |
-| `expect_delayed` | `bool` | いいえ | このワイヤの遅延の有無の宣言。座標で決まる遅延（`dst < src` なら 1 tick 遅延。[index.md](../index.md#伝搬遅延)）と違えばエラー（`wire-delay-mismatch`）。省略すると検証しない |
+| `s` | `[i32, i32]` | はい | 入力元セルの座標 `[x, y]` |
+| `d` | `[i32, i32]` | はい | 出力先セルの座標 `[x, y]` |
+| `k` | `string` | はい | ワイヤの極性。`"p"`（positive）または `"n"`（negative）。[k の値](#k-の値)を参照 |
+| `expect_delayed` | `bool` | いいえ | このワイヤの遅延の有無の宣言。座標で決まる遅延（`d < s` なら 1 tick 遅延。[index.md](../index.md#伝搬遅延)）と違えばエラー（`wire-delay-mismatch`）。省略すると検証しない |
 
 - `expect_delayed` は確認のための宣言で、シミュレーションの結果は変えません。即時のつもりのワイヤに `"expect_delayed": false` を書いておくと、配置を変えて逆向きになったときにエラーで分かります。帰還のワイヤには `true` を書けます
 - 遅延するワイヤの一覧は、CLI の `--inspect`（[cli.md](../cli.md#診断モード)）で得られます
@@ -268,8 +270,8 @@ GUI 向けの操作画面（コンソール）です。グリッドとは別の�
 ```json
 {
   "wires": [
-    { "src": [0, 0], "dst": [1, 0], "kind": "negative" },
-    { "src": [1, 0], "dst": [2, 0], "kind": "positive" }
+    { "s": [0, 0], "d": [1, 0], "k": "n" },
+    { "s": [1, 0], "d": [2, 0], "k": "p" }
   ],
   "components": [
     { "type": "toggle_btn", "target": [0, 0] },
@@ -386,12 +388,12 @@ GUI 向けの操作画面（コンソール）です。グリッドとは別の�
 4. **light**: 参照先が cell_light なら、target のセルの値が `true` のとき点灯します。cell_color3_light なら、グリッドの上と同じく 3 つの端子（R・G・B）のセルの値から色を決めます
 5. **window**: `region` の範囲のグリッド（セル・ワイヤ・UI コンポーネント）を、部品の矩形に縦横比を保って収まるよう拡大縮小し、中央に置いて描きます。1 セルの大きさは `min(幅 / 列数, 高さ / 行数)`（列数 = `max.x − min.x + 1`、行数も同様）です。ウィンドウの中での操作は定めません（表示のみ）
 
-### kind の値
+### k の値
 
 | 値 | 説明 |
 |---|---|
-| `"positive"` | 入力元の値をそのまま伝搬する |
-| `"negative"` | 入力元の値を反転して伝搬する |
+| `"p"` | positive。入力元の値をそのまま伝搬する |
+| `"n"` | negative。入力元の値を反転して伝搬する |
 
 ### 未知のフィールド
 
@@ -445,7 +447,7 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | `code` | 文字列 | コード（下表） |
 | `message` | 文字列 | メッセージ（`Display` と同じ。文言は互換性の対象外） |
 | `sub_circuit_path` | 文字列の配列 | エラーが見つかった定義名を外側から並べたもの。トップレベルなら空配列 |
-| `pos` | `[x, y]` または `null` | 関係するセル。下表のメッセージ形式に `<pos>` を含むエラーで設定され、ワイヤのエラーは `src` です。`sub_circuit_path` が空でなければ、最も内側の定義の座標系の値です。ただし、インスタンスの定義のローカル座標（メッセージで `local target` と書くもの、` in instance "<path>"` を伴うもの）は入れません（`null`）。モジュールのエラーでは[モジュールの位置](#モジュールの位置)です |
+| `pos` | `[x, y]` または `null` | 関係するセル。下表のメッセージ形式に `<pos>` を含むエラーで設定され、ワイヤのエラーは、ワイヤの `s`（入力元）です。`sub_circuit_path` が空でなければ、最も内側の定義の座標系の値です。ただし、インスタンスの定義のローカル座標（メッセージで `local target` と書くもの、` in instance "<path>"` を伴うもの）は入れません（`null`）。モジュールのエラーでは[モジュールの位置](#モジュールの位置)です |
 | `line` / `column` | 数値または `null` | `json` エラーの位置（serde_json の値）。`line` は 1 始まりの行、`column` は行頭からの**バイト数**で、ファイル末尾のエラーでは 0 になることがあります。JSON 文字列を入力したときだけ設定され、WASM の型付きコンストラクタ（JS オブジェクトの入力）では `null` です |
 | `console_name` | 文字列または `null` | 関係するコンソールの名前。[コンソール](#コンソール)の幾何・参照のエラー（メッセージに `console "<name>"` を含むもの）と `duplicate-console-name`（重複した名前）で設定されます。`invalid-console-name` とほかのエラーでは `null` です |
 | `console_component_index` | 数値または `null` | 関係するコンソール部品の添字（そのコンソールの `components` の 0 始まり）。コンソールの部品のエラー（メッセージに `#<index>` を含むもの）だけで設定されます。ほかのエラー（`invalid-console-viewport` を含む）では `null` です |
@@ -468,7 +470,7 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | `consoles[].components[].type` が `button` / `light` / `window` 以外、または `consoles[].viewport` / `consoles[].name` がない、`consoles` が `null` | `json` | `Json` | `` unknown variant `<type>`, expected ... `` / `` missing field `viewport` `` / `` missing field `name` `` / `invalid type: null, ...` |
 | コンソールの `window` に `instance` がある | `json` | `Json` | `console window does not support 'instance'; the region always refers to the root circuit` |
 | `clock` の `interval` がない、または 8 種類の文字列以外（数値の `1` も含む） | `json` | `Json` | `` missing field `interval` `` / `` unknown variant `<value>`, expected one of ... `` / `invalid type: ...` |
-| `kind` が `positive` / `negative` 以外 | `json` | `Json` | `` unknown variant `<kind>`, expected `positive` or `negative` `` |
+| `k` が `p` / `n` 以外 | `json` | `Json` | `` unknown variant `<kind>`, expected `p` or `n` `` |
 | 旧スキーマ（v1）のフィールドがある | `json` | `Json` | `legacy schema field '<旧名>' is not supported; use '<新名>'` |
 | `defs` に同じ名前のキーが複数 | `json` | `Json` | `duplicate def name: <name>` |
 
@@ -478,8 +480,8 @@ serde_json が行・列番号をメッセージに付けます。未知のフィ
 
 | 制約 | コード | エラー種別 | メッセージ形式 |
 |---|---|---|---|
-| `src` と `dst` が同じ（self-loop） | `self-loop` | `SelfLoop` | `self-loop wire is not allowed: src=<pos>, dst=<pos>` |
-| 同じ `(src, dst)` のワイヤが複数（`kind` を問わない） | `duplicate-wire` | `DuplicateWire` | `duplicate wire is not allowed: src=<pos>, dst=<pos>` |
+| `s` と `d` が同じ（self-loop） | `self-loop` | `SelfLoop` | `self-loop wire is not allowed: src=<pos>, dst=<pos>` |
+| 同じ `(s, d)` のワイヤが複数（`k` を問わない） | `duplicate-wire` | `DuplicateWire` | `duplicate wire is not allowed: src=<pos>, dst=<pos>` |
 | `expect_delayed` の宣言が、座標で決まる遅延と違う | `wire-delay-mismatch` | `WireDelayMismatch` | `wire is delayed by coordinates but declared "expect_delayed": false: src=<pos>, dst=<pos>`、`wire is not delayed by coordinates but declared "expect_delayed": true: src=<pos>, dst=<pos>` |
 
 ### 入出力コンポーネント
@@ -619,7 +621,7 @@ NOT ゲート（入力を反転する回路）:
 ```json
 {
   "wires": [
-    { "src": [0, 0], "dst": [1, 0], "kind": "negative" }
+    { "s": [0, 0], "d": [1, 0], "k": "n" }
   ]
 }
 ```
@@ -631,8 +633,8 @@ NOT ゲート（入力を反転する回路）:
 ```json
 {
   "wires": [
-    { "src": [0, 0], "dst": [2, 0], "kind": "negative" },
-    { "src": [1, 0], "dst": [2, 0], "kind": "negative" }
+    { "s": [0, 0], "d": [2, 0], "k": "n" },
+    { "s": [1, 0], "d": [2, 0], "k": "n" }
   ]
 }
 ```
@@ -644,16 +646,16 @@ NOT ゲート（入力を反転する回路）:
 ```json
 {
   "wires": [
-    { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
-    { "src": [0, 1], "dst": [1, 0], "kind": "positive" },
-    { "src": [0, 0], "dst": [1, 1], "kind": "negative" },
-    { "src": [0, 1], "dst": [1, 1], "kind": "negative" },
-    { "src": [1, 0], "dst": [2, 0], "kind": "negative" },
-    { "src": [1, 1], "dst": [2, 0], "kind": "negative" },
-    { "src": [2, 0], "dst": [3, 0], "kind": "negative" },
-    { "src": [0, 0], "dst": [2, 1], "kind": "negative" },
-    { "src": [0, 1], "dst": [2, 1], "kind": "negative" },
-    { "src": [2, 1], "dst": [3, 1], "kind": "negative" }
+    { "s": [0, 0], "d": [1, 0], "k": "p" },
+    { "s": [0, 1], "d": [1, 0], "k": "p" },
+    { "s": [0, 0], "d": [1, 1], "k": "n" },
+    { "s": [0, 1], "d": [1, 1], "k": "n" },
+    { "s": [1, 0], "d": [2, 0], "k": "n" },
+    { "s": [1, 1], "d": [2, 0], "k": "n" },
+    { "s": [2, 0], "d": [3, 0], "k": "n" },
+    { "s": [0, 0], "d": [2, 1], "k": "n" },
+    { "s": [0, 1], "d": [2, 1], "k": "n" },
+    { "s": [2, 1], "d": [3, 1], "k": "n" }
   ]
 }
 ```
@@ -665,7 +667,7 @@ NOT ゲート（入力を反転する回路）:
 ```json
 {
   "wires": [
-    { "src": [0, 0], "dst": [1, 0], "kind": "negative" }
+    { "s": [0, 0], "d": [1, 0], "k": "n" }
   ],
   "components": [
     { "type": "generator", "target": [0, 0], "pattern": "01" },
@@ -681,7 +683,7 @@ NOT ゲートの入力に generator で `0, 1` を与え、出力が `1, 0` に�
 ```json
 {
   "wires": [
-    { "src": [0, 0], "dst": [2, 0], "kind": "positive" }
+    { "s": [0, 0], "d": [2, 0], "k": "p" }
   ],
   "modules": [
     { "def": "inverter", "in": [[2, 0]], "out": [[3, 0]] }
@@ -689,7 +691,7 @@ NOT ゲートの入力に generator で `0, 1` を与え、出力が `1, 0` に�
   "defs": {
     "inverter": {
       "wires": [
-        { "src": [0, 0], "dst": [1, 0], "kind": "negative" }
+        { "s": [0, 0], "d": [1, 0], "k": "n" }
       ],
       "in": [[0, 0]],
       "out": [[1, 0]]

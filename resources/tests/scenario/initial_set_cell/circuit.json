@@ -1,7 +1,7 @@
 {
   "wires": [
-    { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
-    { "src": [0, 1], "dst": [1, 1], "kind": "positive" }
+    { "s": [0, 0], "d": [1, 0], "k": "p" },
+    { "s": [0, 1], "d": [1, 1], "k": "p" }
   ],
   "components": [
     { "type": "generator", "target": [0, 0], "pattern": "0" },

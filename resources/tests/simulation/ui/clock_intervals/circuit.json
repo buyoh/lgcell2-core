@@ -1,92 +1,92 @@
 {
   "wires": [
     {
-      "src": [
+      "s": [
         0,
         0
       ],
-      "dst": [
+      "d": [
         1,
         0
       ],
-      "kind": "positive"
+      "k": "p"
     },
     {
-      "src": [
+      "s": [
         0,
         1
       ],
-      "dst": [
+      "d": [
         1,
         1
       ],
-      "kind": "positive"
+      "k": "p"
     },
     {
-      "src": [
+      "s": [
         0,
         2
       ],
-      "dst": [
+      "d": [
         1,
         2
       ],
-      "kind": "positive"
+      "k": "p"
     },
     {
-      "src": [
+      "s": [
         0,
         3
       ],
-      "dst": [
+      "d": [
         1,
         3
       ],
-      "kind": "positive"
+      "k": "p"
     },
     {
-      "src": [
+      "s": [
         0,
         4
       ],
-      "dst": [
+      "d": [
         1,
         4
       ],
-      "kind": "positive"
+      "k": "p"
     },
     {
-      "src": [
+      "s": [
         0,
         5
       ],
-      "dst": [
+      "d": [
         1,
         5
       ],
-      "kind": "positive"
+      "k": "p"
     },
     {
-      "src": [
+      "s": [
         0,
         6
       ],
-      "dst": [
+      "d": [
         1,
         6
       ],
-      "kind": "positive"
+      "k": "p"
     },
     {
-      "src": [
+      "s": [
         0,
         7
       ],
-      "dst": [
+      "d": [
         1,
         7
       ],
-      "kind": "positive"
+      "k": "p"
     }
   ],
   "components": [

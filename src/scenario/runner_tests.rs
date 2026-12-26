@@ -40,7 +40,7 @@ impl ScenarioSink for StateSink {
 fn toggle_circuit() -> Circuit {
     parse_circuit_json(
         r#"{
-            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+            "wires": [{ "s": [0, 0], "d": [1, 0], "k": "n" }],
             "components": [{ "type": "toggle_btn", "target": [0, 0] }]
         }"#,
     )

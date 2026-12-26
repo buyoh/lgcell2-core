@@ -13,7 +13,7 @@ fn paths(json: &str) -> Vec<String> {
 fn unknown_fields_are_found_in_every_kind_of_object() {
     let json = r#"{
         "componets": [],
-        "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }, { "knd": "positive" }],
+        "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }, { "kk": "p" }],
         "components": [
             { "type": "generator", "target": [0, 0], "pattern": "1", "expected": "1" },
             { "type": "tester", "target": [1, 0], "expected": "1", "pattern": "1" },
@@ -54,7 +54,7 @@ fn unknown_fields_are_found_in_every_kind_of_object() {
             r#"$.defs["d"].modules[0].df"#,
             r#"$.defs["d"].wires[0].source"#,
             "$.modules[0].nme",
-            "$.wires[1].knd",
+            "$.wires[1].kk",
         ]
     );
 }

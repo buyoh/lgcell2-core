@@ -3,8 +3,8 @@
   "defs": {
     "d": {
       "wires": [
-        { "src": [0, 0], "dst": [2, 0], "kind": "positive" },
-        { "src": [2, 0], "dst": [1, 0], "kind": "positive", "expect_delayed": false }
+        { "s": [0, 0], "d": [2, 0], "k": "p" },
+        { "s": [2, 0], "d": [1, 0], "k": "p", "expect_delayed": false }
       ],
       "in": [[0, 0]],
       "out": [[3, 0]]

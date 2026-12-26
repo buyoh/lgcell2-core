@@ -6,7 +6,7 @@
   ],
   "defs": {
     "rng": {
-      "wires": [{ "src": [1, 0], "dst": [2, 0], "kind": "positive" }],
+      "wires": [{ "s": [1, 0], "d": [2, 0], "k": "p" }],
       "in": [[0, 0]],
       "out": [[2, 0]],
       "components": [{ "type": "rand_in", "target": [1, 0] }]

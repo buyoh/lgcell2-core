@@ -103,7 +103,7 @@ impl Write for CappedWriter {
 mod tests {
     use super::{SIMULATE_OUTPUT_LIMIT_BYTES, simulate_with_limit};
 
-    const INVERTER: &str = r#"{"wires":[{"src":[0,0],"dst":[1,0],"kind":"negative"}]}"#;
+    const INVERTER: &str = r#"{"wires":[{"s":[0,0],"d":[1,0],"k":"n"}]}"#;
 
     #[test]
     fn output_within_limit_is_returned() {

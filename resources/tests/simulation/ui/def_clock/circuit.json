@@ -1,15 +1,15 @@
 {
   "wires": [
     {
-      "src": [
+      "s": [
         0,
         2
       ],
-      "dst": [
+      "d": [
         1,
         2
       ],
-      "kind": "positive"
+      "k": "p"
     }
   ],
   "components": [
@@ -87,15 +87,15 @@
     "blinker": {
       "wires": [
         {
-          "src": [
+          "s": [
             1,
             0
           ],
-          "dst": [
+          "d": [
             2,
             0
           ],
-          "kind": "positive"
+          "k": "p"
         }
       ],
       "in": [

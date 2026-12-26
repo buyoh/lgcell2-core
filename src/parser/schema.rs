@@ -120,26 +120,33 @@ pub struct DefJson {
     pub legacy_sub_output: Option<LegacyField>,
 }
 
-/// ワイヤ。
+/// ワイヤ。数が多いので、JSON のキーと極性の値は 1 文字にする。
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
 pub struct WireJson {
+    /// 入力元セルの座標。
+    #[serde(rename = "s")]
     pub src: [i32; 2],
+    /// 出力先セルの座標。
+    #[serde(rename = "d")]
     pub dst: [i32; 2],
+    /// 極性。
+    #[serde(rename = "k")]
     pub kind: WireKindJson,
-    /// 遅延の有無の宣言（省略可）。遅延は座標で決まり（`dst < src` なら 1 tick）、宣言と違えば
+    /// 遅延の有無の宣言（省略可）。遅延は座標で決まり（`d < s` なら 1 tick）、宣言と違えば
     /// エラー（`wire-delay-mismatch`）。シミュレーションの意味は変えない。
     #[serde(default)]
     #[cfg_attr(feature = "wasm", tsify(optional))]
     pub expect_delayed: Option<bool>,
 }
 
-/// ワイヤの極性。未知の値は serde のエラー（コード `json`）になる。
+/// ワイヤの極性（`p` = positive、`n` = negative）。未知の値は serde のエラー（コード `json`）になる。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
 #[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
 pub enum WireKindJson {
+    #[serde(rename = "p")]
     Positive,
+    #[serde(rename = "n")]
     Negative,
 }
 

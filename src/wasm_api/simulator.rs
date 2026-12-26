@@ -405,7 +405,7 @@ mod tests {
             "modules": [{ "def": "inverter", "in": [[2, 0]], "out": [[3, 0]] }],
             "defs": {
                 "inverter": {
-                    "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+                    "wires": [{ "s": [0, 0], "d": [1, 0], "k": "n" }],
                     "in": [[0, 0]],
                     "out": [[1, 0]]
                 }
@@ -423,8 +423,8 @@ mod tests {
             "defs": {
                 "inverter": {
                     "wires": [
-                        { "src": [0, 0], "dst": [1, 0], "kind": "negative" },
-                        { "src": [1, 0], "dst": [2, 0], "kind": "positive" }
+                        { "s": [0, 0], "d": [1, 0], "k": "n" },
+                        { "s": [1, 0], "d": [2, 0], "k": "p" }
                     ],
                     "in": [[0, 0]],
                     "out": [[2, 0]]
@@ -445,7 +445,7 @@ mod tests {
     #[test]
     fn getters_return_none_for_coordinates_outside_i32() {
         let sim = typed(json!({
-            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }]
+            "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }]
         }))
         .unwrap();
         assert_eq!(sim.get_cell(0.0, 0.0), Some(false));
@@ -460,7 +460,7 @@ mod tests {
     #[test]
     fn typed_generator_drives_target_cell() {
         let mut sim = typed(json!({
-            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+            "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }],
             "components": [{ "type": "generator", "target": [0, 0], "pattern": "110", "loop": true }]
         }))
         .unwrap();
@@ -476,7 +476,7 @@ mod tests {
     #[test]
     fn typed_input_and_from_json_give_same_result() {
         let value = json!({
-            "wires": [{ "src": [0, 0], "dst": [2, 0], "kind": "positive" }],
+            "wires": [{ "s": [0, 0], "d": [2, 0], "k": "p" }],
             "components": [
                 { "type": "generator", "target": [0, 0], "pattern": "0110" },
                 { "type": "tester", "target": [3, 0], "expected": "1001" }
@@ -484,7 +484,7 @@ mod tests {
             "modules": [{ "def": "inverter", "in": [[2, 0]], "out": [[3, 0]] }],
             "defs": {
                 "inverter": {
-                    "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+                    "wires": [{ "s": [0, 0], "d": [1, 0], "k": "n" }],
                     "in": [[0, 0]],
                     "out": [[1, 0]]
                 }
@@ -527,8 +527,8 @@ mod tests {
             "defs": {
                 "inv2": {
                     "wires": [
-                        { "src": [0, 0], "dst": [1, 0], "kind": "negative" },
-                        { "src": [1, 0], "dst": [2, 0], "kind": "negative" }
+                        { "s": [0, 0], "d": [1, 0], "k": "n" },
+                        { "s": [1, 0], "d": [2, 0], "k": "n" }
                     ],
                     "in": [[0, 0]],
                     "out": [[2, 0]]
@@ -560,7 +560,7 @@ mod tests {
         // 回帰テスト: current_tick は以前 `as u32` で切り捨てていた。
         // 戻り値を u64 で受けることで、型が u32 に戻るとコンパイルエラーになる。
         let mut sim = typed(json!({
-            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }]
+            "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }]
         }))
         .unwrap();
         assert_eq!(sim.current_tick(), 0);
@@ -574,8 +574,8 @@ mod tests {
     fn cell_positions_and_values_follow_cells_order() {
         let mut sim = typed(json!({
             "wires": [
-                { "src": [1, -1], "dst": [0, 2], "kind": "negative" },
-                { "src": [0, 2], "dst": [3, 0], "kind": "negative" }
+                { "s": [1, -1], "d": [0, 2], "k": "n" },
+                { "s": [0, 2], "d": [3, 0], "k": "n" }
             ]
         }))
         .unwrap();
@@ -652,7 +652,7 @@ mod tests {
         use super::super::types::{WasmButtonKind, WasmOutputKind};
 
         let mut sim = typed(json!({
-            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+            "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }],
             "components": [
                 { "type": "toggle_btn", "target": [0, 0] },
                 { "type": "cell_light", "target": [1, 0] },
@@ -661,7 +661,7 @@ mod tests {
             "modules": [{ "name": "p", "def": "panel", "in": [[0, 2]], "out": [[1, 2]] }],
             "defs": {
                 "panel": {
-                    "wires": [{ "src": [1, 0], "dst": [2, 0], "kind": "positive" }],
+                    "wires": [{ "s": [1, 0], "d": [2, 0], "k": "p" }],
                     "in": [[0, 0]],
                     "out": [[2, 0]],
                     "components": [
@@ -717,7 +717,7 @@ mod tests {
     #[test]
     fn advance_time_accumulates_and_drives_clock() {
         let mut sim = typed(json!({
-            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+            "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }],
             "components": [{ "type": "clock", "target": [0, 0], "interval": "1" }]
         }))
         .unwrap();
@@ -727,7 +727,7 @@ mod tests {
         assert_eq!(sim.elapsed_time(), 33.0);
 
         let mut sim2 = typed(json!({
-            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+            "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }],
             "components": [{ "type": "clock", "target": [0, 0], "interval": "1" }]
         }))
         .unwrap();
@@ -813,7 +813,7 @@ mod tests {
 
     fn console_circuit() -> serde_json::Value {
         json!({
-            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+            "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }],
             "components": [
                 { "type": "toggle_btn", "target": [0, 0] },
                 { "type": "cell_light", "target": [1, 0] },
@@ -822,7 +822,7 @@ mod tests {
             "modules": [{ "name": "p", "def": "panel", "in": [[0, 2]], "out": [[1, 2]] }],
             "defs": {
                 "panel": {
-                    "wires": [{ "src": [1, 0], "dst": [2, 0], "kind": "positive" }],
+                    "wires": [{ "s": [1, 0], "d": [2, 0], "k": "p" }],
                     "in": [[0, 0]],
                     "out": [[2, 0]],
                     "components": [

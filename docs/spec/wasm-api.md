@@ -162,7 +162,7 @@ function frame(now) {
 | 型 | フィールド |
 |---|---|
 | `CircuitJson` | `wires: WireJson[]`、`components?: ComponentJson[]`、`modules?: ModuleJson[]`、`defs?: Record<string, DefJson>`、`consoles?: ConsoleJson[]`。旧スキーマのフィールド（`input` / `output` / `subs` / `generators` / `testers` / `sub_circuits`）は `never` で、値が `undefined` でもキーがあればエラーになる |
-| `WireJson` | `src: [number, number]`、`dst: [number, number]`、`kind: WireKindJson`（`"positive" \| "negative"`）、`expect_delayed?: boolean` |
+| `WireJson` | `s: [number, number]`、`d: [number, number]`、`k: WireKindJson`（`"p" \| "n"`）、`expect_delayed?: boolean` |
 | `ComponentJson` | `{ type: "generator"; target: [number, number]; pattern: string; loop?: boolean }`、`{ type: "tester"; target: [number, number]; expected: string; loop?: boolean; instance?: string }`、`{ type: "toggle_btn" \| "pulse_btn" \| "push_btn"; target: [number, number] }`、`{ type: "rand_in"; target: [number, number] }`、`{ type: "clock"; target: [number, number]; interval: ClockIntervalJson }`、`{ type: "cell_light"; target: [number, number] }`、`{ type: "cell_color3_light"; target: [number, number] }` のいずれか |
 | `DefComponentJson` | `{ type: "toggle_btn" \| "pulse_btn" \| "push_btn"; target: [number, number] }`、`{ type: "rand_in"; target: [number, number] }`、`{ type: "clock"; target: [number, number]; interval: ClockIntervalJson }`、`{ type: "cell_light"; target: [number, number] }`、`{ type: "cell_color3_light"; target: [number, number] }` のいずれか |
 | `ClockIntervalJson` | `"10" \| "5" \| "2" \| "1" \| "1/2" \| "1/10" \| "1/30" \| "1/60"` |

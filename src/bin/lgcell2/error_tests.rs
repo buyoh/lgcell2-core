@@ -3,7 +3,7 @@ use lgcell2_core::parser::json::parse_circuit_json;
 use super::{CliError, ErrorFormat, report_error};
 
 fn self_loop_error() -> CliError {
-    let json = r#"{"wires":[{"src":[0,0],"dst":[0,0],"kind":"positive"}]}"#;
+    let json = r#"{"wires":[{"s":[0,0],"d":[0,0],"k":"p"}]}"#;
     CliError::from(parse_circuit_json(json).unwrap_err())
 }
 

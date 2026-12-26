@@ -63,7 +63,7 @@ impl CliIo for FakeIo {
 
 /// toggle ボタン (0, 0) と、その反転 (1, 0)。押さなければ tester の期待（tick 1 で 0）に反する。
 const CIRCUIT: &str = r#"{
-    "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+    "wires": [{ "s": [0, 0], "d": [1, 0], "k": "n" }],
     "components": [
         { "type": "toggle_btn", "target": [0, 0] },
         { "type": "tester", "target": [1, 0], "expected": "10" }
@@ -271,7 +271,7 @@ fn unknown_fields_are_warned_before_parsing() {
     assert_eq!(info.message, "unknown field at $.componets (and 1 more)");
     assert_eq!(stderr, warnings);
 
-    let invalid = r#"{ "wires": [{ "src": [0, 0], "dst": [0, 0], "kind": "positive" }], "x": 1 }"#;
+    let invalid = r#"{ "wires": [{ "s": [0, 0], "d": [0, 0], "k": "p" }], "x": 1 }"#;
     let (result, stderr) = run_circuit(invalid, &["--error-format", "json"]);
     assert_eq!(result.unwrap_err().info().code, "self-loop");
     assert_eq!(
@@ -287,8 +287,8 @@ fn unknown_fields_are_warned_before_parsing() {
 fn inspect_lists_delayed_wires_and_unknown_fields() {
     let circuit = r#"{
         "wires": [
-            { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
-            { "src": [1, 0], "dst": [0, 0], "kind": "negative", "expect_delayed": true }
+            { "s": [0, 0], "d": [1, 0], "k": "p" },
+            { "s": [1, 0], "d": [0, 0], "k": "n", "expect_delayed": true }
         ],
         "modules": [
             { "def": "outer", "in": [[1, 0]], "out": [[9, 0]] },
@@ -296,18 +296,18 @@ fn inspect_lists_delayed_wires_and_unknown_fields() {
         ],
         "defs": {
             "outer": {
-                "wires": [{ "src": [2, 0], "dst": [1, 0], "kind": "positive" }],
+                "wires": [{ "s": [2, 0], "d": [1, 0], "k": "p" }],
                 "modules": [{ "def": "inner", "in": [[1, 0]], "out": [[5, 0]] }],
                 "in": [[0, 0]],
                 "out": [[5, 0]]
             },
             "inner": {
-                "wires": [{ "src": [2, 0], "dst": [1, 5], "kind": "negative" }],
+                "wires": [{ "s": [2, 0], "d": [1, 5], "k": "n" }],
                 "in": [[0, 0]],
                 "out": [[3, 0]]
             },
             "unused": {
-                "wires": [{ "src": [2, 0], "dst": [1, 0], "kind": "positive" }],
+                "wires": [{ "s": [2, 0], "d": [1, 0], "k": "p" }],
                 "in": [[0, 0]],
                 "out": [[3, 0]]
             }

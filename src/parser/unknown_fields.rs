@@ -15,7 +15,7 @@ use serde_json::{Map, Value};
 /// 回路 JSON の未知のフィールド 1 つ。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnknownField {
-    /// JSON の中の場所。例: `$.componets`、`$.components[2].pattrn`、`$.defs["adder"].wires[0].knd`
+    /// JSON の中の場所。例: `$.componets`、`$.components[2].pattrn`、`$.defs["adder"].wires[0].kk`
     ///
     /// 表示用。長いキー・定義名は `…` で省略する（`MAX_NAME_CHARS`）。
     pub path: String,
@@ -82,9 +82,9 @@ static ROOT: Shape = Shape::Plain(&[
 ]);
 
 static WIRE: Shape = Shape::Plain(&[
-    ("src", Leaf),
-    ("dst", Leaf),
-    ("kind", Leaf),
+    ("s", Leaf),
+    ("d", Leaf),
+    ("k", Leaf),
     ("expect_delayed", Leaf),
 ]);
 

@@ -1,6 +1,6 @@
 {
   "wires": [
-    { "src": [0, 0], "dst": [1, 0], "kind": "positive", "expect_delayed": false },
-    { "src": [5, 0], "dst": [2, 0], "kind": "positive", "expect_delayed": false }
+    { "s": [0, 0], "d": [1, 0], "k": "p", "expect_delayed": false },
+    { "s": [5, 0], "d": [2, 0], "k": "p", "expect_delayed": false }
   ]
 }

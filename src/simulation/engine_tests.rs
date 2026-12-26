@@ -639,11 +639,11 @@ fn replay_tick_during_update_projects_partial_values() {
 fn set_cell_on_alias_cell_is_recomputed_from_group_next_tick() {
     let circuit = crate::parser::json::parse_circuit_json(
         r#"{
-          "wires": [ { "src": [1, 0], "dst": [2, 0], "kind": "positive" } ],
+          "wires": [ { "s": [1, 0], "d": [2, 0], "k": "p" } ],
           "modules": [ { "def": "buffer", "in": [[0, 0]], "out": [[1, 0]] } ],
           "defs": {
             "buffer": {
-              "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "positive" } ],
+              "wires": [ { "s": [0, 0], "d": [1, 0], "k": "p" } ],
               "in": [[0, 0]], "out": [[1, 0]]
             }
           }
@@ -691,8 +691,8 @@ fn instance_cell_reads_cells_inside_named_instances() {
     let circuit = crate::parser::json::parse_circuit_json(
         r#"{
           "wires": [
-            { "src": [0, 0], "dst": [2, 0], "kind": "positive" },
-            { "src": [0, 0], "dst": [2, 4], "kind": "positive" }
+            { "s": [0, 0], "d": [2, 0], "k": "p" },
+            { "s": [0, 0], "d": [2, 4], "k": "p" }
           ],
           "components": [{ "type": "generator", "target": [0, 0], "pattern": "01" }],
           "modules": [
@@ -702,10 +702,10 @@ fn instance_cell_reads_cells_inside_named_instances() {
           "defs": {
             "latch": {
               "wires": [
-                { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
-                { "src": [1, 0], "dst": [3, 0], "kind": "positive" },
-                { "src": [2, 0], "dst": [3, 0], "kind": "positive" },
-                { "src": [3, 0], "dst": [2, 0], "kind": "positive" }
+                { "s": [0, 0], "d": [1, 0], "k": "p" },
+                { "s": [1, 0], "d": [3, 0], "k": "p" },
+                { "s": [2, 0], "d": [3, 0], "k": "p" },
+                { "s": [3, 0], "d": [2, 0], "k": "p" }
               ],
               "in": [[0, 0]],
               "out": [[3, 0]]
@@ -776,8 +776,8 @@ fn tester_mismatch_in_instance_reports_instance_and_local_target() {
           "defs": {
             "inv": {
               "wires": [
-                { "src": [0, 0], "dst": [1, 0], "kind": "negative" },
-                { "src": [1, 0], "dst": [2, 0], "kind": "positive" }
+                { "s": [0, 0], "d": [1, 0], "k": "n" },
+                { "s": [1, 0], "d": [2, 0], "k": "p" }
               ],
               "in": [[0, 0]],
               "out": [[2, 0]]
@@ -809,10 +809,10 @@ fn button_circuit() -> SimulatorSimple {
     let circuit = crate::parser::json::parse_circuit_json(
         r#"{
           "wires": [
-            { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
-            { "src": [0, 1], "dst": [1, 1], "kind": "positive" },
-            { "src": [0, 2], "dst": [1, 2], "kind": "positive" },
-            { "src": [1, 0], "dst": [2, 0], "kind": "positive" }
+            { "s": [0, 0], "d": [1, 0], "k": "p" },
+            { "s": [0, 1], "d": [1, 1], "k": "p" },
+            { "s": [0, 2], "d": [1, 2], "k": "p" },
+            { "s": [1, 0], "d": [2, 0], "k": "p" }
           ],
           "components": [
             { "type": "toggle_btn", "target": [0, 0] },
@@ -909,7 +909,7 @@ fn def_buttons_are_independent_per_instance() {
           ],
           "defs": {
             "panel": {
-              "wires": [ { "src": [1, 0], "dst": [2, 0], "kind": "positive" } ],
+              "wires": [ { "s": [1, 0], "d": [2, 0], "k": "p" } ],
               "in": [[0, 0]], "out": [[2, 0]],
               "components": [ { "type": "push_btn", "target": [1, 0] } ]
             }
@@ -965,8 +965,8 @@ fn nested_def_buttons_are_addressed_by_path() {
           "defs": {
             "inner": {
               "wires": [
-                { "src": [0, 0], "dst": [2, 0], "kind": "positive" },
-                { "src": [1, 0], "dst": [2, 0], "kind": "positive" }
+                { "s": [0, 0], "d": [2, 0], "k": "p" },
+                { "s": [1, 0], "d": [2, 0], "k": "p" }
               ],
               "in": [[0, 0]], "out": [[2, 0]],
               "components": [
@@ -1035,7 +1035,7 @@ fn expected_random_bit(seed: u64, instance: &str, target: Pos, tick: u64) -> boo
 fn rand_in_circuit() -> Circuit {
     crate::parser::json::parse_circuit_json(
         r#"{
-          "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "positive" } ],
+          "wires": [ { "s": [0, 0], "d": [1, 0], "k": "p" } ],
           "components": [ { "type": "rand_in", "target": [0, 0] } ],
           "modules": [
             { "name": "a", "def": "noise", "in": [[0, 2]], "out": [[1, 2]] },
@@ -1043,7 +1043,7 @@ fn rand_in_circuit() -> Circuit {
           ],
           "defs": {
             "noise": {
-              "wires": [ { "src": [1, 0], "dst": [2, 0], "kind": "positive" } ],
+              "wires": [ { "s": [1, 0], "d": [2, 0], "k": "p" } ],
               "in": [[0, 0]], "out": [[2, 0]],
               "components": [ { "type": "rand_in", "target": [1, 0] } ]
             }
@@ -1145,7 +1145,7 @@ fn rand_in_is_not_an_interactive_input() {
 fn clock_circuit() -> Circuit {
     crate::parser::json::parse_circuit_json(
         r#"{
-          "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "positive" } ],
+          "wires": [ { "s": [0, 0], "d": [1, 0], "k": "p" } ],
           "components": [ { "type": "clock", "target": [0, 0], "interval": "1" } ],
           "modules": [
             { "name": "a", "def": "blinker", "in": [[0, 2]], "out": [[1, 2]] },
@@ -1153,7 +1153,7 @@ fn clock_circuit() -> Circuit {
           ],
           "defs": {
             "blinker": {
-              "wires": [ { "src": [1, 0], "dst": [2, 0], "kind": "positive" } ],
+              "wires": [ { "s": [1, 0], "d": [2, 0], "k": "p" } ],
               "in": [[0, 0]], "out": [[2, 0]],
               "components": [ { "type": "clock", "target": [1, 0], "interval": "1" } ]
             }
@@ -1243,7 +1243,7 @@ fn override_circuit() -> Circuit {
             ],
             "defs": {
                 "dice": {
-                    "wires": [{ "src": [1, 0], "dst": [2, 0], "kind": "positive" }],
+                    "wires": [{ "s": [1, 0], "d": [2, 0], "k": "p" }],
                     "in": [[0, 0]],
                     "out": [[2, 0]],
                     "components": [{ "type": "rand_in", "target": [1, 0] }]

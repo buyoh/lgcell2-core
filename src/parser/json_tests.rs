@@ -10,7 +10,7 @@ fn parse_valid_json_to_circuit() {
     let input = r#"
     {
       "wires": [
-        { "src": [0, 0], "dst": [1, 0], "kind": "negative" }
+        { "s": [0, 0], "d": [1, 0], "k": "n" }
       ]
     }
     "#;
@@ -31,8 +31,8 @@ fn cells_are_inferred_from_wire_endpoints() {
     let input = r#"
     {
       "wires": [
-        { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
-        { "src": [1, 0], "dst": [2, 0], "kind": "negative" }
+        { "s": [0, 0], "d": [1, 0], "k": "p" },
+        { "s": [1, 0], "d": [2, 0], "k": "n" }
       ]
     }
     "#;
@@ -49,7 +49,7 @@ fn parse_generators_and_apply_default_loop_false() {
     let input = r#"
     {
       "wires": [
-        { "src": [0, 0], "dst": [1, 0], "kind": "positive" }
+        { "s": [0, 0], "d": [1, 0], "k": "p" }
       ],
       "components": [
         { "type": "generator", "target": [0, 0], "pattern": "10" }
@@ -96,7 +96,7 @@ fn legacy_component_and_wasm_fields_are_rejected() {
 fn unknown_fields_are_ignored_in_every_object() {
     let with_unknown = r#"
     {
-      "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "positive", "note": "w" } ],
+      "wires": [ { "s": [0, 0], "d": [1, 0], "k": "p", "note": "w" } ],
       "components": [
         { "type": "generator", "target": [0, 0], "pattern": "10", "lop": true, "note": 1 },
         { "type": "tester", "target": [3, 0], "expected": "01", "note": [] }
@@ -106,7 +106,7 @@ fn unknown_fields_are_ignored_in_every_object() {
       ],
       "defs": {
         "inv": {
-          "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "negative", "note": "w" } ],
+          "wires": [ { "s": [0, 0], "d": [1, 0], "k": "n", "note": "w" } ],
           "in": [ [0, 0] ],
           "out": [ [1, 0] ],
           "note": "s"
@@ -117,7 +117,7 @@ fn unknown_fields_are_ignored_in_every_object() {
     "#;
     let without_unknown = r#"
     {
-      "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "positive" } ],
+      "wires": [ { "s": [0, 0], "d": [1, 0], "k": "p" } ],
       "components": [
         { "type": "generator", "target": [0, 0], "pattern": "10" },
         { "type": "tester", "target": [3, 0], "expected": "01" }
@@ -127,7 +127,7 @@ fn unknown_fields_are_ignored_in_every_object() {
       ],
       "defs": {
         "inv": {
-          "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "negative" } ],
+          "wires": [ { "s": [0, 0], "d": [1, 0], "k": "n" } ],
           "in": [ [0, 0] ],
           "out": [ [1, 0] ]
         }
@@ -204,7 +204,7 @@ fn bad_sub_with_deps(deps: &[&str]) -> String {
         .collect::<Vec<_>>()
         .join(",");
     format!(
-        r#"{{ "wires": [ {{ "src": [5, 5], "dst": [5, 5], "kind": "positive" }} ], "in": [ [0, 0] ], "out": [ [1, 0] ], "modules": [ {modules} ] }}"#
+        r#"{{ "wires": [ {{ "s": [5, 5], "d": [5, 5], "k": "p" }} ], "in": [ [0, 0] ], "out": [ [1, 0] ], "modules": [ {modules} ] }}"#
     )
 }
 
@@ -263,7 +263,7 @@ fn documented_generator_tester_example_passes_verification() {
     let input = r#"
     {
       "wires": [
-        { "src": [0, 0], "dst": [1, 0], "kind": "negative" }
+        { "s": [0, 0], "d": [1, 0], "k": "n" }
       ],
       "components": [
         { "type": "generator", "target": [0, 0], "pattern": "01" },
@@ -298,7 +298,7 @@ fn ref_errors_in_multiple_subs_report_smallest_name_first() {
 
 #[test]
 fn build_errors_in_multiple_subs_report_smallest_name_first() {
-    let bad = r#"{ "wires": [ { "src": [0, 0], "dst": [0, 0], "kind": "positive" } ], "in": [], "out": [] }"#;
+    let bad = r#"{ "wires": [ { "s": [0, 0], "d": [0, 0], "k": "p" } ], "in": [], "out": [] }"#;
     let input = format!(r#"{{ "wires": [], "defs": {{ "b": {bad}, "a": {bad} }} }}"#);
 
     let err = parse_circuit_json(&input).expect_err("must reject self-loop");
@@ -317,7 +317,7 @@ fn build_errors_in_multiple_subs_report_smallest_name_first() {
 #[test]
 fn ten_thousand_level_chain_reports_depth_limit_instead_of_overflow() {
     const LEVELS: usize = 10_000;
-    let mut subs = vec![r#""c0": { "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "negative" } ], "in": [[0, 0]], "out": [[1, 0]] }"#.to_string()];
+    let mut subs = vec![r#""c0": { "wires": [ { "s": [0, 0], "d": [1, 0], "k": "n" } ], "in": [[0, 0]], "out": [[1, 0]] }"#.to_string()];
     for k in 1..LEVELS {
         subs.push(format!(
             r#""c{k}": {{ "wires": [], "in": [[0, 0]], "out": [[1, 0]], "modules": [ {{ "def": "c{}", "in": [[0, 0]], "out": [[1, 0]] }} ] }}"#,
@@ -396,7 +396,7 @@ fn clock_interval_strings_map_to_intervals() {
         let def = format!(
             r#"{{ "wires": [],
               "modules": [ {{ "name": "m", "def": "d", "in": [[0, 0]], "out": [[1, 0]] }} ],
-              "defs": {{ "d": {{ "wires": [ {{ "src": [1, 0], "dst": [2, 0], "kind": "positive" }} ],
+              "defs": {{ "d": {{ "wires": [ {{ "s": [1, 0], "d": [2, 0], "k": "p" }} ],
                 "in": [[0, 0]], "out": [[2, 0]],
                 "components": [ {{ "type": "clock", "target": [1, 0], "interval": "{text}" }} ] }} }} }}"#
         );
