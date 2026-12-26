@@ -1,0 +1,19 @@
+{
+  "wires": [],
+  "modules": [
+    { "name": "a", "def": "latch", "in": [[0, 0]], "out": [[5, 0]] },
+    { "name": "b:1", "def": "latch", "in": [[0, 1]], "out": [[5, 1]] }
+  ],
+  "defs": {
+    "latch": {
+      "wires": [
+        { "src": [0, 0], "dst": [3, 0], "kind": "positive" },
+        { "src": [2, 0], "dst": [3, 0], "kind": "positive" },
+        { "src": [3, 0], "dst": [2, 0], "kind": "positive" },
+        { "src": [3, 0], "dst": [4, 0], "kind": "positive" }
+      ],
+      "in": [[0, 0]],
+      "out": [[4, 0]]
+    }
+  }
+}

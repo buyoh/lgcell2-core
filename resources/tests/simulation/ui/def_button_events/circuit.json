@@ -1,0 +1,21 @@
+{
+  "wires": [],
+  "modules": [
+    { "name": "p", "def": "panel", "in": [[0, 0]], "out": [[1, 0], [1, 1]] },
+    { "name": "q", "def": "panel", "in": [[0, 5]], "out": [[1, 5], [1, 6]] }
+  ],
+  "defs": {
+    "panel": {
+      "wires": [
+        { "src": [1, 0], "dst": [2, 0], "kind": "positive" },
+        { "src": [1, 1], "dst": [2, 1], "kind": "positive" }
+      ],
+      "in": [[0, 0]],
+      "out": [[2, 0], [2, 1]],
+      "components": [
+        { "type": "toggle_btn", "target": [1, 0] },
+        { "type": "push_btn", "target": [1, 1] }
+      ]
+    }
+  }
+}

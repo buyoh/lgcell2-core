@@ -1,0 +1,28 @@
+{
+  "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+  "components": [
+    { "type": "toggle_btn", "target": [0, 0] },
+    { "type": "cell_light", "target": [1, 0] }
+  ],
+  "modules": [{ "name": "p", "def": "panel", "in": [[0, 2]], "out": [[1, 2]] }],
+  "defs": {
+    "panel": {
+      "wires": [{ "src": [1, 0], "dst": [2, 0], "kind": "positive" }],
+      "in": [[0, 0]],
+      "out": [[2, 0]],
+      "components": [{ "type": "push_btn", "target": [1, 0] }]
+    }
+  },
+  "consoles": [
+    { "name": "other", "viewport": [8, 4], "components": [] },
+    {
+      "name": "input",
+      "viewport": [8, 4],
+      "components": [
+        { "type": "light", "pos": [0, 0], "size": [2, 2], "target": [1, 0] },
+        { "type": "button", "pos": [2, 0], "size": [2, 2], "target": [0, 0] },
+        { "type": "button", "pos": [4, 0], "size": [2, 2], "target": [1, 0], "instance": "p" }
+      ]
+    }
+  ]
+}

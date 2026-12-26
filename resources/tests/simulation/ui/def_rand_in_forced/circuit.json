@@ -1,0 +1,15 @@
+{
+  "wires": [],
+  "modules": [
+    { "name": "a", "def": "rng", "in": [[0, 0]], "out": [[1, 0]] },
+    { "name": "b", "def": "rng", "in": [[0, 1]], "out": [[1, 1]] }
+  ],
+  "defs": {
+    "rng": {
+      "wires": [{ "src": [1, 0], "dst": [2, 0], "kind": "positive" }],
+      "in": [[0, 0]],
+      "out": [[2, 0]],
+      "components": [{ "type": "rand_in", "target": [1, 0] }]
+    }
+  }
+}

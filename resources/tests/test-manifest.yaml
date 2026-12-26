@@ -911,3 +911,137 @@ tests:
     type: parse_error
     path: parse_error/console_instance_trailing_slash
     comment: "末尾が区切りのパス（a/）は a を指さない"
+
+  # === 定義の中のセル・入力の操作 ===
+  - name: def_button_events
+    type: simulation
+    path: simulation/ui/def_button_events
+    comment: "events で定義の中のボタンをインスタンスごとに操作できる"
+
+  - name: def_rand_in_forced
+    type: simulation
+    path: simulation/ui/def_rand_in_forced
+    comment: "定義の中の rand_in を force でインスタンスごとに固定し、解除すると乱数に戻る"
+
+  - name: initial_instance_cell
+    type: simulation
+    path: simulation/sub_circuit/initial_instance_cell
+    comment: "initial / expected のキーで、定義の中の順序回路の初期状態を与えて確かめる"
+
+  # === シナリオの出力とエラー ===
+  - name: scenario_button_press
+    type: scenario
+    path: scenario/button_press
+    comment: "press / release / set_button の、ボタンの種類ごとの挙動と changes の出力"
+
+  - name: scenario_console_button
+    type: scenario
+    path: scenario/console_button
+    comment: "コンソールの部品の index で指した操作が、参照先のボタン（インスタンスの中を含む）に届く"
+
+  - name: scenario_observe_changes
+    type: scenario
+    path: scenario/observe_modes/changes
+    circuit: scenario/observe_modes
+    comment: "observe の既定はルートの全セルの changes。変化のない tick は出さない"
+
+  - name: scenario_observe_all
+    type: scenario
+    path: scenario/observe_modes/all
+    circuit: scenario/observe_modes
+    comment: "all は毎 tick 全部の値。セルはセレクタの順で、重複は最初だけ、空の領域は 0 個"
+
+  - name: scenario_observe_final
+    type: scenario
+    path: scenario/observe_modes/final
+    circuit: scenario/observe_modes
+    comment: "final は最後の tick の値だけ（initial は出さない）"
+
+  - name: scenario_observe_none
+    type: scenario
+    path: scenario/observe_modes/none
+    circuit: scenario/observe_modes
+    comment: "none は値を出さないが、不一致は出す"
+
+  - name: scenario_observe_zero_ticks
+    type: scenario
+    path: scenario/observe_modes/zero_ticks
+    circuit: scenario/observe_modes
+    comment: "ticks が 0 なら、tick 0 の set_cell の後の初期状態を出して検証する（force は効く tick がない）"
+
+  - name: scenario_mismatch
+    type: scenario
+    path: scenario/mismatch
+    comment: "同じ tick では値、tester、expect の順。tick を省略した expect は最後の tick"
+
+  - name: scenario_error_tick_out_of_range
+    type: scenario
+    path: scenario/error/tick_out_of_range
+    circuit: scenario/error
+    comment: "ticks 以上の tick のイベントは効かないので拒否する"
+
+  - name: scenario_error_expect_tick_out_of_range
+    type: scenario
+    path: scenario/error/expect_tick_out_of_range
+    circuit: scenario/error
+    comment: "ticks が 0 のとき、期待値に tick は書けない"
+
+  - name: scenario_error_not_button
+    type: scenario
+    path: scenario/error/not_button
+    circuit: scenario/error
+    comment: "generator は押せない"
+
+  - name: scenario_error_console_not_button
+    type: scenario
+    path: scenario/error/console_not_button
+    circuit: scenario/error
+    comment: "ボタンでないコンソール部品は押せない"
+
+  - name: scenario_error_not_input
+    type: scenario
+    path: scenario/error/not_input
+    circuit: scenario/error
+    comment: "force できるのは入力コンポーネントの target だけ"
+
+  - name: scenario_error_unknown_console
+    type: scenario
+    path: scenario/error/unknown_console
+    circuit: scenario/error
+    comment: "コンソール名は大文字と小文字を区別する"
+
+  - name: scenario_error_unknown_console_index
+    type: scenario
+    path: scenario/error/unknown_console_index
+    circuit: scenario/error
+    comment: "index が部品の数以上"
+
+  - name: scenario_error_unknown_cell
+    type: scenario
+    path: scenario/error/unknown_cell
+    circuit: scenario/error
+    comment: "観測するセルがない"
+
+  - name: scenario_error_unknown_instance
+    type: scenario
+    path: scenario/error/unknown_instance
+    circuit: scenario/error
+    comment: "インスタンスパスがどのインスタンスも指さない"
+
+  - name: scenario_error_invalid_ref
+    type: scenario
+    path: scenario/error/invalid_ref
+    circuit: scenario/error
+    comment: "回路のボタンとコンソールの部品を同時に指せない"
+
+  - name: scenario_error_unknown_field
+    type: scenario
+    path: scenario/error/unknown_field
+    circuit: scenario/error
+    comment: "未知のフィールドはエラー"
+
+  - name: scenario_error_force_without_value
+    type: scenario
+    path: scenario/error/force_without_value
+    circuit: scenario/error
+    comment: "force の value の書き忘れを解除（null）として受け付けない"

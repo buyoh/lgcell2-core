@@ -1,0 +1,12 @@
+{
+  "ticks": 0,
+  "events": [
+    { "tick": 0, "type": "set_cell", "target": [4, 0], "value": true },
+    { "tick": 0, "type": "force", "target": [0, 0], "value": true }
+  ],
+  "expect": [
+    { "target": [4, 0], "value": true },
+    { "target": [0, 0], "value": true }
+  ],
+  "observe": { "mode": "final" }
+}

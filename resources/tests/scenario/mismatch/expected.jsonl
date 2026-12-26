@@ -1,0 +1,11 @@
+{"type":"header","format":1,"ticks":3,"seed":0,"cells":[{"instance":"","target":[0,0]},{"instance":"","target":[1,0]},{"instance":"","target":[1,1]}]}
+{"type":"initial","values":[0,0,0]}
+{"type":"tick","tick":0,"changes":[[2,1]]}
+{"type":"tick","tick":1,"changes":[[0,1],[1,1],[2,0]]}
+{"type":"mismatch","source":"tester","instance":"","target":[1,1],"tick":1,"expected":1,"actual":0}
+{"type":"mismatch","source":"tester","instance":"","target":[1,0],"tick":1,"expected":0,"actual":1}
+{"type":"mismatch","source":"expect","instance":"","target":[1,1],"tick":1,"expected":1,"actual":0}
+{"type":"mismatch","source":"expect","instance":"","target":[0,0],"tick":1,"expected":0,"actual":1}
+{"type":"tick","tick":2,"changes":[[0,0],[1,0],[2,1]]}
+{"type":"mismatch","source":"expect","instance":"","target":[1,0],"tick":2,"expected":1,"actual":0}
+{"type":"summary","ticks":3,"passed":false,"tester_mismatches":2,"expect_mismatches":3}

@@ -54,6 +54,12 @@ src/
 │   ├── random_bits.rs  #   rand_in の値を決める状態のないハッシュ関数、DEFAULT_RANDOM_SEED
 │   ├── output_components.rs # OutputComponents（出力コンポーネントの一覧。GUI 向け）
 │   └── report.rs       #   シミュレーション出力 JSON を tick ごとに書き出す（write_simulation_output）
+├── scenario/           # シナリオ（操作の列・期待値・観測）の読み込みと実行（base, circuit, simulation に依存。エラーは base/error.rs の ScenarioError）
+│   ├── schema.rs       #   シナリオ JSON の DTO（未知のフィールドはエラー）
+│   ├── model.rs        #   Scenario（ドメイン）。TryFrom<ScenarioJson> で値の範囲と参照の書き方を検証
+│   ├── resolve.rs      #   ResolvedScenario（インスタンス・セル・ボタン・コンソールの参照を回路に対して解決）
+│   ├── runner.rs       #   ScenarioRun（入口）、ScenarioSink trait（出力先）、ScenarioSummary
+│   └── jsonl.rs        #   JsonLinesSink（JSON Lines で Write に書く）
 ├── parser/             # 回路 JSON の読み込み（base, circuit に依存）
 │   ├── schema.rs       #   回路 JSON（スキーマ v2）の DTO。WASM の型付き入力も兼ねる（wasm feature で Tsify）
 │   ├── json.rs         #   入口: 文字列 → CircuitJson → Circuit（parse_circuit_json / circuit_from_json / TryFrom）
@@ -153,8 +159,9 @@ platform    ──→ (内部依存なし)
 ## テスト構成
 
 - 各モジュールに `*_tests.rs` を配置する（Unit-Fake テスト）
-- 統合テスト: `tests/circuit_tests.rs` は `harness = false` の自作ランナーで、実行時に `resources/tests/test-manifest.yaml` を読み、エントリごと（simulation 型は `check.json` のケースごと）にテストを実行する。テスト名は simulation 型が `<name>::<case>`、parse_error 型が `<name>`。`cargo test <filter>`（部分一致）、`--exact`、`--skip`、`--list` が使える。JSON 出力（`--format json`）と、IDE のテストエクスプローラーからの個別実行には対応しない。build.rs はない（ライブラリのビルドはテストリソースを読まない）
-  - `type: simulation`: `resources/tests/simulation/**`（`circuit.json` と `check.json`）を実行し、期待値と比較する。ケースの `components` は回路の components を上書きする（`merge_case_components`）。`check.json` の `tick_duration_ms`（ファイルとケースの両方に書ける。省略時 0）は 1 tick ごとに進める経過時間（ミリ秒）で、tick `k` の開始時の経過時間は `k × tick_duration_ms` になる（clock のテスト用）。ケースが入力コンポーネント（generator・ボタン・rand_in・clock）を持つときは、置き換えたボタンを指すコンソールボタンの参照が壊れないよう、回路の `consoles` を空にして構築する
+- 統合テスト: `tests/circuit_tests.rs` は `harness = false` の自作ランナーで、実行時に `resources/tests/test-manifest.yaml` を読み、エントリごと（simulation 型は `check.json` のケースごと）にテストを実行する。テスト名は simulation 型が `<name>::<case>`、scenario 型と parse_error 型が `<name>`。`cargo test <filter>`（部分一致）、`--exact`、`--skip`、`--list` が使える。JSON 出力（`--format json`）と、IDE のテストエクスプローラーからの個別実行には対応しない。build.rs はない（ライブラリのビルドはテストリソースを読まない）
+  - `type: simulation`: `resources/tests/simulation/**`（`circuit.json` と `check.json`）を実行し、期待値と比較する。ケースはシナリオに変換して `ScenarioRun`（CLI の `--scenario` と同じランナー）で実行する。`initial` / `expected` のキーは `"x,y"`（ルート）か `"<インスタンスパス>:x,y"`、`events` はシナリオの `events`（docs/spec/scenario.md）、`seed` は rand_in のシード（ファイルとケースの両方に書ける。省略時 0）。ケースの `components` は回路の components を上書きする（`merge_case_components`）。`check.json` の `tick_duration_ms`（ファイルとケースの両方に書ける。省略時 0）は 1 tick ごとに進める経過時間（ミリ秒）で、tick `k` の開始時の経過時間は `k × tick_duration_ms` になる（clock のテスト用）。ケースが入力コンポーネント（generator・ボタン・rand_in・clock）を持つときは、置き換えたボタンを指すコンソールボタンの参照が壊れないよう、回路の `consoles` を空にして構築する（そのケースの `events` はコンソールを指せない）
+  - `type: scenario`: `resources/tests/scenario/**`（`scenario.json`）を `circuit.json` に与え、出力（JSON Lines）を `expected.jsonl` と行ごとに比較する。`expected_error.json`（`code`・`error_contains`）を置くと、シナリオのエラーを検証する。マニフェストの `circuit` で、回路を別のディレクトリの `circuit.json` から読める（複製しないため）
   - `type: parse_error`: `resources/tests/parse_error/**`（`circuit.json` と `expected.json`）で、エラーコード（`code`）・サブ回路パス（`sub_circuit_path`）と、メッセージの部分一致（`error_contains`）を検証する。`pos` / `console_name` / `console_component_index` はキーがあれば検証する（`null` なら `null` であること）
   - 実行ロジックは `tests/support/test_helpers.rs`（`tests/` 直下に置くと、空のテストターゲットとしても扱われるため）
 - 外部リソースへのアクセスやファイル作成を伴うテストは必ずモックを使用する

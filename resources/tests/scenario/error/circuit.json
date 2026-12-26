@@ -1,0 +1,14 @@
+{
+  "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+  "components": [
+    { "type": "generator", "target": [0, 0], "pattern": "1" },
+    { "type": "cell_light", "target": [1, 0] }
+  ],
+  "consoles": [
+    {
+      "name": "c",
+      "viewport": [4, 4],
+      "components": [{ "type": "light", "pos": [0, 0], "size": [2, 2], "target": [1, 0] }]
+    }
+  ]
+}

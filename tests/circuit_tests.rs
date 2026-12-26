@@ -19,7 +19,7 @@ use std::process::ExitCode;
 use std::sync::Mutex;
 use std::time::Instant;
 
-use test_helpers::{case_names, test_simulation_case, test_validation_case};
+use test_helpers::{case_names, test_scenario_case, test_simulation_case, test_validation_case};
 
 const MANIFEST_PATH: &str = "resources/tests/test-manifest.yaml";
 
@@ -38,6 +38,10 @@ struct ManifestEntry {
     #[serde(rename = "type")]
     test_type: TestType,
     path: String,
+    /// scenario 型だけ: 回路（`circuit.json`）を読むディレクトリ。ほかのテストの回路を複製せずに使うためのもので、
+    /// 省略時は `path`。
+    #[serde(default)]
+    circuit: Option<String>,
     /// テストの説明（実行には使わない）。
     #[serde(default)]
     #[allow(dead_code)]
@@ -50,6 +54,9 @@ struct ManifestEntry {
 enum TestType {
     /// `circuit.json` と `check.json` を実行し、期待値と比べる。`check.json` のケースごとに 1 テスト。
     Simulation,
+    /// `circuit.json` に `scenario.json` を与えた出力が `expected.jsonl` と一致する
+    /// （または `expected_error.json` のエラーになる）ことを確かめる。
+    Scenario,
     /// `circuit.json` が `expected.json` のエラーで拒否されることを確かめる。
     ParseError,
 }
@@ -165,6 +172,21 @@ fn capture_panics() {
     }));
 }
 
+/// エントリの `circuit` の使い方を確かめる。scenario 型だけに書け、`path` の `circuit.json` とは併用できない。
+fn check_circuit_field(entry: &ManifestEntry) -> Result<(), String> {
+    if entry.circuit.is_none() {
+        return Ok(());
+    }
+    if !matches!(entry.test_type, TestType::Scenario) {
+        return Err("'circuit' is only supported by type: scenario".to_string());
+    }
+    let own = format!("resources/tests/{}/circuit.json", entry.path);
+    if std::path::Path::new(&own).exists() {
+        return Err(format!("'circuit' is specified but {own} also exists"));
+    }
+    Ok(())
+}
+
 /// manifest からテストの一覧を作る。名前の重複はエラーにする。
 fn collect_trials() -> Vec<Trial> {
     let content = std::fs::read_to_string(MANIFEST_PATH)
@@ -174,6 +196,14 @@ fn collect_trials() -> Vec<Trial> {
 
     let mut trials = Vec::new();
     for entry in manifest.tests {
+        // 使われない指定を黙って無視しない
+        if let Err(message) = check_circuit_field(&entry) {
+            trials.push(Trial {
+                name: entry.name,
+                run: Box::new(move || panic!("{message}")),
+            });
+            continue;
+        }
         match entry.test_type {
             TestType::Simulation => match case_names(&entry.path) {
                 Ok(cases) => {
@@ -191,6 +221,14 @@ fn collect_trials() -> Vec<Trial> {
                     run: Box::new(move || panic!("{message}")),
                 }),
             },
+            TestType::Scenario => {
+                let path = entry.path;
+                let circuit = entry.circuit.unwrap_or_else(|| path.clone());
+                trials.push(Trial {
+                    name: entry.name,
+                    run: Box::new(move || test_scenario_case(&path, &circuit)),
+                });
+            }
             TestType::ParseError => {
                 let path = entry.path;
                 trials.push(Trial {

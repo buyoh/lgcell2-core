@@ -1,25 +1,36 @@
 use std::collections::BTreeMap;
+use std::convert::Infallible;
 use std::mem::Discriminant;
-use std::time::Duration;
 
-use lgcell2_core::circuit::{Circuit, Pos};
+use lgcell2_core::base::{ErrorInfo, Pos};
+use lgcell2_core::circuit::Circuit;
 use lgcell2_core::parser::json::parse_circuit_json;
 use lgcell2_core::parser::schema::{CircuitJson, ComponentJson};
-use lgcell2_core::simulation::{Simulator, SimulatorSimple};
+use lgcell2_core::scenario::schema::{
+    CellJson, EventJson, ExpectJson, ObserveJson, ObserveModeJson, ScenarioJson,
+};
+use lgcell2_core::scenario::{
+    Header, JsonLinesSink, Mismatch, Scenario, ScenarioRun, ScenarioSink, ScenarioSummary,
+    StateRecord, parse_scenario_json,
+};
 
 /// simulation 型テストの `check.json` 全体。既定の tick 数とケース一覧を持つ。
 /// 打ち間違えたキーや旧形式のキーを黙って無視しないよう、未知のキーを拒否する。
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CheckFile {
-    ticks: usize,
+    ticks: u64,
     /// 1 tick ごとに進める経過時間（ミリ秒、clock 用）。省略時は 0（clock は false のまま）。
     #[serde(default)]
     tick_duration_ms: u64,
+    /// rand_in のシード。省略時は 0。
+    #[serde(default)]
+    seed: u64,
     cases: Vec<TestCase>,
 }
 
-/// `check.json` の 1 ケース。初期値、ケース固有のコンポーネント、期待値を持つ。
+/// `check.json` の 1 ケース。初期値、ケース固有のコンポーネント、操作、期待値を持つ。
+/// `initial` / `expected` のキーは `"x,y"`（ルート）または `"<インスタンスパス>:x,y"`（`parse_cell_key`）。
 /// 打ち間違えたキー（`component` など）や旧形式のキー（`input` / `output`）でケースの一部が
 /// 黙って捨てられないよう、未知のキーを拒否する。
 #[derive(serde::Deserialize)]
@@ -27,15 +38,22 @@ struct CheckFile {
 struct TestCase {
     name: String,
     #[serde(default)]
-    ticks: Option<usize>,
+    ticks: Option<u64>,
     /// ファイルの `tick_duration_ms` の上書き。
     #[serde(default)]
     tick_duration_ms: Option<u64>,
+    /// ファイルの `seed` の上書き。
+    #[serde(default)]
+    seed: Option<u64>,
     #[serde(default)]
     initial: BTreeMap<String, bool>,
     /// ケース固有のコンポーネント。circuit.json の components に上書きマージする（`merge_case_components`）。
     #[serde(default)]
     components: Vec<ComponentJson>,
+    /// ボタンの操作など。シナリオの `events` と同じ形（docs/spec/scenario.md）。
+    #[serde(default)]
+    events: Vec<EventJson>,
+    /// 最後の tick の値。
     #[serde(default)]
     expected: BTreeMap<String, bool>,
     /// ケースの説明（テストでは使わない）。
@@ -61,76 +79,192 @@ pub fn case_names(test_dir: &str) -> Result<Vec<String>, String> {
         .collect())
 }
 
-/// シミュレーション型テストケースを実行する
+/// シミュレーション型テストケースを実行する。
+///
+/// ケースをシナリオに変換し、CLI の `--scenario` と同じランナー（`ScenarioRun`）で実行する。
 pub fn test_simulation_case(test_dir: &str, case_name: &str) {
     let circuit_path = format!("resources/tests/{}/circuit.json", test_dir);
-    let circuit_content = std::fs::read_to_string(&circuit_path)
-        .unwrap_or_else(|e| panic!("Failed to read {}: {}", circuit_path, e));
+    let circuit_content = read_file(&circuit_path);
 
     let mut circuit_json: CircuitJson = serde_json::from_str(&circuit_content)
         .unwrap_or_else(|e| panic!("Failed to parse {}: {}", circuit_path, e));
 
-    let check = read_check(test_dir).unwrap_or_else(|message| panic!("{message}"));
-    let default_ticks = check.ticks;
-    let default_tick_duration_ms = check.tick_duration_ms;
-    let test_case = check
+    let mut check = read_check(test_dir).unwrap_or_else(|message| panic!("{message}"));
+    let case_index = check
         .cases
-        .into_iter()
-        .find(|c| c.name == case_name)
+        .iter()
+        .position(|c| c.name == case_name)
         .unwrap_or_else(|| {
             panic!(
                 "Test case '{}' not found in {}/check.json",
                 case_name, test_dir
             )
         });
+    let mut test_case = check.cases.swap_remove(case_index);
 
     // Bug fix (code-review 15): 以前はモジュールを含む回路を parse_circuit_json で構築し、
     // ケースの input / output を黙って捨てていた。またモジュールのない回路は TryFrom を
     // 再実装した独自の変換で構築していた。常にマージしてから Circuit::try_from を通す。
-    merge_case_components(&mut circuit_json, test_case.components);
+    merge_case_components(&mut circuit_json, std::mem::take(&mut test_case.components));
     let circuit = Circuit::try_from(circuit_json)
         .unwrap_or_else(|e| panic!("Failed to build circuit for test case {}: {}", case_name, e));
 
-    let mut sim = SimulatorSimple::new(circuit);
-    for (pos_str, value) in &test_case.initial {
-        sim.set_cell(parse_pos(pos_str), *value)
-            .unwrap_or_else(|e| panic!("Failed to set value at {}: {}", pos_str, e));
-    }
-
-    let ticks = test_case.ticks.unwrap_or(default_ticks) as u64;
-    // tick k の開始時の経過時間が k × tick_duration_ms になるよう、tick の後に時間を進める
-    // （0 なら run_with_verification と同じ）
-    let delta = Duration::from_millis(
-        test_case
-            .tick_duration_ms
-            .unwrap_or(default_tick_duration_ms),
-    );
-    let mut mismatches = Vec::new();
-    for _ in 0..ticks {
-        sim.tick();
-        mismatches.extend(sim.verify_testers());
-        sim.advance_time(delta);
-    }
+    let scenario = Scenario::try_from(case_to_scenario(&check, test_case))
+        .unwrap_or_else(|e| panic!("Invalid test case {}: {}", case_name, e));
+    let run = ScenarioRun::new(circuit, &scenario)
+        .unwrap_or_else(|e| panic!("Invalid test case {}: {}", case_name, e));
+    let mut sink = CollectSink::default();
+    let Ok(summary) = run.run(&mut sink);
     assert!(
-        mismatches.is_empty(),
-        "Tester mismatches found in test case {}: {:?}",
+        summary.passed(),
+        "Mismatches found in test case {}:\n{}",
         case_name,
-        mismatches
+        sink.mismatches.join("\n")
     );
+}
 
-    for (pos_str, expected_value) in &test_case.expected {
-        let actual_value = sim
-            .last_output()
-            .cells
-            .get(&parse_pos(pos_str))
-            .copied()
-            .unwrap_or_else(|| panic!("Failed to get value at {}", pos_str));
-        assert_eq!(
-            actual_value, *expected_value,
-            "Mismatch at {} in test case {}: expected {}, got {}",
-            pos_str, case_name, expected_value, actual_value
+/// `check.json` のケースをシナリオに変換する。
+///
+/// `initial` は tick 0 の `set_cell` にして `events` より前に置く（同じ tick の操作は書かれた順に適用される）。
+fn case_to_scenario(check: &CheckFile, case: TestCase) -> ScenarioJson {
+    let set_initial = |(key, &value): (&String, &bool)| {
+        let CellJson { instance, target } = parse_cell_key(key);
+        EventJson::SetCell {
+            tick: 0,
+            instance,
+            target,
+            value,
+        }
+    };
+    let expect_last = |(key, &value): (&String, &bool)| {
+        let CellJson { instance, target } = parse_cell_key(key);
+        ExpectJson {
+            tick: None,
+            instance,
+            target,
+            value,
+        }
+    };
+    ScenarioJson {
+        ticks: case.ticks.unwrap_or(check.ticks),
+        tick_duration_ms: case.tick_duration_ms.unwrap_or(check.tick_duration_ms),
+        seed: case.seed.unwrap_or(check.seed),
+        events: case
+            .initial
+            .iter()
+            .map(set_initial)
+            .chain(case.events)
+            .collect(),
+        expect: case.expected.iter().map(expect_last).collect(),
+        observe: ObserveJson {
+            mode: ObserveModeJson::None,
+            cells: None,
+        },
+    }
+}
+
+/// 検証の不一致を、表示用の文字列にして集める Sink。
+#[derive(Default)]
+struct CollectSink {
+    mismatches: Vec<String>,
+}
+
+impl ScenarioSink for CollectSink {
+    type Error = Infallible;
+
+    fn header(&mut self, _: &Header<'_>) -> Result<(), Infallible> {
+        Ok(())
+    }
+
+    fn state(&mut self, _: &StateRecord<'_>) -> Result<(), Infallible> {
+        Ok(())
+    }
+
+    fn mismatch(&mut self, mismatch: &Mismatch<'_>) -> Result<(), Infallible> {
+        self.mismatches.push(format!("{mismatch:?}"));
+        Ok(())
+    }
+
+    fn summary(&mut self, _: &ScenarioSummary) -> Result<(), Infallible> {
+        Ok(())
+    }
+}
+
+/// scenario 型テストケースを実行する。`circuit_dir` の `circuit.json` に `test_dir` の `scenario.json` を与え、
+/// 出力（JSON Lines）を `expected.jsonl` と行ごとに JSON として比べる。
+/// `expected_error.json` があれば、代わりにシナリオのエラーを確かめる。
+pub fn test_scenario_case(test_dir: &str, circuit_dir: &str) {
+    let circuit_path = format!("resources/tests/{}/circuit.json", circuit_dir);
+    let circuit = parse_circuit_json(&read_file(&circuit_path))
+        .unwrap_or_else(|e| panic!("Failed to build {}: {}", circuit_path, e));
+    let scenario = read_file(&format!("resources/tests/{}/scenario.json", test_dir));
+    let run = parse_scenario_json(&scenario).and_then(|s| ScenarioRun::new(circuit, &s));
+
+    let error_path = format!("resources/tests/{}/expected_error.json", test_dir);
+    if std::path::Path::new(&error_path).exists() {
+        let info = run
+            .expect_err(&format!("Scenario in {test_dir} should be rejected"))
+            .info();
+        check_scenario_error(&error_path, &info);
+        return;
+    }
+
+    let run = run.unwrap_or_else(|e| panic!("Invalid scenario in {}: {}", test_dir, e));
+    let mut sink = JsonLinesSink::new(Vec::new());
+    run.run(&mut sink).expect("writing to memory cannot fail");
+    let actual = String::from_utf8(sink.into_inner()).expect("output is UTF-8");
+    let expected = read_file(&format!("resources/tests/{}/expected.jsonl", test_dir));
+
+    let parse = |line: &str| -> serde_json::Value {
+        serde_json::from_str(line).unwrap_or_else(|e| panic!("Invalid JSON line {line}: {e}"))
+    };
+    let (actual, expected): (Vec<_>, Vec<_>) = (
+        actual.lines().map(parse).collect(),
+        expected.lines().map(parse).collect(),
+    );
+    for (i, (a, e)) in actual.iter().zip(&expected).enumerate() {
+        assert!(
+            a == e,
+            "Output line {} of {} differs:\n  expected: {}\n  actual:   {}",
+            i + 1,
+            test_dir,
+            e,
+            a
         );
     }
+    assert_eq!(
+        actual.len(),
+        expected.len(),
+        "Number of output lines of {} differs",
+        test_dir
+    );
+}
+
+/// シナリオのエラーを `expected_error.json` と比べる。
+fn check_scenario_error(expected_path: &str, info: &ErrorInfo) {
+    /// scenario 型テストの `expected_error.json`。
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct ExpectedScenarioError {
+        /// 安定したエラーコード（`ScenarioError::code()`）。
+        code: String,
+        /// メッセージに含まれるべき部分文字列。
+        error_contains: String,
+    }
+
+    let expected: ExpectedScenarioError = serde_json::from_str(&read_file(expected_path))
+        .unwrap_or_else(|e| panic!("Failed to parse {}: {}", expected_path, e));
+    assert_eq!(info.code, expected.code, "error code mismatch: {info:?}");
+    assert!(
+        info.message.contains(&expected.error_contains),
+        "Error message '{}' does not contain expected substring '{}'",
+        info.message,
+        expected.error_contains
+    );
+}
+
+fn read_file(path: &str) -> String {
+    std::fs::read_to_string(path).unwrap_or_else(|e| panic!("Failed to read {}: {}", path, e))
 }
 
 /// ケース固有のコンポーネントを、circuit.json の components に上書きマージする。
@@ -143,6 +277,8 @@ pub fn test_simulation_case(test_dir: &str, case_name: &str) {
 /// コンソールはシミュレーションに影響しない。ケースでボタンを generator に置き換えると、それを指す
 /// コンソールボタンの参照が壊れる（`console-target-not-button`）ので、ケースが入力を持つときはコンソール（すべて）を外す。
 /// tester だけのケースはボタンを置き換えないので、コンソールを残して検証する。
+/// そのため、ケースが入力を持つときは、`events` でコンソールを指す操作（`console`・`index`）は使えない
+/// （`scenario-unknown-console` になる）。
 fn merge_case_components(circuit_json: &mut CircuitJson, case_components: Vec<ComponentJson>) {
     if case_components.iter().any(ComponentJson::is_input) {
         circuit_json.consoles.clear();
@@ -160,16 +296,22 @@ fn merge_case_components(circuit_json: &mut CircuitJson, case_components: Vec<Co
     circuit_json.components.extend(case_components);
 }
 
-fn parse_pos(pos_str: &str) -> Pos {
-    let (x, y) = pos_str
+/// `initial` / `expected` のキー（`"x,y"` または `"<インスタンスパス>:x,y"`）を読む。
+/// インスタンス名は `:` を含みうるが、座標は含まないので、最後の `:` で分ける。
+fn parse_cell_key(key: &str) -> CellJson {
+    let (instance, pos) = key.rsplit_once(':').unwrap_or(("", key));
+    let (x, y) = pos
         .split_once(',')
-        .unwrap_or_else(|| panic!("Invalid position format: {}", pos_str));
+        .unwrap_or_else(|| panic!("Invalid position format: {}", key));
     let coord = |s: &str| -> i32 {
         s.trim()
             .parse()
-            .unwrap_or_else(|e| panic!("Invalid coordinate in '{}': {}", pos_str, e))
+            .unwrap_or_else(|e| panic!("Invalid coordinate in '{}': {}", key, e))
     };
-    Pos::new(coord(x), coord(y))
+    CellJson {
+        instance: instance.to_string(),
+        target: [coord(x), coord(y)],
+    }
 }
 
 /// validation 型テストケースを実行する。
