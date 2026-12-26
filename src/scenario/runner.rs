@@ -265,30 +265,34 @@ fn take_while<'a, T>(items: &mut &'a [T], condition: impl Fn(&T) -> bool) -> &'a
 
 /// 操作を順に適用する。参照は解決済みなので失敗しない。
 fn apply_events(simulator: &mut SimulatorSimple, events: &[ResolvedEvent]) {
-    for event in events {
-        let (path, pos) = (event.cell.instance.as_str(), event.cell.target);
-        let result = match event.op {
+    for &ResolvedEvent { cell, op, .. } in events {
+        match op {
             ResolvedOp::Press(ButtonKind::Toggle) => {
                 // 現在の値（次の tick で書き込まれる値）の反転。同じ tick に 2 回押すと元に戻る
                 let current = simulator
-                    .button(path, pos)
-                    .ok()
-                    .flatten()
+                    .button_at(cell)
                     .expect("button refs are resolved")
                     .value;
-                simulator.set_button(path, pos, !current)
+                set_button(simulator, cell, !current);
             }
             ResolvedOp::Press(ButtonKind::Pulse | ButtonKind::Push) => {
-                simulator.set_button(path, pos, true)
+                set_button(simulator, cell, true);
             }
-            ResolvedOp::Release(ButtonKind::Push) => simulator.set_button(path, pos, false),
-            ResolvedOp::Release(ButtonKind::Toggle | ButtonKind::Pulse) => Ok(()),
-            ResolvedOp::SetButton(value) => simulator.set_button(path, pos, value),
-            ResolvedOp::SetCell(value) => simulator.set_instance_cell(path, pos, value),
-            ResolvedOp::Force(value) => simulator.set_input_override(path, pos, value),
-        };
-        result.expect("scenario refs are resolved before running");
+            ResolvedOp::Release(ButtonKind::Push) => set_button(simulator, cell, false),
+            ResolvedOp::Release(ButtonKind::Toggle | ButtonKind::Pulse) => {}
+            ResolvedOp::SetButton(value) => set_button(simulator, cell, value),
+            ResolvedOp::SetCell(value, pos) => simulator
+                .set_cell_at(cell, pos, value)
+                .expect("events are applied between ticks"),
+            ResolvedOp::Force(value) => simulator.set_input_override_at(cell, value),
+        }
     }
+}
+
+/// 解決済みのボタンの値を設定する。
+fn set_button(simulator: &mut SimulatorSimple, cell: usize, value: bool) {
+    let found = simulator.set_button_at(cell, value);
+    assert!(found, "button refs are resolved");
 }
 
 #[cfg(test)]

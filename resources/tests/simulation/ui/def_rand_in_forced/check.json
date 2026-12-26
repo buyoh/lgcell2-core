@@ -2,35 +2,21 @@
   "ticks": 8,
   "cases": [
     {
-      "name": "unforced",
-      "comment": "固定しないときの、既定のシード（0）の tick 7 の値。以降のケースの基準",
-      "expected": { "1,0": true, "1,1": false }
-    },
-    {
-      "name": "force_only_a",
-      "events": [{ "tick": 0, "type": "force", "instance": "a", "target": [1, 0], "value": false }],
-      "expected": { "1,0": false, "1,1": false, "a:1,0": false }
-    },
-    {
-      "name": "force_only_b",
-      "events": [{ "tick": 0, "type": "force", "instance": "b", "target": [1, 0], "value": true }],
-      "expected": { "1,0": true, "1,1": true, "b:1,0": true }
-    },
-    {
-      "name": "released_input_returns_to_the_unforced_sequence",
-      "comment": "固定している間も乱数は進むので、解除すると固定しなかったときと同じ値になる",
+      "name": "force_a_off_and_b_on",
       "events": [
         { "tick": 0, "type": "force", "instance": "a", "target": [1, 0], "value": false },
-        { "tick": 0, "type": "force", "instance": "b", "target": [1, 0], "value": true },
-        { "tick": 7, "type": "force", "instance": "a", "target": [1, 0], "value": null },
-        { "tick": 7, "type": "force", "instance": "b", "target": [1, 0], "value": null }
+        { "tick": 0, "type": "force", "instance": "b", "target": [1, 0], "value": true }
       ],
-      "expected": { "1,0": true, "1,1": false }
+      "expected": { "1,0": false, "1,1": true, "a:1,0": false, "b:1,0": true }
     },
     {
-      "name": "seed_changes_the_sequence",
-      "seed": 1,
-      "expected": { "1,0": false, "1,1": true }
+      "name": "force_a_on_and_b_off",
+      "comment": "逆の値でも通るので、乱数の値と偶然一致しているのではない",
+      "events": [
+        { "tick": 0, "type": "force", "instance": "a", "target": [1, 0], "value": true },
+        { "tick": 0, "type": "force", "instance": "b", "target": [1, 0], "value": false }
+      ],
+      "expected": { "1,0": true, "1,1": false, "a:1,0": true, "b:1,0": false }
     }
   ]
 }

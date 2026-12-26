@@ -949,6 +949,11 @@ tests:
     path: parse_error/wire_delay_declared_true
     comment: "遅延すると宣言したワイヤが、座標では即時"
 
+  - name: validation_self_loop_declared_delayed
+    type: parse_error
+    path: parse_error/self_loop_declared_delayed
+    comment: "遅延を宣言した self-loop は、宣言の食い違いではなく self-loop と報告する"
+
   - name: validation_wire_delay_in_def
     type: parse_error
     path: parse_error/wire_delay_in_def
@@ -963,7 +968,7 @@ tests:
   - name: def_rand_in_forced
     type: simulation
     path: simulation/ui/def_rand_in_forced
-    comment: "定義の中の rand_in を force でインスタンスごとに固定し、解除すると乱数に戻る"
+    comment: "定義の中の rand_in を force でインスタンスごとに固定できる"
 
   - name: initial_instance_cell
     type: simulation
@@ -1022,6 +1027,16 @@ tests:
     path: scenario/observe_modes/zero_ticks
     circuit: scenario/observe_modes
     comment: "ticks が 0 なら、tick 0 の set_cell の後の初期状態を出して検証する（force は効く tick がない）"
+
+  - name: scenario_initial_set_cell
+    type: scenario
+    path: scenario/initial_set_cell
+    comment: "initial は tick 0 の set_cell を反映し、press は反映しない。generator のセルは tick 0 で generator の値に戻る"
+
+  - name: scenario_force_clock
+    type: scenario
+    path: scenario/force_clock
+    comment: "clock を force で固定しても経過時間は進み、解除するとそのときの clock の値に戻る"
 
   - name: scenario_mismatch
     type: scenario
@@ -1087,6 +1102,36 @@ tests:
     path: scenario/error/invalid_ref
     circuit: scenario/error
     comment: "回路のボタンとコンソールの部品を同時に指せない"
+
+  - name: scenario_error_invalid_ref_empty
+    type: scenario
+    path: scenario/error/invalid_ref_empty
+    circuit: scenario/error
+    comment: "ボタンの参照がない"
+
+  - name: scenario_error_invalid_ref_console_only
+    type: scenario
+    path: scenario/error/invalid_ref_console_only
+    circuit: scenario/error
+    comment: "console には index が必要"
+
+  - name: scenario_error_invalid_ref_index_only
+    type: scenario
+    path: scenario/error/invalid_ref_index_only
+    circuit: scenario/error
+    comment: "index には console が必要"
+
+  - name: scenario_error_invalid_ref_console_and_instance
+    type: scenario
+    path: scenario/error/invalid_ref_console_and_instance
+    circuit: scenario/error
+    comment: "コンソールはルートにだけあるので、instance とは併用できない"
+
+  - name: scenario_error_first_written
+    type: scenario
+    path: scenario/error/first_written
+    circuit: scenario/error
+    comment: "誤りが複数あれば、tick の順ではなく書かれた順で最初のものを報告する"
 
   - name: scenario_error_unknown_field
     type: scenario

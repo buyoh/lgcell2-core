@@ -16,7 +16,8 @@ use crate::simulation::tester::TesterVerifier;
 /// 中断可能シミュレーションエンジン。
 ///
 /// 構築時に回路を `FlatCircuit`（サブ回路をインライン展開した回路）に変換し、
-/// 展開セルを 1 個ずつ（`step()`）処理する。外部 API はルートのセルだけを扱う。
+/// 展開セルを 1 個ずつ（`step()`）処理する。`Simulator` の API と出力はルートのセルだけを扱い、
+/// インスタンスの中はインスタンスパスで指すメソッド（`instance_cell` など）で扱う。
 /// 出力の切り出しは `OutputProjector`、テスター検証は `TesterVerifier`、ボタンの値は `ButtonInputs`、
 /// rand_in の値は `RandomInputs`、clock の値は `ClockInputs`、入力の強制は `InputOverrides`、出力コンポーネントの一覧は `OutputComponents` に任せ、
 /// このエンジンは展開セルの値の計算と、tick・経過時間の進行だけを持つ。
@@ -192,7 +193,7 @@ impl SimulatorSimple {
     pub fn set_button(&mut self, path: &str, pos: Pos, value: bool) -> Result<(), SimulationError> {
         let found = self
             .canonical_cell(path, pos)?
-            .is_some_and(|cell| self.buttons.set(cell, value));
+            .is_some_and(|cell| self.set_button_at(cell, value));
         if found {
             Ok(())
         } else {
@@ -208,18 +209,17 @@ impl SimulatorSimple {
     pub fn button(&self, path: &str, pos: Pos) -> Result<Option<ButtonState<'_>>, SimulationError> {
         Ok(self
             .canonical_cell(path, pos)?
-            .and_then(|cell| self.buttons.get(cell)))
+            .and_then(|cell| self.button_at(cell)))
     }
 
-    /// インスタンスパス `path`（空ならルート）の、定義のローカル座標 `pos` が、入力コンポーネント
-    /// （generator・ボタン・rand_in・clock）の target か。
+    /// 入力コンポーネント（generator・ボタン・rand_in・clock）の target の展開セル。target でなければ `None`。
+    /// 解決した添字は `set_input_override_at` に渡せる。
     /// パスがどのインスタンスも指さないなら `UnknownInstance`。
-    pub fn is_input_target(&self, path: &str, pos: Pos) -> Result<bool, SimulationError> {
-        Ok(self.input_cell(path, pos)?.is_some())
-    }
-
-    /// 入力コンポーネントの target の展開セル。入力コンポーネントの target でなければ `None`。
-    fn input_cell(&self, path: &str, pos: Pos) -> Result<Option<usize>, SimulationError> {
+    pub(crate) fn input_cell(
+        &self,
+        path: &str,
+        pos: Pos,
+    ) -> Result<Option<usize>, SimulationError> {
         Ok(self
             .canonical_cell(path, pos)?
             .filter(|&cell| self.flat.kind(cell) == FlatCellKind::External))
@@ -245,8 +245,35 @@ impl SimulatorSimple {
                 instance: path.to_string(),
                 pos,
             })?;
-        self.overrides.set(cell, value);
+        self.set_input_override_at(cell, value);
         Ok(())
+    }
+
+    /// `set_input_override` の、解決済みの展開セル（`input_cell`）を指す版。
+    pub(crate) fn set_input_override_at(&mut self, cell: usize, value: Option<bool>) {
+        self.overrides.set(cell, value);
+    }
+
+    /// ボタンの展開セル。ボタンでなければ `None`。解決した添字は `button_at` と `set_button_at` に渡せる。
+    /// パスがどのインスタンスも指さないなら `UnknownInstance`。
+    pub(crate) fn button_cell(
+        &self,
+        path: &str,
+        pos: Pos,
+    ) -> Result<Option<usize>, SimulationError> {
+        Ok(self
+            .canonical_cell(path, pos)?
+            .filter(|&cell| self.buttons.get(cell).is_some()))
+    }
+
+    /// `button` の、展開セルを指す版。ボタンでなければ `None`。
+    pub(crate) fn button_at(&self, cell: usize) -> Option<ButtonState<'_>> {
+        self.buttons.get(cell)
+    }
+
+    /// `set_button` の、展開セルを指す版。ボタンでなければ何もせず false を返す。
+    pub(crate) fn set_button_at(&mut self, cell: usize, value: bool) -> bool {
+        self.buttons.set(cell, value)
     }
 
     /// ボタンの一覧と現在の値（次の tick で書き込まれる値）。
@@ -298,7 +325,12 @@ impl SimulatorSimple {
     }
 
     /// 展開セル `index` の現在の値と前 tick の値を設定する。`pos` はエラー用の、呼び出し側が指定した座標。
-    fn set_cell_at(&mut self, index: usize, pos: Pos, value: bool) -> Result<(), SimulationError> {
+    pub(crate) fn set_cell_at(
+        &mut self,
+        index: usize,
+        pos: Pos,
+        value: bool,
+    ) -> Result<(), SimulationError> {
         // Bug fix (code-review-2026-12-12/05): 以前は tick の途中でも受け付け、
         // replay_tick() が途中まで計算した値から出力を作り直していた。tick 番号は前の tick の
         // まま、どの tick にも存在しない組み合わせのセル値を出力していた。

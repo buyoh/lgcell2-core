@@ -20,17 +20,21 @@ pub(super) struct ResolvedScenario {
     pub observed: Vec<CellRef>,
     /// `observed` の展開セル（同じ順）。
     pub observed_cells: Vec<usize>,
-    /// 操作（tick の順）。
+    /// 操作（tick の順。同じ tick は書かれた順）。
     pub events: Vec<ResolvedEvent>,
     /// 期待値（tick の順。同じ tick は書かれた順）。
     pub expects: Vec<ResolvedExpect>,
 }
 
 /// 参照を解決した操作。
-#[derive(Debug, Clone)]
+///
+/// インスタンスパスは持たない。コンソールの部品で指すボタンのパスはシナリオではなく回路に書かれているので、
+/// 操作ごとに複製すると、メモリ使用量がシナリオの大きさではなく（操作の数 × パスの長さ）になる。
+#[derive(Debug, Clone, Copy)]
 pub(super) struct ResolvedEvent {
     pub tick: u64,
-    pub cell: CellRef,
+    /// 対象の展開セル。
+    pub cell: usize,
     pub op: ResolvedOp,
 }
 
@@ -40,7 +44,8 @@ pub(super) enum ResolvedOp {
     Press(ButtonKind),
     Release(ButtonKind),
     SetButton(bool),
-    SetCell(bool),
+    /// 値と、シナリオで指定した座標。
+    SetCell(bool, Pos),
     Force(Option<bool>),
 }
 
@@ -57,11 +62,15 @@ pub(super) struct ResolvedExpect {
 
 impl ResolvedScenario {
     pub fn new(scenario: &Scenario, simulator: &SimulatorSimple) -> Result<Self, ScenarioError> {
-        let events = scenario
+        // 誤りを書かれた順に報告するため、解決してから tick で並べる。
+        // 安定ソートなので、同じ tick の操作は書かれた順のまま
+        let mut events = scenario
             .events()
             .iter()
-            .map(|event| resolve_event(simulator, event))
-            .collect::<Result<_, _>>()?;
+            .enumerate()
+            .map(|(i, event)| resolve_event(simulator, i, event))
+            .collect::<Result<Vec<_>, _>>()?;
+        events.sort_by_key(|event| event.tick);
         let mut expects = scenario
             .expects()
             .iter()
@@ -81,9 +90,10 @@ impl ResolvedScenario {
 
 fn resolve_event(
     simulator: &SimulatorSimple,
+    index: usize,
     event: &ScenarioEvent,
 ) -> Result<ResolvedEvent, ScenarioError> {
-    let location = || event_location(event.source_index);
+    let location = || event_location(index);
     let (cell, op) = match &event.action {
         EventAction::Press(button) => {
             let (cell, kind) = resolve_button(simulator, location, button)?;
@@ -98,21 +108,19 @@ fn resolve_event(
             (cell, ResolvedOp::SetButton(*value))
         }
         EventAction::SetCell(cell, value) => {
-            resolve_cell(simulator, location, cell)?;
-            (cell.clone(), ResolvedOp::SetCell(*value))
+            let index = resolve_cell(simulator, location, cell)?;
+            (index, ResolvedOp::SetCell(*value, cell.target))
         }
         EventAction::Force(cell, value) => {
-            let is_input = simulator
-                .is_input_target(&cell.instance, cell.target)
-                .map_err(|_| unknown_instance(location(), cell))?;
-            if !is_input {
-                return Err(ScenarioError::NotInput {
+            let index = simulator
+                .input_cell(&cell.instance, cell.target)
+                .map_err(|_| unknown_instance(location(), &cell.instance))?
+                .ok_or_else(|| ScenarioError::NotInput {
                     location: location(),
                     instance: cell.instance.clone(),
                     pos: cell.target,
-                });
-            }
-            (cell.clone(), ResolvedOp::Force(*value))
+                })?;
+            (index, ResolvedOp::Force(*value))
         }
     };
     Ok(ResolvedEvent {
@@ -192,7 +200,7 @@ fn resolve_cell(
     let flat = simulator.flat();
     let instance = flat
         .instance_by_path(&cell.instance)
-        .ok_or_else(|| unknown_instance(location(), cell))?;
+        .ok_or_else(|| unknown_instance(location(), &cell.instance))?;
     flat.index_of(CellAddr::new(instance, cell.target))
         .ok_or_else(|| ScenarioError::UnknownCell {
             location: location(),
@@ -201,14 +209,14 @@ fn resolve_cell(
         })
 }
 
-/// ボタンの参照を、回路のボタンとその種類に解決する。コンソールの部品なら、部品が指すボタンにする。
+/// ボタンの参照を、回路のボタンの展開セルと種類に解決する。コンソールの部品なら、部品が指すボタンにする。
 fn resolve_button(
     simulator: &SimulatorSimple,
     location: impl Fn() -> String,
     button: &ButtonRef,
-) -> Result<(CellRef, ButtonKind), ScenarioError> {
-    let cell = match button {
-        ButtonRef::Cell(cell) => cell.clone(),
+) -> Result<(usize, ButtonKind), ScenarioError> {
+    let (instance, target) = match button {
+        ButtonRef::Cell(cell) => (cell.instance.as_str(), cell.target),
         ButtonRef::Console { name, index } => {
             let component = simulator
                 .circuit()
@@ -228,29 +236,26 @@ fn resolve_button(
                     index: *index,
                 });
             };
-            CellRef {
-                instance: button.instance.clone(),
-                target: button.target,
-            }
+            (button.instance.as_str(), button.target)
         }
     };
-    let state = simulator
-        .button(&cell.instance, cell.target)
-        .map_err(|_| unknown_instance(location(), &cell))?;
-    match state.map(|state| state.kind) {
-        Some(kind) => Ok((cell, kind)),
+    let cell = simulator
+        .button_cell(instance, target)
+        .map_err(|_| unknown_instance(location(), instance))?;
+    match cell.and_then(|cell| Some((cell, simulator.button_at(cell)?.kind))) {
+        Some(found) => Ok(found),
         None => Err(ScenarioError::NotButton {
             location: location(),
-            instance: cell.instance,
-            pos: cell.target,
+            instance: instance.to_string(),
+            pos: target,
         }),
     }
 }
 
 /// `SimulatorSimple` の参照の読み出しが返すエラーは、パスが不明な場合（`UnknownInstance`）だけ。
-fn unknown_instance(location: String, cell: &CellRef) -> ScenarioError {
+fn unknown_instance(location: String, path: &str) -> ScenarioError {
     ScenarioError::UnknownInstance {
         location,
-        path: cell.instance.clone(),
+        path: path.to_string(),
     }
 }

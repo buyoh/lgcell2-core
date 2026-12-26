@@ -15,7 +15,6 @@ pub struct Scenario {
     ticks: u64,
     tick_duration: Duration,
     seed: u64,
-    /// tick で安定ソート済み（同じ tick は書かれた順）。
     events: Vec<ScenarioEvent>,
     expects: Vec<Expect>,
     observe: Observe,
@@ -43,8 +42,6 @@ pub enum ButtonRef {
 pub struct ScenarioEvent {
     pub tick: u64,
     pub action: EventAction,
-    /// シナリオ JSON の `events` の添字（エラーの場所用）。
-    pub source_index: usize,
 }
 
 /// 操作の種類。
@@ -111,7 +108,7 @@ impl Scenario {
         self.seed
     }
 
-    /// 操作（tick の順。同じ tick は書かれた順）。
+    /// 操作（書かれた順。tick の順とは限らない）。
     pub fn events(&self) -> &[ScenarioEvent] {
         &self.events
     }
@@ -131,14 +128,12 @@ impl TryFrom<ScenarioJson> for Scenario {
 
     fn try_from(json: ScenarioJson) -> Result<Self, ScenarioError> {
         let ticks = json.ticks;
-        let mut events = json
+        let events = json
             .events
             .into_iter()
             .enumerate()
             .map(|(i, event)| event_from_json(i, event, ticks))
             .collect::<Result<Vec<_>, _>>()?;
-        // 安定ソートなので、同じ tick の操作は書かれた順のまま
-        events.sort_by_key(|event| event.tick);
         let expects = json
             .expect
             .into_iter()
@@ -266,11 +261,7 @@ fn event_from_json(
             ticks,
         });
     }
-    Ok(ScenarioEvent {
-        tick,
-        action,
-        source_index,
-    })
+    Ok(ScenarioEvent { tick, action })
 }
 
 fn expect_from_json(index: usize, json: ExpectJson, ticks: u64) -> Result<Expect, ScenarioError> {

@@ -3,8 +3,9 @@
 //! 回路の読み込み（`parse_circuit_json`）は、前方互換のため未知のフィールドを無視する。打ち間違い
 //! （`componets` など）に気づけるよう、読み込みとは別に、既知のキーの表で `serde_json::Value` を走査する。
 //!
-//! 表は `schema.rs` の DTO と対応し、フィールドを足したら両方を直す。ずれはリソーステスト
-//! `simulation/schema/all_fields`（全フィールドを書いた回路）で見つかる。
+//! 表は `schema.rs` の DTO と対応し、フィールドを足したら両方と、リソーステスト
+//! `simulation/schema/all_fields`（全フィールドを書いた回路）を直す。表だけを忘れるとこのテストが失敗する
+//! （DTO だけに足した場合は見つからない）。
 //! `serde_ignored` は、内部タグ付きの enum（コンポーネント）の中のキーを報告できないので使わない。
 
 use serde_json::{Map, Value};
@@ -18,14 +19,16 @@ pub struct UnknownField {
 
 /// 回路 JSON の文字列から未知のフィールドを探す。
 ///
-/// JSON として読めない場合は空を返す（構文の誤りは `parse_circuit_json` が報告する）。型が違うところや
-/// 未知の `type` の中はたどらない（同じく `parse_circuit_json` のエラーになる）。
-pub fn find_unknown_fields(input: &str) -> Vec<UnknownField> {
+/// 型が違うところや未知の `type` の中はたどらない（`parse_circuit_json` のエラーになる）。
+///
+/// `Value` として読めなければエラーを返す。ほとんどは構文の誤りで、`parse_circuit_json` もエラーになるが、
+/// 未知のフィールドの値が `Value` で表せない（`1e999`、単独のサロゲート、深すぎる入れ子）だけなら、値を読み飛ばす
+/// `parse_circuit_json` は成功する。「未知のフィールドはない」と区別できるよう、空を返さずにエラーにする。
+pub fn find_unknown_fields(input: &str) -> Result<Vec<UnknownField>, serde_json::Error> {
+    let root = serde_json::from_str::<Value>(input)?;
     let mut found = Vec::new();
-    if let Ok(root) = serde_json::from_str::<Value>(input) {
-        walk_object(&root, &ROOT, "$", &mut found);
-    }
-    found
+    walk_object(&root, &ROOT, "$", &mut found);
+    Ok(found)
 }
 
 /// オブジェクトの種類。

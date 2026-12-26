@@ -17,7 +17,7 @@ mod output;
 mod view;
 
 use args::{Cli, Mode, ScenarioSource, select_mode};
-use error::{CliError, report_error, report_warning};
+use error::{CliError, ErrorFormat, report_error, report_warning};
 use io::{CliIo, RealIo};
 
 /// 検証（tester・シナリオの期待値）の不一致で終わるときの終了コード。
@@ -57,12 +57,10 @@ fn run(cli: Cli, io: &mut impl CliIo) -> Result<ExitStatus, CliError> {
     let mode = select_mode(&cli)?;
     let input = read_input(io, cli.file.as_deref())?;
     // 打ち間違い（`modlues` など）は解析のエラー（`instance-not-found` など）の原因にもなるので、解析の前に知らせる
-    let unknown_fields = find_unknown_fields(&input);
-    // --inspect は出力の JSON に含めるので、警告は出さない
-    if mode != Mode::Inspect {
-        for field in &unknown_fields {
-            report_warning(&mut io.stderr(), field, cli.error_format);
-        }
+    let unknown_fields = check_unknown_fields(io, &cli, &input)?;
+    // --inspect は出力の JSON に含めるので、JSON を出せるなら警告は出さない
+    if mode != Mode::Inspect || cli.strict {
+        warn_unknown_fields(io, &unknown_fields, cli.error_format);
     }
     if cli.strict {
         reject_unknown_fields(&unknown_fields)?;
@@ -75,11 +73,51 @@ fn run(cli: Cli, io: &mut impl CliIo) -> Result<ExitStatus, CliError> {
             seed,
         } => run_normal(io, parse_circuit_json(&input)?, ticks, verify, seed),
         Mode::Scenario(source) => run_scenario(io, parse_circuit_json(&input)?, source),
-        Mode::Inspect => run_inspect(io, &input, &unknown_fields),
+        Mode::Inspect => {
+            let result = run_inspect(io, &input, &unknown_fields);
+            // 一覧を出せなかったら、解析のエラーの手掛かりとして警告を出す
+            if result.is_err() {
+                warn_unknown_fields(io, &unknown_fields, cli.error_format);
+            }
+            result
+        }
         Mode::View => {
             view::run_view_mode(parse_circuit_json(&input)?).map_err(CliError::View)?;
             Ok(ExitStatus::Success)
         }
+    }
+}
+
+/// 回路 JSON の未知のフィールドを探す。調べられなければ、`--strict` ではエラー、ほかは警告にして空を返す。
+fn check_unknown_fields(
+    io: &mut impl CliIo,
+    cli: &Cli,
+    input: &str,
+) -> Result<Vec<UnknownField>, CliError> {
+    match find_unknown_fields(input) {
+        Ok(fields) => Ok(fields),
+        Err(e) => {
+            // 構文の誤りなら、解析のエラーとして報告する
+            parse_circuit_json(input)?;
+            let unchecked = CliError::UnknownFieldsUnchecked(e);
+            if cli.strict {
+                return Err(unchecked);
+            }
+            report_warning(
+                &mut io.stderr(),
+                &unchecked.to_string(),
+                None,
+                cli.error_format,
+            );
+            Ok(Vec::new())
+        }
+    }
+}
+
+fn warn_unknown_fields(io: &mut impl CliIo, fields: &[UnknownField], format: ErrorFormat) {
+    for field in fields {
+        let message = format!("unknown field at {}", field.path);
+        report_warning(&mut io.stderr(), &message, Some(&field.path), format);
     }
 }
 

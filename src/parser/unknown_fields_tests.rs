@@ -2,6 +2,7 @@ use super::find_unknown_fields;
 
 fn paths(json: &str) -> Vec<String> {
     find_unknown_fields(json)
+        .expect("readable as JSON")
         .into_iter()
         .map(|field| field.path)
         .collect()
@@ -58,7 +59,7 @@ fn unknown_fields_are_found_in_every_kind_of_object() {
     );
 }
 
-/// 解析でエラーになるもの（旧スキーマのフィールド、未知の type、型の誤り、構文の誤り）は報告しない。
+/// 解析でエラーになるもの（旧スキーマのフィールド、未知の type、型の誤り）は報告しない。
 #[test]
 fn what_the_parser_rejects_is_not_reported() {
     for json in [
@@ -68,7 +69,6 @@ fn what_the_parser_rejects_is_not_reported() {
         r#"{ "components": [{ "type": "generater", "x": 1 }, { "x": 1 }, { "type": 1, "x": 1 }, 1] }"#,
         r#"{ "wires": { "x": 1 }, "defs": [{ "x": 1 }], "consoles": null }"#,
         r#"[{ "x": 1 }]"#,
-        r#"{ "x": 1"#,
     ] {
         assert_eq!(paths(json), [""; 0], "{json}");
     }
@@ -89,4 +89,18 @@ fn names_that_are_not_identifiers_are_quoted() {
             r#"$["a b"]"#
         ]
     );
+}
+
+/// 未知のフィールドの値を読めないだけの JSON は、回路としては読める。検出の失敗を「なし」と混同しない。
+#[test]
+fn unreadable_values_are_errors_even_if_the_circuit_parses() {
+    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    for value in ["1e999", r#""\ud800""#, &deep] {
+        let json = format!(r#"{{ "wires": [], "componets": 1, "x": {value} }}"#);
+        assert!(
+            crate::parser::json::parse_circuit_json(&json).is_ok(),
+            "{value}"
+        );
+        assert!(find_unknown_fields(&json).is_err(), "{value}");
+    }
 }

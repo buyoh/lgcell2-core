@@ -35,7 +35,9 @@ impl TryFrom<&WireJson> for Wire {
 
     fn try_from(json: &WireJson) -> Result<Self, CircuitError> {
         let wire = Wire::new(to_pos(json.src), to_pos(json.dst), json.kind.into());
-        match json.expect_delayed {
+        // self-loop は宣言と比べず、本体の検証（SelfLoop）に任せる。帰還のつもりで true を書いた self-loop を
+        // 「遅延しない」と報告すると、本当の誤りが伝わらない
+        match json.expect_delayed.filter(|_| wire.src != wire.dst) {
             Some(declared) if declared != wire.is_delayed() => {
                 Err(CircuitError::WireDelayMismatch {
                     src: wire.src,

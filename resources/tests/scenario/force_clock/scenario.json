@@ -1,0 +1,10 @@
+{
+  "ticks": 8,
+  "tick_duration_ms": 500,
+  "events": [
+    { "tick": 1, "type": "force", "target": [0, 0], "value": true },
+    { "tick": 4, "type": "force", "target": [0, 0], "value": null },
+    { "tick": 7, "type": "force", "target": [0, 0], "value": false }
+  ],
+  "observe": { "cells": [{ "target": [1, 0] }] }
+}

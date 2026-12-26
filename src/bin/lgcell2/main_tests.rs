@@ -336,3 +336,44 @@ fn inspect_lists_delayed_wires_and_unknown_fields() {
         })
     );
 }
+
+/// `--inspect` で一覧の JSON を出せないとき（解析のエラー、`--strict`）は、未知のフィールドを警告で知らせる。
+#[test]
+fn inspect_warns_when_it_cannot_output() {
+    let typo = r#"{ "wires": [], "modlues": [],
+        "components": [{ "type": "tester", "target": [0, 0], "expected": "1", "instance": "m" }] }"#;
+    for (args, code) in [
+        (&["--inspect"][..], "instance-not-found"),
+        (&["--inspect", "--strict"], "unknown-field"),
+    ] {
+        let mut io = FakeIo {
+            stdin: typo.to_string(),
+            ..FakeIo::default()
+        };
+        assert_eq!(run_args(&mut io, args).unwrap_err().info().code, code);
+        assert_eq!(stdout(&io), "");
+        assert_eq!(
+            String::from_utf8(io.stderr).unwrap(),
+            "warning[unknown-field]: unknown field at $.modlues\n"
+        );
+    }
+}
+
+/// 未知のフィールドの値が読めず調べられないときも、`--strict` を素通りさせない。
+#[test]
+fn unreadable_unknown_fields_are_not_silently_accepted() {
+    let run_circuit = |args: &[&str]| {
+        let mut io = FakeIo {
+            stdin: r#"{ "wires": [], "x": 1e999 }"#.to_string(),
+            ..FakeIo::default()
+        };
+        let result = run_args(&mut io, args);
+        (result, String::from_utf8(io.stderr).unwrap())
+    };
+    let (result, stderr) = run_circuit(&["-t", "0"]);
+    assert_eq!(result.unwrap(), ExitStatus::Success);
+    assert!(stderr.starts_with("warning[unknown-field]: cannot check for unknown fields: "));
+
+    let (result, _) = run_circuit(&["-t", "0", "--strict"]);
+    assert_eq!(result.unwrap_err().info().code, "unknown-field");
+}

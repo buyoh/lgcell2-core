@@ -1316,13 +1316,13 @@ fn override_rejects_cells_that_are_not_input_targets() {
         ("a", Pos::new(0, 0)),
         ("", Pos::new(9, 9)),
     ] {
-        assert_eq!(sim.is_input_target(path, pos).ok(), Some(false));
+        assert_eq!(sim.input_cell(path, pos).ok(), Some(None));
         assert!(matches!(
             sim.set_input_override(path, pos, Some(true)),
             Err(SimulationError::NotInputTarget { .. })
         ));
     }
-    assert_eq!(sim.is_input_target("", Pos::new(0, 2)).ok(), Some(true));
+    assert!(matches!(sim.input_cell("", Pos::new(0, 2)), Ok(Some(_))));
     assert!(matches!(
         sim.set_input_override("x", Pos::new(1, 0), None),
         Err(SimulationError::UnknownInstance(_))

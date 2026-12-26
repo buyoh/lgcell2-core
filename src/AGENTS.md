@@ -51,6 +51,7 @@ src/
 │   ├── button.rs       #   ButtonInputs（ボタンの値と対象の展開セル）
 │   ├── clock.rs        #   ClockInputs（clock の対象の展開セルと間隔ごとの状態。経過時間で切り替える）、duration_from_millis
 │   ├── random.rs       #   RandomInputs（rand_in の対象の展開セルとシード）
+│   ├── input_override.rs #   InputOverrides（強制した入力コンポーネントの値）
 │   ├── random_bits.rs  #   rand_in の値を決める状態のないハッシュ関数、DEFAULT_RANDOM_SEED
 │   ├── output_components.rs # OutputComponents（出力コンポーネントの一覧。GUI 向け）
 │   └── report.rs       #   シミュレーション出力 JSON を tick ごとに書き出す（write_simulation_output）
@@ -126,13 +127,13 @@ platform    ──→ (内部依存なし)
 
 ### `simulation/`
 
-- **`Simulator`** trait と **`SimulatorSimple`**: 構築時に `FlatCircuit` を作り、`prev_cell_values`（前 tick の値）と `cell_values`（現在の値）を展開セルごとの `Vec<bool>` で持ち、展開セル 1 個ずつ（`step()`）処理する。`cell_index` で処理位置を保持し、Web 上での中断・再開に対応する。外部 API はルートのセルだけを扱う（例外はインスタンスパスで指す tester と `instance_cell()`）
+- **`Simulator`** trait と **`SimulatorSimple`**: 構築時に `FlatCircuit` を作り、`prev_cell_values`（前 tick の値）と `cell_values`（現在の値）を展開セルごとの `Vec<bool>` で持ち、展開セル 1 個ずつ（`step()`）処理する。`cell_index` で処理位置を保持し、Web 上での中断・再開に対応する。`Simulator` trait と `TickOutput` はルートのセルだけを扱い、インスタンスの中はインスタンスパスで指す `SimulatorSimple` のメソッド（`instance_cell()`・`set_instance_cell()`・`set_button()`・`set_input_override()`）と tester で扱う
 - 伝搬ルールの詳細は [docs/index.md](../docs/index.md#回路の動作原理) と [docs-ai/architecture/simulation-model.md](../docs-ai/architecture/simulation-model.md) を参照
 - tick の値（用語は [docs/index.md](../docs/index.md#tick-の数え方)）:
   - tick 番号 = `TickOutput.tick`（`Option<u64>`。tick を 1 つも完了していない初期状態は `None`）、`TesterResult.tick`
   - 完了 tick 数 = `Simulator::current_tick()`
 - `replay_tick()` は出力キャッシュのセルだけを作り直し、`TickOutput.tick` は保つ
-- `apply_inputs()` は tick の開始時に generator → ボタン（`ButtonInputs`）→ rand_in（`RandomInputs`）→ clock（`ClockInputs`）の順に書き込む。rand_in の値は（シード, インスタンスパス, 座標, tick）だけで決まり、シードは `set_random_seed()`（既定値 `DEFAULT_RANDOM_SEED` = 0）
+- `apply_inputs()` は tick の開始時に generator → ボタン（`ButtonInputs`）→ rand_in（`RandomInputs`）→ clock（`ClockInputs`）の順に書き込み、最後に `set_input_override()` で強制した値（`InputOverrides`）で上書きする。rand_in の値は（シード, インスタンスパス, 座標, tick）だけで決まり、シードは `set_random_seed()`（既定値 `DEFAULT_RANDOM_SEED` = 0）
 - clock の値は経過時間で決まる。経過時間（初期値 0）はホストが `advance_time()` で進め、コアは時計を読まない。clock は間隔ごとに状態（`ClockPhase`）を持つ（[simulation-model.md](../docs-ai/architecture/simulation-model.md#clockclockinputsと経過時間)）
 
 ### `parser/`

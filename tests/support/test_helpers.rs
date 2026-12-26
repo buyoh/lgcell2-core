@@ -137,6 +137,7 @@ pub fn test_unknown_fields(test_dir: &str) {
 
 fn assert_unknown_fields(circuit: &str, expected: &[String]) {
     let mut found: Vec<_> = find_unknown_fields(circuit)
+        .expect("circuit.json is readable as JSON")
         .into_iter()
         .map(|field| field.path)
         .collect();
