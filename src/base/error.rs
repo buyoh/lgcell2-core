@@ -257,6 +257,18 @@ pub enum CircuitError {
         pos: crate::base::Pos,
     },
 
+    /// コンソールのボタンの `light` の参照先が、回路のライト（cell_light・cell_color3_light の左上）でない。
+    #[error(
+        "console {console:?} button #{index} light target {pos} is not a cell_light or cell_color3_light{}",
+        in_instance(.instance)
+    )]
+    ConsoleButtonLightNotLight {
+        console: String,
+        index: usize,
+        instance: String,
+        pos: crate::base::Pos,
+    },
+
     /// コンソール名が空。名前の規則を足したときにメッセージを変えずに済むよう、名前を持つ。
     #[error("invalid console name {0:?}: must be non-empty")]
     InvalidConsoleName(String),
@@ -311,6 +323,8 @@ pub enum InstanceReferrer {
     ConsoleButton { console: String, index: usize },
     /// コンソールの light。
     ConsoleLight { console: String, index: usize },
+    /// コンソールの button の `light`。
+    ConsoleButtonLight { console: String, index: usize },
 }
 
 impl std::fmt::Display for InstanceReferrer {
@@ -322,6 +336,9 @@ impl std::fmt::Display for InstanceReferrer {
             }
             InstanceReferrer::ConsoleLight { console, index } => {
                 write!(f, "console {console:?} light #{index}")
+            }
+            InstanceReferrer::ConsoleButtonLight { console, index } => {
+                write!(f, "console {console:?} button #{index} light")
             }
         }
     }
@@ -609,6 +626,7 @@ impl CircuitError {
             CircuitError::InvalidConsoleWindowRegion { .. } => "invalid-console-window-region",
             CircuitError::ConsoleTargetNotButton { .. } => "console-target-not-button",
             CircuitError::ConsoleTargetNotLight { .. } => "console-target-not-light",
+            CircuitError::ConsoleButtonLightNotLight { .. } => "console-button-light-not-light",
             CircuitError::InvalidConsoleName(_) => "invalid-console-name",
             CircuitError::DuplicateConsoleName(_) => "duplicate-console-name",
         }
@@ -656,6 +674,7 @@ impl CircuitError {
             // ルートならルートの座標。インスタンスのローカル座標はルートの座標として扱われてしまうので返さない
             CircuitError::ConsoleTargetNotButton { instance, pos, .. }
             | CircuitError::ConsoleTargetNotLight { instance, pos, .. }
+            | CircuitError::ConsoleButtonLightNotLight { instance, pos, .. }
             | CircuitError::EmptyTesterPattern { instance, pos } => {
                 instance.is_empty().then_some(*pos)
             }
@@ -686,11 +705,13 @@ impl CircuitError {
             | CircuitError::ConsoleComponentOutOfViewport { index, .. }
             | CircuitError::InvalidConsoleWindowRegion { index, .. }
             | CircuitError::ConsoleTargetNotButton { index, .. }
-            | CircuitError::ConsoleTargetNotLight { index, .. } => Some(*index),
+            | CircuitError::ConsoleTargetNotLight { index, .. }
+            | CircuitError::ConsoleButtonLightNotLight { index, .. } => Some(*index),
             CircuitError::InstanceNotFound {
                 referrer:
                     InstanceReferrer::ConsoleButton { index, .. }
-                    | InstanceReferrer::ConsoleLight { index, .. },
+                    | InstanceReferrer::ConsoleLight { index, .. }
+                    | InstanceReferrer::ConsoleButtonLight { index, .. },
                 ..
             } => Some(*index),
             _ => None,
@@ -708,11 +729,13 @@ impl CircuitError {
             | CircuitError::InvalidConsoleWindowRegion { console, .. }
             | CircuitError::ConsoleTargetNotButton { console, .. }
             | CircuitError::ConsoleTargetNotLight { console, .. }
+            | CircuitError::ConsoleButtonLightNotLight { console, .. }
             | CircuitError::DuplicateConsoleName(console) => Some(console),
             CircuitError::InstanceNotFound {
                 referrer:
                     InstanceReferrer::ConsoleButton { console, .. }
-                    | InstanceReferrer::ConsoleLight { console, .. },
+                    | InstanceReferrer::ConsoleLight { console, .. }
+                    | InstanceReferrer::ConsoleButtonLight { console, .. },
                 ..
             } => Some(console),
             _ => None,

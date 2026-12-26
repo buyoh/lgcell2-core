@@ -137,11 +137,12 @@ function frame(now) {
 コンソールを操作する専用の API はありません。GUI は `getConsoles()` で全コンソールの配置を取得し、`title`（ないか空なら `name`）で切り替えて表示します（最初に表示するのは配列の先頭を推奨）。コンソールを保存・指定するときは `name` を使います。各コンソールの配置を、[回路 JSON 仕様の「GUI の描画と操作の規則」](circuit-json.md#gui-の描画と操作の規則) に従って描画し、部品の参照先（`instance`, `target`）で既存の API を呼びます。
 
 - 拡大縮小: 表示領域 `(W, H)` に対して倍率 `s = min(W / viewport[0], H / viewport[1])` で一様に拡大縮小し、中央に置く
-- 重なり: `components` の順に描画し（後ろが上）、クリックの判定は配列の後ろから行う
+- 重なり: `components` の順に描画し（後ろが上）、クリックは位置を含む button のうち最も後ろのものに届く（light・window は透過する）
 
 | 部品 | 使う API |
 |---|---|
-| button の色 | 参照するボタンの target のセルを `getCell(x, y)`（`instance` が空）/ `getInstanceCell(instance, x, y)` で読む |
+| button の色（`light` があるとき） | `light` の `kind` に応じて、下の light と同じ |
+| button の色（`light` がないとき） | 参照するボタンの target のセルを `getCell(x, y)`（`instance` が空）/ `getInstanceCell(instance, x, y)` で読む |
 | button の操作 | `setInteractiveInput(instance, x, y, value)`。押したときの挙動は `kind` で決める（toggle の反転には `getInteractiveInputs()` の現在の値を使う） |
 | light の点灯（`kind: "cell_light"`） | target のセルを `getCell` / `getInstanceCell` で読む |
 | light の色（`kind: "cell_color3_light"`） | target を左上（R 端子）として、3 つの端子のセル `(x, y)`・`(x+1, y)`・`(x, y+1)` を `getCell` / `getInstanceCell` で読む（グリッドの上の cell_color3_light と同じ） |
@@ -154,14 +155,15 @@ function frame(now) {
 | 型 | フィールド |
 |---|---|
 | `CircuitJson` | `wires: WireJson[]`、`components?: ComponentJson[]`、`modules?: ModuleJson[]`、`defs?: Record<string, DefJson>`、`consoles?: ConsoleJson[]`。旧スキーマのフィールド（`input` / `output` / `subs` / `generators` / `testers` / `sub_circuits`）は `never` で、値が `undefined` でもキーがあればエラーになる |
-| `WireJson` | `src: [number, number]`、`dst: [number, number]`、`kind: WireKindJson`（`"positive" \| "negative"`） |
+| `WireJson` | `src: [number, number]`、`dst: [number, number]`、`kind: WireKindJson`（`"positive" \| "negative"`）、`expect_delayed?: boolean` |
 | `ComponentJson` | `{ type: "generator"; target: [number, number]; pattern: string; loop?: boolean }`、`{ type: "tester"; target: [number, number]; expected: string; loop?: boolean; instance?: string }`、`{ type: "toggle_btn" \| "pulse_btn" \| "push_btn"; target: [number, number] }`、`{ type: "rand_in"; target: [number, number] }`、`{ type: "clock"; target: [number, number]; interval: ClockIntervalJson }`、`{ type: "cell_light"; target: [number, number] }`、`{ type: "cell_color3_light"; target: [number, number] }` のいずれか |
 | `DefComponentJson` | `{ type: "toggle_btn" \| "pulse_btn" \| "push_btn"; target: [number, number] }`、`{ type: "rand_in"; target: [number, number] }`、`{ type: "clock"; target: [number, number]; interval: ClockIntervalJson }`、`{ type: "cell_light"; target: [number, number] }`、`{ type: "cell_color3_light"; target: [number, number] }` のいずれか |
 | `ClockIntervalJson` | `"10" \| "5" \| "2" \| "1" \| "1/2" \| "1/10" \| "1/30" \| "1/60"` |
 | `ModuleJson` | `name?: string`、`def: string`、`in: [number, number][]`、`out: [number, number][]` |
 | `DefJson` | `wires: WireJson[]`、`in: [number, number][]`、`out: [number, number][]`、`modules?: ModuleJson[]`、`components?: DefComponentJson[]` |
 | `ConsoleJson` | `name: string`、`title?: string`、`viewport: [number, number]`、`components?: ConsoleComponentJson[]` |
-| `ConsoleComponentJson` | `{ type: "button"; pos: [number, number]; size: [number, number]; label?: string; target: [number, number]; instance?: string }`、`{ type: "light"; ... }`（button と同じフィールド）、`{ type: "window"; pos: [number, number]; size: [number, number]; label?: string; region: ConsoleRegionJson; instance?: never }` のいずれか。window の `instance` は書くとエラー（`json`） |
+| `ConsoleComponentJson` | `{ type: "button"; pos: [number, number]; size: [number, number]; label?: string; target: [number, number]; instance?: string; light?: ConsoleLightRefJson }`、`{ type: "light"; ... }`（`light` のほかは button と同じフィールド）、`{ type: "window"; pos: [number, number]; size: [number, number]; label?: string; region: ConsoleRegionJson; instance?: never }` のいずれか。window の `instance` は書くとエラー（`json`） |
+| `ConsoleLightRefJson` | `target: [number, number]`、`instance?: string` |
 | `ConsoleRegionJson` | `min: [number, number]`、`max: [number, number]` |
 | `WasmExpansionLimits` | `cells?: number`、`wires?: number`、`instances?: number`、`depth?: number` |
 
@@ -178,7 +180,8 @@ tester（`type: "tester"`）も指定できますが、検証結果は WASM の�
 | `WasmOutputComponent` | `instance: string`、`x: number`、`y: number`（cell_color3_light は左上 = R 端子）、`kind: WasmOutputKind` |
 | `WasmOutputKind` | `"tester" \| "cell_light" \| "cell_color3_light"` |
 | `WasmConsole` | `name: string`（コンソール名。回路の中で一意）、`title?: string`（回路 JSON で省略・`null` のときはキーがない）、`viewport: [number, number]`、`components: WasmConsoleComponent[]`（回路 JSON の `consoles[].components` の順。描画順で、後ろが上） |
-| `WasmConsoleComponent` | `{ type: "button"; pos; size; label?; instance: string; target: [number, number]; kind: "toggle_btn" \| "pulse_btn" \| "push_btn" }`、`{ type: "light"; pos; size; label?; instance: string; target: [number, number]; kind: WasmOutputKind }`、`{ type: "window"; pos; size; label?; region: WasmConsoleRegion }` のいずれか。`pos` / `size` は `[number, number]`、`label` は回路 JSON で省略したときはキーがない。`instance` は省略を空文字列（ルート）に正規化する。`target` は定義のローカル座標。light の `kind` は `"cell_light"` または `"cell_color3_light"`（`"tester"` にはならない。cell_color3_light の `target` は左上 = R 端子） |
+| `WasmConsoleComponent` | `{ type: "button"; pos; size; label?; instance: string; target: [number, number]; kind: "toggle_btn" \| "pulse_btn" \| "push_btn"; light?: WasmConsoleLightRef }`、`{ type: "light"; pos; size; label?; instance: string; target: [number, number]; kind: WasmOutputKind }`、`{ type: "window"; pos; size; label?; region: WasmConsoleRegion }` のいずれか。`pos` / `size` は `[number, number]`、`label` と button の `light` は回路 JSON で省略したときはキーがない。`instance` は省略を空文字列（ルート）に正規化する。`target` は定義のローカル座標。light の `kind` は `"cell_light"` または `"cell_color3_light"`（`"tester"` にはならない。cell_color3_light の `target` は左上 = R 端子） |
+| `WasmConsoleLightRef` | `instance: string`、`target: [number, number]`、`kind: WasmOutputKind`（light の `instance` / `target` / `kind` と同じ） |
 | `WasmConsoleRegion` | `min: [number, number]`、`max: [number, number]`（含む-含む、ルート回路の座標） |
 
 ## エラー

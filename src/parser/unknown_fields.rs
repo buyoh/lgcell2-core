@@ -153,19 +153,30 @@ static CONSOLE: Shape = Shape::Plain(&[
     ("components", Array(&CONSOLE_COMPONENT)),
 ]);
 
-/// コンソールの button・light。
-const CONSOLE_REF: Fields = &[
-    ("type", Leaf),
-    ("pos", Leaf),
-    ("size", Leaf),
-    ("label", Leaf),
-    ("target", Leaf),
-    ("instance", Leaf),
-];
-
 static CONSOLE_COMPONENT: Shape = Shape::Tagged(&[
-    ("button", CONSOLE_REF),
-    ("light", CONSOLE_REF),
+    (
+        "button",
+        &[
+            ("type", Leaf),
+            ("pos", Leaf),
+            ("size", Leaf),
+            ("label", Leaf),
+            ("target", Leaf),
+            ("instance", Leaf),
+            ("light", Object(&CONSOLE_LIGHT_REF)),
+        ],
+    ),
+    (
+        "light",
+        &[
+            ("type", Leaf),
+            ("pos", Leaf),
+            ("size", Leaf),
+            ("label", Leaf),
+            ("target", Leaf),
+            ("instance", Leaf),
+        ],
+    ),
     (
         "window",
         &[
@@ -178,6 +189,9 @@ static CONSOLE_COMPONENT: Shape = Shape::Tagged(&[
         ],
     ),
 ]);
+
+/// button の `light`。
+static CONSOLE_LIGHT_REF: Shape = Shape::Plain(&[("target", Leaf), ("instance", Leaf)]);
 
 static REGION: Shape = Shape::Plain(&[("min", Leaf), ("max", Leaf)]);
 

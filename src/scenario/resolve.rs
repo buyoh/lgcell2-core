@@ -221,7 +221,7 @@ fn resolve_button(
                     name: name.clone(),
                     index: *index,
                 })?;
-            let ConsoleComponentKind::Button(target) = &component.kind else {
+            let ConsoleComponentKind::Button { button, .. } = &component.kind else {
                 return Err(ScenarioError::ConsoleComponentNotButton {
                     location: location(),
                     name: name.clone(),
@@ -229,8 +229,8 @@ fn resolve_button(
                 });
             };
             CellRef {
-                instance: target.instance.clone(),
-                target: target.target,
+                instance: button.instance.clone(),
+                target: button.target,
             }
         }
     };

@@ -732,6 +732,11 @@ tests:
     path: simulation/console/console_instance_refs
     comment: "インスタンスの中のボタン・cell_light（定義ポートを含む）・cell_color3_light を指すコンソールを受け付ける。定義の consoles は無視する"
 
+  - name: console_button_light
+    type: simulation
+    path: simulation/console/console_button_light
+    comment: "コンソールボタンの light（ルートとインスタンスのライト）を受け付け、結果に影響しない"
+
   - name: console_edge_tolerance
     type: simulation
     path: simulation/console/console_edge_tolerance
@@ -896,6 +901,21 @@ tests:
     type: parse_error
     path: parse_error/console_light_color3_not_origin
     comment: "コンソールライトは cell_color3_light を左上でだけ指せる（G 端子は指せない）"
+
+  - name: validation_console_button_light_not_light
+    type: parse_error
+    path: parse_error/console_button_light_not_light
+    comment: "コンソールボタンの light が、ライトでないセル（ボタン）を指す"
+
+  - name: validation_console_button_light_color3_not_origin
+    type: parse_error
+    path: parse_error/console_button_light_color3_not_origin
+    comment: "コンソールボタンの light は cell_color3_light を左上でだけ指せる（G 端子は指せない）"
+
+  - name: validation_console_button_light_instance_not_found
+    type: parse_error
+    path: parse_error/console_button_light_instance_not_found
+    comment: "コンソールボタンの light が、存在しないインスタンスを指す"
 
   - name: validation_console_geometry_before_refs
     type: parse_error

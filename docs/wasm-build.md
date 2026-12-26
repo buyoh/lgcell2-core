@@ -115,3 +115,4 @@ node tools/wasm-test/test.mjs
 - 型付きコンストラクタが `fromJson` と同じ結果になること、変換の失敗もコード付きのエラーになること
 - `getCellPositions()` / `getValues()` が型付き配列で、`getState()` と同じ順・同じ値であること
 - `limits` 引数で上限を引き下げられること
+- `getConsoles()` のコンソールボタンの `light`（参照先の種類が解決され、省略したときはキーがないこと）

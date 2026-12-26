@@ -335,9 +335,16 @@ GUI 向けの操作画面（コンソール）です。グリッドとは別の�
 |---|---|---|---|
 | `target` | `[i32, i32]` | はい | 操作するボタン（`toggle_btn` / `pulse_btn` / `push_btn`）の target |
 | `instance` | `string` | いいえ | ボタンのあるインスタンスのパス（例: `"adder0/ha1"`）。省略・空文字列ならルート回路で、指定すると `target` はそのインスタンスの定義のローカル座標（tester の `instance` と同じ） |
+| `light` | `{ target: [i32, i32], instance?: string }` | いいえ | ボタンの表示に使う表示コンポーネント。指し方と制約は [light](#light) の `target`・`instance` と同じ。省略すると、操作するボタンのセルの値で表示する |
 
 - （`instance`, `target`）は回路のボタンを指します。ルートなら `components` のボタン、インスタンスならその定義の `components` のボタンです。generator・rand_in・clock・ボタンのないセルは指せません
 - 同じボタンを複数のコンソールボタンが指してよいです
+- `light` は、押したときの値ではなく回路の状態で光るボタン（選択中のモードのキーなど）に使います。表示だけに使い、操作は `target` のボタンへ伝えます。`light` の `instance` は、ボタンの `instance` を引き継ぎません（省略するとルート回路）
+
+  ```json
+  { "type": "button", "pos": [1, 4], "size": [3, 2], "instance": "panel", "target": [0, 1],
+    "light": { "instance": "panel", "target": [3, 1] } }
+  ```
 
 #### light
 
@@ -371,11 +378,11 @@ GUI 向けの操作画面（コンソール）です。グリッドとは別の�
 コアは検証と配置の提供だけを行います。GUI は一度に 1 つ（または複数）のコンソールを表示し、タイトル（ないか空なら `name`）で切り替えられるようにします。最初に表示するのは配列の先頭を推奨します（コアは既定のコンソールを定めません）。各コンソールは次の規則で描画・操作します（使う WASM API は [wasm-api.md](wasm-api.md#コンソールの描画と操作)）。
 
 1. **拡大縮小**: 表示領域の大きさを `(W, H)` とすると、倍率 `s = min(W / 幅, H / 高さ)` でビューポートを一様に拡大縮小し、中央に置きます（縦横比を保つ）
-2. **重なり**: `components` の順に描画し、後の部品を上に描きます。クリックの判定は上の部品（配列の後ろ）から行います
+2. **重なり**: `components` の順に描画し、後の部品を上に描きます。クリックは、クリックした位置を含む `button` のうち最も上（配列の後ろ）のものに届きます。`light` と `window` はクリックを受けず、下の部品へ透過します
 3. **button**:
-   - 色は、参照するボタンの target のセルの値（直近に完了した tick の値）で決めます。`true` と `false` で色を変えます
+   - 色は、`light` があれば、参照する表示コンポーネントの表示（下の light と同じ）で決めます。なければ、参照するボタンの target のセルの値（直近に完了した tick の値）で決め、`true` と `false` で色を変えます
    - 押す・離すの操作は、参照するボタンへ伝えます。種類ごとの挙動はグリッドの上のボタンと同じです（toggle: 押す度に現在の値を反転して設定、pulse: 押したとき `true` を設定、push: 押したとき `true`・離したとき `false` を設定）
-   - 値は次の tick の開始時に書き込まれるので、色が変わるのは次の tick の完了後です
+   - 値は次の tick の開始時に書き込まれるので、セルの値が変わるのは次の tick の完了後です
 4. **light**: 参照先が cell_light なら、target のセルの値が `true` のとき点灯します。cell_color3_light なら、グリッドの上と同じく 3 つの端子（R・G・B）のセルの値から色を決めます
 5. **window**: `region` の範囲のグリッド（セル・ワイヤ・UI コンポーネント）を、部品の矩形に縦横比を保って収まるよう拡大縮小し、中央に置いて描きます。1 セルの大きさは `min(幅 / 列数, 高さ / 行数)`（列数 = `max.x − min.x + 1`、行数も同様）です。ウィンドウの中での操作は定めません（表示のみ）
 
@@ -585,13 +592,14 @@ tester の重複は、`instance` と `target` の組で判定します。定義�
 | 部品の `pos` が有限の 0 以上の数でない、または `size` が有限の正の数でない | `invalid-console-component-rect` | `InvalidConsoleComponentRect` | `console "<name>" component #<index> must have a finite non-negative pos and a finite positive size` |
 | 部品がビューポートに収まらない（許容誤差 ε を超えてはみ出す） | `console-component-out-of-viewport` | `ConsoleComponentOutOfViewport` | `console "<name>" component #<index> must lie within the viewport` |
 | `window` の `region` で `min.x > max.x` または `min.y > max.y` | `invalid-console-window-region` | `InvalidConsoleWindowRegion` | `console "<name>" window #<index> region min must not exceed max` |
-| `button` / `light` の `instance` がどのインスタンスも指さない（名前のないモジュール、空の要素を含むパス（`"/a"`、`"a//b"`）は指せない） | `instance-not-found` | `InstanceNotFound` | `unknown instance path: "<path>" (console "<name>" button #<index>)`。`light` なら `(console "<name>" light #<index>)` |
+| `button`（`light` の中を含む）/ `light` の `instance` がどのインスタンスも指さない（名前のないモジュール、空の要素を含むパス（`"/a"`、`"a//b"`）は指せない） | `instance-not-found` | `InstanceNotFound` | `unknown instance path: "<path>" (console "<name>" button #<index>)`。`light` なら `(console "<name>" light #<index>)`、`button` の `light` なら `(console "<name>" button #<index> light)` |
 | `button` の（`instance`, `target`）が回路のボタンでない | `console-target-not-button` | `ConsoleTargetNotButton` | `console "<name>" button #<index> target <pos> is not a button`。`instance` が空でなければ末尾に ` in instance "<path>"` |
 | `light` の（`instance`, `target`）が回路の cell_light・cell_color3_light（左上）でない | `console-target-not-light` | `ConsoleTargetNotLight` | `console "<name>" light #<index> target <pos> is not a cell_light or cell_color3_light`。`instance` が空でなければ末尾に ` in instance "<path>"` |
+| `button` の `light` が回路の cell_light・cell_color3_light（左上）を指していない | `console-button-light-not-light` | `ConsoleButtonLightNotLight` | `console "<name>" button #<index> light target <pos> is not a cell_light or cell_color3_light`。`light` の `instance` が空でなければ末尾に ` in instance "<path>"` |
 
 - `"<name>"` はコンソール名を、引用符で囲み制御文字・引用符をエスケープした形（Rust の文字列の Debug 表記）で書きます
 - `<index>` はそのコンソールの `components` の添字（0 始まり。種類を問わない通し番号）です。構造化されたエラー情報では、`console_name` にコンソール名（`invalid-console-name` 以外）、`console_component_index` に `<index>`（`#<index>` を含むエラーだけ）が入ります
-- `sub_circuit_path` は空配列です。`pos` は `console-target-not-button` / `console-target-not-light` で `instance` が空（ルート）のときだけ `<pos>` で、インスタンスの中を指したとき（`<pos>` は定義のローカル座標）とほかのコンソールのエラーでは `null` です
+- `sub_circuit_path` は空配列です。`pos` は `console-target-not-button` / `console-target-not-light` / `console-button-light-not-light` で `instance` が空（ルート）のときだけ `<pos>` で、インスタンスの中を指したとき（`<pos>` は定義のローカル座標）とほかのコンソールのエラーでは `null` です
 - `NaN`・`Infinity` は JSON には書けませんが、WASM の型付き入力（JS オブジェクト）では渡せます。どちらも有限でない数として上の表のエラーになります
 - コンソールは回路を構築した後で検証します。報告順は「回路（ワイヤ・コンポーネント・モジュール・展開サイズの上限）→ 全コンソールの名前（配列の順に、空でないこと）→ 名前の一意性 → 全コンソールの幾何（コンソールの配列の順に、ビューポート → 部品ごとに配列の順で `pos` / `size`・収まり・`region`）→ 全コンソールの参照（コンソールの配列の順・部品の配列の順）」です。名前を幾何より先に検証するので、幾何・参照のエラーのコンソール名は必ず一意です。JSON の構文・スキーマのエラー（`json`）はこれらより先に報告されます
 

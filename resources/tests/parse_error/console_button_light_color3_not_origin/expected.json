@@ -1,0 +1,10 @@
+{
+  "error_contains": "button #1 light target (5, 0)",
+  "code": "console-button-light-not-light",
+  "pos": [
+    5,
+    0
+  ],
+  "console_name": "main",
+  "console_component_index": 1
+}

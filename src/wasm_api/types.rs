@@ -137,6 +137,10 @@ pub enum WasmConsoleComponent {
         target: [i32; 2],
         /// 参照するボタンの種類。押したときの挙動（toggle / pulse / push）を決める。
         kind: WasmButtonKind,
+        /// 表示に使うライト。回路 JSON で省略したときはキーがなく、ボタンのセルの値で表示する。
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        light: Option<WasmConsoleLightRef>,
     },
     Light {
         pos: [f64; 2],
@@ -160,6 +164,17 @@ pub enum WasmConsoleComponent {
         /// 映すルート回路の領域（含む-含む）。
         region: WasmConsoleRegion,
     },
+}
+
+/// コンソールの button の表示に使うライトの参照。
+#[derive(Debug, Serialize, Tsify)]
+pub struct WasmConsoleLightRef {
+    /// インスタンスパス。空文字列ならルート。
+    pub instance: String,
+    /// 参照するライトの target（cell_color3_light は左上）。
+    pub target: [i32; 2],
+    /// 参照する出力コンポーネントの種類（`cell_light` / `cell_color3_light`）。
+    pub kind: WasmOutputKind,
 }
 
 /// ウィンドウが映す矩形領域（含む-含む）。

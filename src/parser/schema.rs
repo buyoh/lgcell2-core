@@ -397,6 +397,10 @@ pub enum ConsoleComponentJson {
         #[serde(default)]
         #[cfg_attr(feature = "wasm", tsify(optional))]
         instance: Option<String>,
+        /// 表示に使うライト（省略可）。省略すると、操作するボタンのセルの値で表示する。
+        #[serde(default)]
+        #[cfg_attr(feature = "wasm", tsify(optional))]
+        light: Option<ConsoleLightRefJson>,
     },
     /// 回路のライト（cell_light・cell_color3_light）を表示する。
     Light {
@@ -432,6 +436,18 @@ pub enum ConsoleComponentJson {
         #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
         unsupported_instance: Option<LegacyField>,
     },
+}
+
+/// コンソールの button の `light`（ボタンの表示に使うライトの参照）。
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
+pub struct ConsoleLightRefJson {
+    /// cell_light の target、または cell_color3_light の左上（`instance` の定義のローカル座標）。
+    pub target: [i32; 2],
+    /// ライトのあるインスタンスのパス。省略・空ならルート回路（ボタンの `instance` は引き継がない）。
+    #[serde(default)]
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub instance: Option<String>,
 }
 
 /// コンソールのウィンドウが映す矩形領域（含む-含む、セル単位）。

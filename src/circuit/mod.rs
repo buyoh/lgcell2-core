@@ -22,7 +22,7 @@ pub use circuit::Circuit;
 pub use component::{Input, InputComponent, Output, OutputComponent, OutputKind};
 pub use console::{
     ConsoleCellRef, ConsoleComponent, ConsoleComponentKind, ConsoleLayout, ConsoleName,
-    ConsoleRect, ConsoleSize, UiComponentLookup,
+    ConsoleRect, ConsoleSize, LightReferrer, UiComponentLookup,
 };
 pub use def::{DefComponents, SubCircuitDef};
 pub use input_com::button::{Button, ButtonKind, DEFAULT_BUTTON_VALUE};

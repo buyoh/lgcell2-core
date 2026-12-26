@@ -2,7 +2,7 @@ use wasm_bindgen::prelude::*;
 
 use crate::base::{JsonError, ParseError};
 use crate::circuit::{
-    ConsoleComponentKind, ConsoleLayout, ExpansionLimits, Pos, UiComponentLookup,
+    ConsoleComponentKind, ConsoleLayout, ExpansionLimits, LightReferrer, Pos, UiComponentLookup,
 };
 use crate::parser::json::{circuit_from_json, parse_circuit_json_with_limits};
 use crate::parser::schema::CircuitJson;
@@ -11,8 +11,9 @@ use crate::simulation::{Simulator, SimulatorSimple, StepResult};
 
 use super::error::to_js_error;
 use super::types::{
-    WasmCellState, WasmConsole, WasmConsoleComponent, WasmConsoleRegion, WasmExpansionLimits,
-    WasmInteractiveInput, WasmOutputComponent, WasmStepRunResult, WasmTickResult,
+    WasmCellState, WasmConsole, WasmConsoleComponent, WasmConsoleLightRef, WasmConsoleRegion,
+    WasmExpansionLimits, WasmInteractiveInput, WasmOutputComponent, WasmStepRunResult,
+    WasmTickResult,
 };
 
 /// JavaScript から利用可能なステートフルシミュレータ。
@@ -330,16 +331,24 @@ fn to_wasm_console(console: &ConsoleLayout, lookup: &mut UiComponentLookup) -> W
             let size = [component.rect.size.width, component.rect.size.height];
             let label = component.label.clone();
             match &component.kind {
-                ConsoleComponentKind::Button(target) => WasmConsoleComponent::Button {
+                ConsoleComponentKind::Button { button, light } => WasmConsoleComponent::Button {
                     pos,
                     size,
                     label,
-                    instance: target.instance.clone(),
-                    target: [target.target.x, target.target.y],
+                    instance: button.instance.clone(),
+                    target: [button.target.x, button.target.y],
                     kind: lookup
-                        .button_kind(name, index, target)
+                        .button_kind(name, index, button)
                         .expect("console refs are validated when the circuit is built")
                         .into(),
+                    light: light.as_ref().map(|light| WasmConsoleLightRef {
+                        instance: light.instance.clone(),
+                        target: [light.target.x, light.target.y],
+                        kind: lookup
+                            .light_kind(name, index, LightReferrer::Button, light)
+                            .expect("console refs are validated when the circuit is built")
+                            .into(),
+                    }),
                 },
                 ConsoleComponentKind::Light(target) => WasmConsoleComponent::Light {
                     pos,
@@ -348,7 +357,7 @@ fn to_wasm_console(console: &ConsoleLayout, lookup: &mut UiComponentLookup) -> W
                     instance: target.instance.clone(),
                     target: [target.target.x, target.target.y],
                     kind: lookup
-                        .light_kind(name, index, target)
+                        .light_kind(name, index, LightReferrer::Light, target)
                         .expect("console refs are validated when the circuit is built")
                         .into(),
                 },
@@ -808,7 +817,8 @@ mod tests {
                 "viewport": [16, 9.5],
                 "components": [
                     { "type": "button", "pos": [1, 1], "size": [3, 2], "target": [0, 0], "label": "A" },
-                    { "type": "button", "pos": [1, 4], "size": [3, 2], "target": [1, 0], "instance": "p" },
+                    { "type": "button", "pos": [1, 4], "size": [3, 2], "target": [1, 0], "instance": "p",
+                      "light": { "target": [4, 0] } },
                     { "type": "light", "pos": [5, 1], "size": [1.5, 1.5], "target": [1, 0], "instance": "" },
                     { "type": "light", "pos": [5, 4], "size": [1, 1], "target": [2, 0], "instance": "p", "label": "Q" },
                     { "type": "light", "pos": [5, 6], "size": [2, 2], "target": [4, 0] },
@@ -845,7 +855,8 @@ mod tests {
                     { "type": "button", "pos": [1.0, 1.0], "size": [3.0, 2.0], "label": "A",
                       "instance": "", "target": [0, 0], "kind": "toggle_btn" },
                     { "type": "button", "pos": [1.0, 4.0], "size": [3.0, 2.0],
-                      "instance": "p", "target": [1, 0], "kind": "push_btn" },
+                      "instance": "p", "target": [1, 0], "kind": "push_btn",
+                      "light": { "instance": "", "target": [4, 0], "kind": "cell_color3_light" } },
                     { "type": "light", "pos": [5.0, 1.0], "size": [1.5, 1.5],
                       "instance": "", "target": [1, 0], "kind": "cell_light" },
                     { "type": "light", "pos": [5.0, 4.0], "size": [1.0, 1.0], "label": "Q",

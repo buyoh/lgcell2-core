@@ -235,6 +235,15 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             "console-target-not-light",
         ),
         (
+            CircuitError::ConsoleButtonLightNotLight {
+                console: "c".into(),
+                index: 0,
+                instance: String::new(),
+                pos: p(),
+            },
+            "console-button-light-not-light",
+        ),
+        (
             CircuitError::InvalidConsoleName(String::new()),
             "invalid-console-name",
         ),
@@ -489,13 +498,20 @@ fn console_target_errors_have_pos_only_for_root() {
                 instance: instance.into(),
                 pos: p(),
             },
+            CircuitError::ConsoleButtonLightNotLight {
+                console: "main".into(),
+                index: 2,
+                instance: instance.into(),
+                pos: p(),
+            },
         ]
     };
     for err in make("") {
         assert_eq!(err.pos(), Some(p()));
         let message = err.to_string();
         assert!(message.starts_with(r#"console "main" "#), "{message}");
-        assert!(message.contains("#2 target (1, 2)"), "{message}");
+        assert!(message.contains("#2 "), "{message}");
+        assert!(message.contains("target (1, 2)"), "{message}");
         assert!(!message.contains("in instance"), "{message}");
     }
     for err in make("a/b") {

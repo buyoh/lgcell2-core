@@ -311,4 +311,24 @@ const inverterCircuit = {
   console.log("PASS: clock advanceTime");
 }
 
+// getConsoles: button の light（参照先の種類を解決する。省略したときはキーがない）
+{
+  const button = { type: "button", pos: [0, 0], size: [1, 1], target: [0, 0] };
+  const sim = new WasmSimulator({
+    wires: [{ src: [0, 0], dst: [1, 0], kind: "positive", expect_delayed: false }],
+    components: [
+      { type: "toggle_btn", target: [0, 0] },
+      { type: "cell_light", target: [1, 0] },
+    ],
+    consoles: [
+      { name: "c", viewport: [4, 4], components: [{ ...button, light: { target: [1, 0] } }, button] },
+    ],
+  });
+  const [lit, plain] = sim.getConsoles()[0].components;
+  assert.deepEqual(lit.light, { instance: "", target: [1, 0], kind: "cell_light" });
+  assert.equal("light" in plain, false, "light is absent when omitted");
+  sim.free();
+  console.log("PASS: getConsoles button light");
+}
+
 console.log("All WASM tests passed.");
