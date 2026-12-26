@@ -291,6 +291,13 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             "not-interactive-input",
         ),
         (
+            SimulationError::NotInputTarget {
+                instance: String::new(),
+                pos: p(),
+            },
+            "not-input-target",
+        ),
+        (
             SimulationError::InvalidTimeAdvance { ms: "-1".into() },
             "invalid-time-advance",
         ),

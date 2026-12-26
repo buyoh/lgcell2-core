@@ -456,6 +456,14 @@ pub enum SimulationError {
         pos: crate::base::Pos,
     },
 
+    /// インスタンスパスとローカル座標が指すセルが、入力コンポーネント（generator・ボタン・rand_in・clock）の
+    /// target でない。
+    #[error("no input component at {pos} in instance {instance:?}")]
+    NotInputTarget {
+        instance: String,
+        pos: crate::base::Pos,
+    },
+
     /// 経過時間を進める量（WASM の `advanceTime` のミリ秒）が、有限の 0 以上の数でないか、大きすぎる。
     /// ms は渡された値の表示（`f64` は `Eq` を持たないため文字列で持つ）。
     #[error("invalid time advance: {ms} ms (must be a finite non-negative number)")]
@@ -676,6 +684,7 @@ impl SimulationError {
             SimulationError::OutputLimitExceeded { .. } => "output-limit-exceeded",
             SimulationError::UnknownInstance(_) => "unknown-instance",
             SimulationError::NotInteractiveInput { .. } => "not-interactive-input",
+            SimulationError::NotInputTarget { .. } => "not-input-target",
             SimulationError::InvalidTimeAdvance { .. } => "invalid-time-advance",
         }
     }

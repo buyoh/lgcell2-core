@@ -91,7 +91,8 @@ impl SimulationError {
                 info.pos = Some(*pos)
             }
             // pos はルートの座標として扱われるので、インスタンスのローカル座標は返さない
-            SimulationError::NotInteractiveInput { instance, pos } => {
+            SimulationError::NotInteractiveInput { instance, pos }
+            | SimulationError::NotInputTarget { instance, pos } => {
                 if instance.is_empty() {
                     info.pos = Some(*pos)
                 }

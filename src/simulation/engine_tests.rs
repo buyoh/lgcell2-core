@@ -1226,3 +1226,105 @@ fn clocks_share_value_across_instances_and_clones() {
     // （1.2・2.4・3.0・4.2・5.4 秒）
     assert_eq!(values, [true, true, false, true, true, false, false, true]);
 }
+
+/// 強制（set_input_override）のテスト用の回路。ルートの pulse ボタン (0, 0) と、中に rand_in (1, 0) を持つ
+/// 定義のインスタンス a・b。a の入力ポートの親側のセル (0, 2) は generator（常に 1）。
+fn override_circuit() -> Circuit {
+    crate::parser::json::parse_circuit_json(
+        r#"{
+            "wires": [],
+            "components": [
+                { "type": "pulse_btn", "target": [0, 0] },
+                { "type": "generator", "target": [0, 2], "pattern": "1" }
+            ],
+            "modules": [
+                { "name": "a", "def": "dice", "in": [[0, 2]], "out": [[2, 2]] },
+                { "name": "b", "def": "dice", "in": [[0, 4]], "out": [[2, 4]] }
+            ],
+            "defs": {
+                "dice": {
+                    "wires": [{ "src": [1, 0], "dst": [2, 0], "kind": "positive" }],
+                    "in": [[0, 0]],
+                    "out": [[2, 0]],
+                    "components": [{ "type": "rand_in", "target": [1, 0] }]
+                }
+            }
+        }"#,
+    )
+    .expect("valid circuit")
+}
+
+/// 定義の中の rand_in を強制すると、そのインスタンスだけ固定値になり、解除すると強制しなかった場合の値に戻る。
+#[test]
+fn override_fixes_only_the_given_instance_until_released() {
+    let dice = Pos::new(1, 0);
+    let mut plain = SimulatorSimple::new(override_circuit());
+    let mut sim = plain.clone();
+
+    let mut differed = false;
+    for tick in 0..32 {
+        // tick 0..16 は 1 に、16..24 は 0 に固定し、24 で解除する
+        match tick {
+            0 => sim.set_input_override("a", dice, Some(true)).unwrap(),
+            16 => sim.set_input_override("a", dice, Some(false)).unwrap(),
+            24 => sim.set_input_override("a", dice, None).unwrap(),
+            _ => {}
+        }
+        plain.tick();
+        sim.tick();
+        let natural = plain.instance_cell("a", dice).unwrap();
+        let actual = sim.instance_cell("a", dice).unwrap();
+        let expected = match tick {
+            0..16 => Some(true),
+            16..24 => Some(false),
+            _ => natural,
+        };
+        assert_eq!(actual, expected, "tick {tick}");
+        differed |= actual != natural;
+        assert_eq!(
+            sim.instance_cell("b", dice).unwrap(),
+            plain.instance_cell("b", dice).unwrap(),
+            "tick {tick}"
+        );
+    }
+    assert!(differed, "the override must change some value");
+}
+
+/// pulse ボタンの状態は強制中も進む（押した値は 1 tick で消える）ので、解除した後に true が残らない。
+#[test]
+fn pulse_pressed_during_override_does_not_remain() {
+    let button = Pos::new(0, 0);
+    let mut sim = SimulatorSimple::new(override_circuit());
+    sim.set_input_override("", button, Some(false)).unwrap();
+    sim.set_button("", button, true).unwrap();
+    sim.tick();
+    assert_eq!(output_cell(&sim, button), Some(false));
+
+    sim.set_input_override("", button, None).unwrap();
+    sim.tick();
+    assert_eq!(output_cell(&sim, button), Some(false));
+}
+
+/// 入力コンポーネントの target 以外は強制できない。親側の generator を、子の入力ポートの座標では指せない。
+#[test]
+fn override_rejects_cells_that_are_not_input_targets() {
+    use crate::base::SimulationError;
+    let mut sim = SimulatorSimple::new(override_circuit());
+    // 出力ポート、generator と同一視された入力ポート、存在しないセル
+    for (path, pos) in [
+        ("", Pos::new(2, 2)),
+        ("a", Pos::new(0, 0)),
+        ("", Pos::new(9, 9)),
+    ] {
+        assert_eq!(sim.is_input_target(path, pos).ok(), Some(false));
+        assert!(matches!(
+            sim.set_input_override(path, pos, Some(true)),
+            Err(SimulationError::NotInputTarget { .. })
+        ));
+    }
+    assert_eq!(sim.is_input_target("", Pos::new(0, 2)).ok(), Some(true));
+    assert!(matches!(
+        sim.set_input_override("x", Pos::new(1, 0), None),
+        Err(SimulationError::UnknownInstance(_))
+    ));
+}

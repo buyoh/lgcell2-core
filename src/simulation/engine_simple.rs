@@ -7,6 +7,7 @@ use crate::circuit::{Circuit, Generator, Input, Pos};
 use crate::simulation::button::{ButtonInputs, ButtonState};
 use crate::simulation::clock::ClockInputs;
 use crate::simulation::engine::{OutputFormat, Simulator, StepResult, TesterResult, TickOutput};
+use crate::simulation::input_override::InputOverrides;
 use crate::simulation::output::OutputProjector;
 use crate::simulation::output_components::{OutputComponentInfo, OutputComponents};
 use crate::simulation::random::RandomInputs;
@@ -17,7 +18,7 @@ use crate::simulation::tester::TesterVerifier;
 /// 構築時に回路を `FlatCircuit`（サブ回路をインライン展開した回路）に変換し、
 /// 展開セルを 1 個ずつ（`step()`）処理する。外部 API はルートのセルだけを扱う。
 /// 出力の切り出しは `OutputProjector`、テスター検証は `TesterVerifier`、ボタンの値は `ButtonInputs`、
-/// rand_in の値は `RandomInputs`、clock の値は `ClockInputs`、出力コンポーネントの一覧は `OutputComponents` に任せ、
+/// rand_in の値は `RandomInputs`、clock の値は `ClockInputs`、入力の強制は `InputOverrides`、出力コンポーネントの一覧は `OutputComponents` に任せ、
 /// このエンジンは展開セルの値の計算と、tick・経過時間の進行だけを持つ。
 ///
 /// tick 内の途中状態（`cell_index > 0`）を「更新中」と呼ぶ。
@@ -43,6 +44,8 @@ pub struct SimulatorSimple {
     random: RandomInputs,
     /// clock の対象の展開セルと状態（定義の中の clock はインスタンスごと）。状態は tick の開始時に経過時間で進む。
     clocks: ClockInputs,
+    /// 強制した入力の値。set_input_override で変わる。
+    overrides: InputOverrides,
     /// 経過時間（初期値 0）。advance_time で増える。clock の値を決める。
     elapsed: Duration,
     /// テスター検証（対象の展開セルを解決済み）。不変。
@@ -102,6 +105,7 @@ impl SimulatorSimple {
             buttons,
             random,
             clocks,
+            overrides: InputOverrides::default(),
             elapsed: Duration::ZERO,
             testers,
             output_components,
@@ -124,14 +128,56 @@ impl SimulatorSimple {
     /// （`OutputFormat`）によらず読める。定義ポートのセルは、同一視した親側のセルの値になる。
     /// パスがどのインスタンスも指さないなら `UnknownInstance`。
     pub fn instance_cell(&self, path: &str, pos: Pos) -> Result<Option<bool>, SimulationError> {
-        let instance = self
-            .flat
-            .instance_by_path(path)
-            .ok_or_else(|| SimulationError::UnknownInstance(path.to_string()))?;
         Ok(self
             .flat
-            .index_of(CellAddr::new(instance, pos))
+            .index_of(self.addr_by_path(path, pos)?)
             .map(|index| self.prev_cell_values[index]))
+    }
+
+    /// 直近に完了した tick の、全展開セルの値（初期状態では `set_cell` 後の値）。添字は展開セル（`flat()`）。
+    /// 更新中でも途中の値は返さない。値は `instance_cell` と同じで、解決済みの添字で繰り返し読むために使う。
+    pub fn completed_values(&self) -> &[bool] {
+        &self.prev_cell_values
+    }
+
+    /// インスタンスパス `path`（空ならルート）の、定義のローカル座標 `pos` のセルの値を設定する。
+    /// 規則は `Simulator::set_cell` と同じ（現在の値と前 tick の値の両方を設定し、更新中は拒否する）。
+    /// 定義ポートのセルは、同一視した親側のセルを設定する（`instance_cell` の読み出しと同じ）。
+    ///
+    /// パスがどのインスタンスも指さないなら `UnknownInstance`、セルがなければ `UnknownCell`、
+    /// 更新中なら `SetCellWhileUpdating`。
+    pub fn set_instance_cell(
+        &mut self,
+        path: &str,
+        pos: Pos,
+        value: bool,
+    ) -> Result<(), SimulationError> {
+        let index = self
+            .flat
+            .index_of(self.addr_by_path(path, pos)?)
+            .ok_or(SimulationError::UnknownCell(pos))?;
+        self.set_cell_at(index, pos, value)
+    }
+
+    /// インスタンスパスとローカル座標のアドレス。パスがどのインスタンスも指さないなら `UnknownInstance`。
+    fn addr_by_path(&self, path: &str, pos: Pos) -> Result<CellAddr, SimulationError> {
+        self.flat
+            .instance_by_path(path)
+            .map(|instance| CellAddr::new(instance, pos))
+            .ok_or_else(|| SimulationError::UnknownInstance(path.to_string()))
+    }
+
+    /// 入力コンポーネントを指す参照の展開セル。正規アドレスが指定と一致するセルだけを返す。
+    ///
+    /// 定義ポートのセルは親側の展開セルに解決される（`index_of`）。親側のセルの入力コンポーネントを
+    /// 子のローカル座標で操作できないようにするため、一致を確かめる（入力コンポーネントは定義ポートに
+    /// 置けないので、その正規アドレスは自分のアドレス）。
+    fn canonical_cell(&self, path: &str, pos: Pos) -> Result<Option<usize>, SimulationError> {
+        let addr = self.addr_by_path(path, pos)?;
+        Ok(self
+            .flat
+            .index_of(addr)
+            .filter(|&cell| self.flat.addr(cell) == addr))
     }
 
     /// インスタンスパス `path`（空ならルート）の、定義のローカル座標 `pos` のボタンの値を設定する。
@@ -144,18 +190,8 @@ impl SimulatorSimple {
     /// パスがどのインスタンスも指さないなら `UnknownInstance`、
     /// 指したセルがボタンでなければ（セルがない場合も）`NotInteractiveInput`。
     pub fn set_button(&mut self, path: &str, pos: Pos, value: bool) -> Result<(), SimulationError> {
-        let instance = self
-            .flat
-            .instance_by_path(path)
-            .ok_or_else(|| SimulationError::UnknownInstance(path.to_string()))?;
-        let addr = CellAddr::new(instance, pos);
-        // 定義ポートのセルは親側の展開セルに解決される（index_of）。親側のセルのボタンを
-        // 子のローカル座標で押せないよう、解決した展開セルの正規アドレスが指定と一致する場合だけ受け付ける
-        // （ボタンは定義ポートに置けないので、ボタンの正規アドレスは自分のアドレス）
         let found = self
-            .flat
-            .index_of(addr)
-            .filter(|&cell| self.flat.addr(cell) == addr)
+            .canonical_cell(path, pos)?
             .is_some_and(|cell| self.buttons.set(cell, value));
         if found {
             Ok(())
@@ -165,6 +201,52 @@ impl SimulatorSimple {
                 pos,
             })
         }
+    }
+
+    /// インスタンスパス `path`（空ならルート）の、定義のローカル座標 `pos` のボタンの状態。ボタンでなければ `None`。
+    /// パスがどのインスタンスも指さないなら `UnknownInstance`。
+    pub fn button(&self, path: &str, pos: Pos) -> Result<Option<ButtonState<'_>>, SimulationError> {
+        Ok(self
+            .canonical_cell(path, pos)?
+            .and_then(|cell| self.buttons.get(cell)))
+    }
+
+    /// インスタンスパス `path`（空ならルート）の、定義のローカル座標 `pos` が、入力コンポーネント
+    /// （generator・ボタン・rand_in・clock）の target か。
+    /// パスがどのインスタンスも指さないなら `UnknownInstance`。
+    pub fn is_input_target(&self, path: &str, pos: Pos) -> Result<bool, SimulationError> {
+        Ok(self.input_cell(path, pos)?.is_some())
+    }
+
+    /// 入力コンポーネントの target の展開セル。入力コンポーネントの target でなければ `None`。
+    fn input_cell(&self, path: &str, pos: Pos) -> Result<Option<usize>, SimulationError> {
+        Ok(self
+            .canonical_cell(path, pos)?
+            .filter(|&cell| self.flat.kind(cell) == FlatCellKind::External))
+    }
+
+    /// 入力コンポーネント（generator・ボタン・rand_in・clock）の出力を `value` に固定する。
+    /// `None` で固定を解除し、コンポーネント本来の値に戻す。
+    ///
+    /// 値は次の tick の開始時（apply_inputs）から効く。tick の途中（is_updating）でも呼べ、そのときも次の tick から効く。
+    /// コンポーネント自身の状態は変えない（pulse ボタンは強制中も 1 tick で `false` に戻り、clock は経過時間どおりに
+    /// 進む）ので、解除した後の最初の tick から、そのときのコンポーネントの値が出る。
+    ///
+    /// パスがどのインスタンスも指さないなら `UnknownInstance`、入力コンポーネントの target でなければ `NotInputTarget`。
+    pub fn set_input_override(
+        &mut self,
+        path: &str,
+        pos: Pos,
+        value: Option<bool>,
+    ) -> Result<(), SimulationError> {
+        let cell = self
+            .input_cell(path, pos)?
+            .ok_or_else(|| SimulationError::NotInputTarget {
+                instance: path.to_string(),
+                pos,
+            })?;
+        self.overrides.set(cell, value);
+        Ok(())
     }
 
     /// ボタンの一覧と現在の値（次の tick で書き込まれる値）。
@@ -211,6 +293,27 @@ impl SimulatorSimple {
         self.buttons.apply(&mut self.cell_values);
         self.random.apply(&mut self.cell_values, self.tick);
         self.clocks.apply(&mut self.cell_values, self.elapsed);
+        // 強制した値は、コンポーネント本来の値を上書きする
+        self.overrides.apply(&mut self.cell_values);
+    }
+
+    /// 展開セル `index` の現在の値と前 tick の値を設定する。`pos` はエラー用の、呼び出し側が指定した座標。
+    fn set_cell_at(&mut self, index: usize, pos: Pos, value: bool) -> Result<(), SimulationError> {
+        // Bug fix (code-review-2026-12-12/05): 以前は tick の途中でも受け付け、
+        // replay_tick() が途中まで計算した値から出力を作り直していた。tick 番号は前の tick の
+        // まま、どの tick にも存在しない組み合わせのセル値を出力していた。
+        // tick の途中の書き込みは、その tick のどこまでに効くかも決まらないため拒否する。
+        if self.is_updating() {
+            return Err(SimulationError::SetCellWhileUpdating(pos));
+        }
+        self.cell_values[index] = value;
+        self.prev_cell_values[index] = value;
+
+        // 出力キャッシュは次に読まれたときに作り直す（set_cell を続けて呼んでも 1 回で済む）。
+        // 更新中でないので prev_cell_values は cell_values と同じ値
+        self.last_output.take();
+
+        Ok(())
     }
 
     fn complete_tick(&mut self) {
@@ -299,21 +402,7 @@ impl Simulator for SimulatorSimple {
             .flat
             .root_index(pos)
             .ok_or(SimulationError::UnknownCell(pos))?;
-        // Bug fix (code-review-2026-12-12/05): 以前は tick の途中でも受け付け、
-        // replay_tick() が途中まで計算した値から出力を作り直していた。tick 番号は前の tick の
-        // まま、どの tick にも存在しない組み合わせのセル値を出力していた。
-        // tick の途中の書き込みは、その tick のどこまでに効くかも決まらないため拒否する。
-        if self.is_updating() {
-            return Err(SimulationError::SetCellWhileUpdating(pos));
-        }
-        self.cell_values[index] = value;
-        self.prev_cell_values[index] = value;
-
-        // 出力キャッシュは次に読まれたときに作り直す（set_cell を続けて呼んでも 1 回で済む）。
-        // 更新中でないので prev_cell_values は cell_values と同じ値
-        self.last_output.take();
-
-        Ok(())
+        self.set_cell_at(index, pos, value)
     }
 
     /// キャッシュが空なら、ここで作る。

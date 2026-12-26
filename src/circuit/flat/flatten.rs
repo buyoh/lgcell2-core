@@ -339,7 +339,7 @@ impl WireWalker<'_, '_> {
                     src: idx(wire.src),
                     negative: wire.kind == WireKind::Negative,
                     // 遅延はワイヤを含む本体のローカル座標で決める
-                    delayed: wire.dst < wire.src,
+                    delayed: wire.is_delayed(),
                 },
             );
         }
