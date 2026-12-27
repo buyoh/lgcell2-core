@@ -1,6 +1,8 @@
 pub mod button;
+pub(crate) mod clock;
 pub mod engine;
 pub mod engine_simple;
+pub(crate) mod input_override;
 pub mod output;
 pub mod output_components;
 pub mod random;

@@ -6,7 +6,8 @@ use super::error::to_js_error;
 
 use crate::base::{ErrorInfo, SimulationError};
 use crate::parser::json::parse_circuit_json;
-use crate::simulation::report::write_simulation_output;
+use crate::simulation::SimulatorSimple;
+use crate::simulation::report::{ReportOptions, write_simulation_output};
 
 /// `simulate` が返す出力 JSON の大きさ（バイト数）の上限。256 MiB。
 /// V8 の文字列の長さの上限（約 5 億文字）と、wasm のメモリに収まる値にする。
@@ -60,7 +61,12 @@ fn simulate_with_limit(
         limit: limit_bytes,
         exceeded: false,
     };
-    if let Err(e) = write_simulation_output(&mut out, circuit, ticks) {
+    if let Err(e) = write_simulation_output(
+        &mut out,
+        SimulatorSimple::new(circuit),
+        ticks,
+        ReportOptions::default(),
+    ) {
         return Err(if out.exceeded {
             too_large()
         } else {
@@ -97,7 +103,7 @@ impl Write for CappedWriter {
 mod tests {
     use super::{SIMULATE_OUTPUT_LIMIT_BYTES, simulate_with_limit};
 
-    const INVERTER: &str = r#"{"wires":[{"src":[0,0],"dst":[1,0],"kind":"negative"}]}"#;
+    const INVERTER: &str = r#"{"wires":[{"s":[0,0],"d":[1,0],"k":"n"}]}"#;
 
     #[test]
     fn output_within_limit_is_returned() {

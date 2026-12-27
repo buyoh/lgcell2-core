@@ -1,0 +1,8 @@
+{
+  "error_contains": "must not be an input component target",
+  "code": "module-output-is-input-target",
+  "pos": [
+    3,
+    0
+  ]
+}

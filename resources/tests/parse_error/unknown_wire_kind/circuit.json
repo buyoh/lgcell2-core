@@ -1,5 +1,5 @@
 {
   "wires": [
-    { "src": [0, 0], "dst": [1, 0], "kind": "invalid" }
+    { "s": [0, 0], "d": [1, 0], "k": "invalid" }
   ]
 }

@@ -22,26 +22,26 @@
     "panel": {
       "wires": [
         {
-          "src": [
+          "s": [
             1,
             0
           ],
-          "dst": [
+          "d": [
             3,
             0
           ],
-          "kind": "positive"
+          "k": "p"
         },
         {
-          "src": [
+          "s": [
             2,
             1
           ],
-          "dst": [
+          "d": [
             3,
             0
           ],
-          "kind": "positive"
+          "k": "p"
         }
       ],
       "in": [

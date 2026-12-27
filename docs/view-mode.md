@@ -13,7 +13,7 @@ lgcell2 -v circuit.json
 cat circuit.json | lgcell2 --view
 ```
 
-`--view` と `--ticks` は同時に使用できません。両方を指定するとエラーになります。
+`--view` は、`--ticks` などの通常モードの引数や `--scenario` と同時に使用できません。指定するとエラーになります（[cli.md](cli.md#起動方法)）。
 
 ## 画面構成
 
@@ -53,6 +53,7 @@ tick:42 | running | (0,0)-(19,4)          (q:quit space:pause arrows:scroll)
 - 0.2 秒間隔で自動的に 1 tick ずつ進行します
 - 起動直後は `tick:0`（まだ 1 tick も実行していない初期状態。全セル 0）が表示されます。generator の値は最初の tick の実行後（`tick:1`）に反映されます
 - 一時停止中はシミュレーションが停止し、画面は最後の状態を維持します
+- clock（[circuit-json.md](spec/circuit-json.md#clock)）は実時間で動きます。前の tick の開始から次の tick の開始までの実時間（tick の計算時間を含む）を経過時間として進めます。一時停止中の時間は含めません（一時停止を押すまでの時間は含めます）。tick は 0.2 秒以上の間隔なので、`"1/10"`・`"1/30"`・`"1/60"` の clock は毎 tick 反転します
 
 ## ステータスバーの読み方
 
@@ -74,11 +75,4 @@ tick:42 | running | (0,0)-(19,4)          (q:quit space:pause arrows:scroll)
 
 ## 制限事項
 
-- `modules` を 1 つ以上含む回路は View モードで開けません。次のエラーで終了します（終了コード 1）
-
-  ```text
-  view mode does not support circuits with sub-circuit modules
-  ```
-
-- `defs`（定義）があっても、`modules` が空なら起動できます
-- サブ回路を含む回路への対応は、サブ回路のフラット展開（spec-review 04 の Phase 2）で行う予定です
+- モジュールの内部セルは表示しません。表示するのは、ルート回路のセルとモジュールのポート（`modules[].in` / `out`）だけです

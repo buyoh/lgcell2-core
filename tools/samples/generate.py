@@ -1,7 +1,7 @@
-"""サンプル回路と入出力ケースを resources/tests/simulation/example/ に書き出す。
+"""サンプル回路と入出力ケースを resources/tests/simulation/example/ に、シナリオを resources/tests/scenario/ に書き出す。
 
 使い方: python3 tools/samples/generate.py
-書き出したケースは `cargo test --test circuit_tests` で実行される。
+書き出したケースとシナリオは `cargo test --test circuit_tests` で実行される。
 """
 
 import json
@@ -9,13 +9,15 @@ from pathlib import Path
 
 import calculator
 import life
+import scenario
 
 SAMPLES = {"calculator": calculator, "life_game": life}
-OUT = Path(__file__).resolve().parents[2] / "resources/tests/simulation/example"
+TESTS = Path(__file__).resolve().parents[2] / "resources/tests"
+OUT = TESTS / "simulation/example"
 
 
 def dump_check(cases):
-    """check.json。セルの表は 16 個ずつ、コンポーネントは 1 行に 1 つ書く。"""
+    """check.json。セルの表は 16 個ずつ、コンポーネントと操作は 1 行に 1 つ書く。"""
     text = lambda v: json.dumps(v, ensure_ascii=False)
 
     def table(cells):
@@ -44,7 +46,14 @@ def main():
         cases = sample.cases()
         (folder / "circuit.json").write_text(sample.build(), encoding="utf-8")
         (folder / "check.json").write_text(dump_check(cases), encoding="utf-8")
-        print(f"{folder.relative_to(OUT.parents[3])}: {len(cases)} cases")
+        print(f"{folder.relative_to(TESTS)}: {len(cases)} cases")
+    for name, build in scenario.SCENARIOS.items():
+        folder = TESTS / "scenario" / name
+        folder.mkdir(parents=True, exist_ok=True)
+        inputs, output = build()
+        (folder / "scenario.json").write_text(scenario.dump_scenario(inputs), encoding="utf-8")
+        (folder / "expected.jsonl").write_text(scenario.dump_output(output), encoding="utf-8")
+        print(f"{folder.relative_to(TESTS)}: {len(output)} records")
 
 
 if __name__ == "__main__":

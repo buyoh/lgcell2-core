@@ -1,0 +1,8 @@
+{
+  "ticks": 2,
+  "events": [
+    { "tick": 0, "type": "set_cell", "target": [0, 0], "value": true },
+    { "tick": 0, "type": "set_cell", "target": [1, 0], "value": true },
+    { "tick": 0, "type": "press", "target": [0, 1] }
+  ]
+}

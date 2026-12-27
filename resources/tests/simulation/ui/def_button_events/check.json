@@ -1,0 +1,23 @@
+{
+  "ticks": 4,
+  "cases": [
+    {
+      "name": "press_reaches_only_the_instance",
+      "events": [
+        { "tick": 1, "type": "press", "instance": "p", "target": [1, 0] },
+        { "tick": 1, "type": "press", "instance": "p", "target": [1, 1] }
+      ],
+      "expected": { "1,0": true, "1,1": true, "1,5": false, "1,6": false, "p:1,0": true, "q:1,0": false }
+    },
+    {
+      "name": "release_resets_only_the_push_button",
+      "events": [
+        { "tick": 1, "type": "press", "instance": "q", "target": [1, 0] },
+        { "tick": 1, "type": "press", "instance": "q", "target": [1, 1] },
+        { "tick": 3, "type": "release", "instance": "q", "target": [1, 0] },
+        { "tick": 3, "type": "release", "instance": "q", "target": [1, 1] }
+      ],
+      "expected": { "1,0": false, "1,1": false, "1,5": true, "1,6": false }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 use serde::{Serialize, Serializer};
 
-use crate::base::{JsonError, ParseError, Pos, SimulationError};
+use crate::base::{JsonError, ParseError, Pos, ScenarioError, SimulationError};
 
 /// エラーを CLI / WASM の利用者へ返すための構造化された情報。
 ///
@@ -24,6 +24,8 @@ pub struct ErrorInfo {
     pub console_name: Option<String>,
     /// エラーに関係するコンソール部品の添字（`consoles[].components` の 0 始まり）。コンソールの部品のエラーだけが持つ。
     pub console_component_index: Option<usize>,
+    /// シナリオ JSON の中の場所（例: `events[3]`）。シナリオの参照・範囲のエラーだけが持つ。
+    pub scenario_location: Option<String>,
 }
 
 impl ErrorInfo {
@@ -38,6 +40,7 @@ impl ErrorInfo {
             column: None,
             console_name: None,
             console_component_index: None,
+            scenario_location: None,
         }
     }
 
@@ -82,6 +85,23 @@ impl ParseError {
     }
 }
 
+impl ScenarioError {
+    /// 構造化されたエラー情報に変換する。
+    pub fn info(&self) -> ErrorInfo {
+        let mut info = ErrorInfo::new(self.code(), self.to_string());
+        info.pos = self.pos();
+        info.scenario_location = self.location().map(str::to_string);
+        // serde_json は位置と結び付かないエラーで line = 0 を返す
+        if let ScenarioError::Json(e) = self
+            && e.line() > 0
+        {
+            info.line = Some(e.line());
+            info.column = Some(e.column());
+        }
+        info
+    }
+}
+
 impl SimulationError {
     /// 構造化されたエラー情報に変換する。
     pub fn info(&self) -> ErrorInfo {
@@ -91,12 +111,17 @@ impl SimulationError {
                 info.pos = Some(*pos)
             }
             // pos はルートの座標として扱われるので、インスタンスのローカル座標は返さない
-            SimulationError::NotInteractiveInput { instance, pos } => {
+            SimulationError::NotInteractiveInput { instance, pos }
+            | SimulationError::NotInputTarget { instance, pos } => {
                 if instance.is_empty() {
                     info.pos = Some(*pos)
                 }
             }
-            SimulationError::OutputLimitExceeded { .. } | SimulationError::UnknownInstance(_) => {}
+            SimulationError::OutputLimitExceeded { .. }
+            | SimulationError::UnknownInstance(_)
+            | SimulationError::InvalidTimeAdvance { .. }
+            // Pos で表せない座標なので pos はない
+            | SimulationError::InvalidCoordinate { .. } => {}
         }
         info
     }

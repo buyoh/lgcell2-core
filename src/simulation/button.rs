@@ -58,7 +58,7 @@ impl ButtonInputs {
                     instance: String::new(),
                     target: button.target(),
                 }),
-                Input::Generator(_) | Input::Random(_) => None,
+                Input::Generator(_) | Input::Random(_) | Input::Clock(_) => None,
             })
             .collect();
         let root_count = slots.len();
@@ -118,16 +118,24 @@ impl ButtonInputs {
         }
     }
 
+    /// 展開セル `cell` のボタンの状態。ボタンがなければ None。
+    pub fn get(&self, cell: usize) -> Option<ButtonState<'_>> {
+        self.by_cell.get(&cell).map(|&i| self.state(i))
+    }
+
     /// ボタンの一覧（ルートのボタン、続いて各インスタンスのボタンを（パス, 座標）の順）。
     pub fn iter(&self) -> impl Iterator<Item = ButtonState<'_>> {
-        self.slots
-            .iter()
-            .zip(&self.values)
-            .map(|(slot, &value)| ButtonState {
-                kind: slot.kind,
-                instance: &slot.instance,
-                target: slot.target,
-                value,
-            })
+        (0..self.slots.len()).map(|i| self.state(i))
+    }
+
+    /// `slots` の `i` 番目のボタンの状態。
+    fn state(&self, i: usize) -> ButtonState<'_> {
+        let slot = &self.slots[i];
+        ButtonState {
+            kind: slot.kind,
+            instance: &slot.instance,
+            target: slot.target,
+            value: self.values[i],
+        }
     }
 }

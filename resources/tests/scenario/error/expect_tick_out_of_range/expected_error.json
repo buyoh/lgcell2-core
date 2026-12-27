@@ -1,0 +1,4 @@
+{
+  "code": "scenario-tick-out-of-range",
+  "error_contains": "expect[0]"
+}

@@ -39,7 +39,7 @@ impl RandomInputs {
                     "",
                     random.target(),
                 )),
-                Input::Generator(_) | Input::Button(_) => None,
+                Input::Generator(_) | Input::Button(_) | Input::Clock(_) => None,
             })
             .collect();
 

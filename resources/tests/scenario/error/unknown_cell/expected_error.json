@@ -1,0 +1,4 @@
+{
+  "code": "scenario-unknown-cell",
+  "error_contains": "observe.cells[1]"
+}

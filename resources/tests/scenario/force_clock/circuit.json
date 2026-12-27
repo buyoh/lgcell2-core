@@ -1,0 +1,4 @@
+{
+  "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }],
+  "components": [{ "type": "clock", "target": [0, 0], "interval": "1" }]
+}

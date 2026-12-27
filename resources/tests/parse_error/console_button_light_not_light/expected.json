@@ -1,0 +1,10 @@
+{
+  "error_contains": "console \"main\" button #1 light target (0, 0) is not a cell_light or cell_color3_light",
+  "code": "console-button-light-not-light",
+  "pos": [
+    0,
+    0
+  ],
+  "console_name": "main",
+  "console_component_index": 1
+}

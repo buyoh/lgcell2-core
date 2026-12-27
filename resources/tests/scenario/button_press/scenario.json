@@ -1,0 +1,16 @@
+{
+  "ticks": 9,
+  "events": [
+    { "tick": 1, "type": "press", "target": [0, 0] },
+    { "tick": 1, "type": "press", "target": [0, 1] },
+    { "tick": 1, "type": "press", "target": [0, 2] },
+    { "tick": 3, "type": "release", "target": [0, 0] },
+    { "tick": 3, "type": "release", "target": [0, 1] },
+    { "tick": 3, "type": "release", "target": [0, 2] },
+    { "tick": 5, "type": "press", "target": [0, 0] },
+    { "tick": 6, "type": "set_button", "target": [0, 0], "value": true },
+    { "tick": 6, "type": "set_button", "target": [0, 2], "value": true },
+    { "tick": 7, "type": "set_button", "target": [0, 0], "value": true },
+    { "tick": 7, "type": "set_button", "target": [0, 2], "value": false }
+  ]
+}

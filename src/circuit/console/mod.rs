@@ -11,4 +11,4 @@ pub use layout::{
     ConsoleCellRef, ConsoleComponent, ConsoleComponentKind, ConsoleLayout, ConsoleRect, ConsoleSize,
 };
 pub use name::{ConsoleName, check_console_names};
-pub use refs::{UiComponentLookup, check_console_refs};
+pub use refs::{LightReferrer, UiComponentLookup, check_console_refs};

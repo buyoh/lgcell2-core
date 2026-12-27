@@ -3,17 +3,20 @@
 //! wasm feature のときは Tsify を derive し、TS の型定義を出力する（型定義のためだけで、
 //! `from_wasm_abi` は付けない。WASM 側は `JsValue` で受け取り、自分で変換する）。
 //! スキーマは docs/spec/circuit-json.md を参照。
+//!
+//! フィールドを足したら、未知のフィールドの検出の表（`unknown_fields.rs`）と、全フィールドを書いた
+//! リソーステスト（`resources/tests/simulation/schema/all_fields/circuit.json`）にも足す。
 
 use std::collections::HashMap;
 
 use serde::{Deserialize, Deserializer};
 
 /// 回路 JSON（スキーマ v2）のルート。WASM の型付き入力も兼ねる。
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Clone, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(tsify_next::Tsify), tsify(hashmap_as_object))]
 pub struct CircuitJson {
     pub wires: Vec<WireJson>,
-    /// generator / tester / ボタン（toggle_btn・pulse_btn・push_btn）/ rand_in / cell_light / cell_color3_light。
+    /// generator / tester / ボタン（toggle_btn・pulse_btn・push_btn）/ rand_in / clock / cell_light / cell_color3_light。
     #[serde(default)]
     pub components: Vec<ComponentJson>,
     #[serde(default)]
@@ -55,7 +58,7 @@ pub struct CircuitJson {
 }
 
 /// モジュール（定義を親に配置したもの）。
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Clone, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
 pub struct ModuleJson {
     /// インスタンス名（任意）。同じ本体の中で一意。インスタンスパス（例: `adder0/ha1`）で使う。
@@ -91,7 +94,7 @@ pub struct ModuleJson {
 }
 
 /// 定義（`defs.<name>`）。
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Clone, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
 pub struct DefJson {
     pub wires: Vec<WireJson>,
@@ -104,7 +107,7 @@ pub struct DefJson {
     /// ネストしたモジュール。
     #[serde(default)]
     pub modules: Vec<ModuleJson>,
-    /// 定義の中の UI コンポーネント（ボタン・rand_in・cell_light・cell_color3_light）。インスタンスごとに実体化される。
+    /// 定義の中の UI コンポーネント（ボタン・rand_in・clock・cell_light・cell_color3_light）。インスタンスごとに実体化される。
     #[serde(default)]
     pub components: Vec<DefComponentJson>,
 
@@ -117,22 +120,58 @@ pub struct DefJson {
     pub legacy_sub_output: Option<LegacyField>,
 }
 
-/// ワイヤ。
+/// ワイヤ。数が多いので、JSON のキーと極性の値は 1 文字にする。
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
 pub struct WireJson {
+    /// 入力元セルの座標。
+    #[serde(rename = "s")]
     pub src: [i32; 2],
+    /// 出力先セルの座標。
+    #[serde(rename = "d")]
     pub dst: [i32; 2],
+    /// 極性。
+    #[serde(rename = "k")]
     pub kind: WireKindJson,
+    /// 遅延の有無の宣言（省略可）。遅延は座標で決まり（`d < s` なら 1 tick）、宣言と違えば
+    /// エラー（`wire-delay-mismatch`）。シミュレーションの意味は変えない。
+    #[serde(default)]
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub expect_delayed: Option<bool>,
 }
 
-/// ワイヤの極性。未知の値は serde のエラー（コード `json`）になる。
+/// ワイヤの極性（`p` = positive、`n` = negative）。未知の値は serde のエラー（コード `json`）になる。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
 #[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
 pub enum WireKindJson {
+    #[serde(rename = "p")]
     Positive,
+    #[serde(rename = "n")]
     Negative,
+}
+
+/// clock の切り替わりの間隔（秒）。8 種類以外の値（`"1/40"`、数値の `1` など）は serde のエラー（コード `json`）になる。
+///
+/// 数値を受け付けないのは、`"1"` と `1` の両方を書けると表記がぶれるため。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
+pub enum ClockIntervalJson {
+    #[serde(rename = "10")]
+    Sec10,
+    #[serde(rename = "5")]
+    Sec5,
+    #[serde(rename = "2")]
+    Sec2,
+    #[serde(rename = "1")]
+    Sec1,
+    #[serde(rename = "1/2")]
+    Div2,
+    #[serde(rename = "1/10")]
+    Div10,
+    #[serde(rename = "1/30")]
+    Div30,
+    #[serde(rename = "1/60")]
+    Div60,
 }
 
 /// コンポーネント（`type` で区別する）。
@@ -197,6 +236,15 @@ pub enum ComponentJson {
         #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
         unsupported_instance: Option<LegacyField>,
     },
+    /// 経過時間に合わせて切り替わる入力。`interval` は切り替わりの間隔（秒）。
+    Clock {
+        target: [i32; 2],
+        interval: ClockIntervalJson,
+        /// UI コンポーネントは `instance` を持たない（`reject_ui_instance`）。
+        #[serde(default, rename = "instance", deserialize_with = "reject_ui_instance")]
+        #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+        unsupported_instance: Option<LegacyField>,
+    },
     /// 3 端子（R = target、G = 右、B = 下）の値を 8 色で表示する 2×2 のライト（右下は端子のないマス）。
     CellColor3Light {
         /// 左上の座標（R 端子）。
@@ -219,6 +267,7 @@ impl ComponentJson {
             | ComponentJson::PushBtn { target, .. }
             | ComponentJson::CellLight { target, .. }
             | ComponentJson::RandIn { target, .. }
+            | ComponentJson::Clock { target, .. }
             | ComponentJson::CellColor3Light { target, .. } => *target,
         }
     }
@@ -233,11 +282,12 @@ impl ComponentJson {
             | ComponentJson::PushBtn { .. }
             | ComponentJson::CellLight { .. }
             | ComponentJson::RandIn { .. }
+            | ComponentJson::Clock { .. }
             | ComponentJson::CellColor3Light { .. } => "",
         }
     }
 
-    /// 入力コンポーネント（generator・ボタン・rand_in）なら true、
+    /// 入力コンポーネント（generator・ボタン・rand_in・clock）なら true、
     /// 出力（tester・cell_light・cell_color3_light）なら false。
     pub fn is_input(&self) -> bool {
         match self {
@@ -245,7 +295,8 @@ impl ComponentJson {
             | ComponentJson::ToggleBtn { .. }
             | ComponentJson::PulseBtn { .. }
             | ComponentJson::PushBtn { .. }
-            | ComponentJson::RandIn { .. } => true,
+            | ComponentJson::RandIn { .. }
+            | ComponentJson::Clock { .. } => true,
             ComponentJson::Tester { .. }
             | ComponentJson::CellLight { .. }
             | ComponentJson::CellColor3Light { .. } => false,
@@ -292,6 +343,15 @@ pub enum DefComponentJson {
     /// tick ごとに true / false を等確率で出力するランダム入力。値はシミュレータのシードで決まる。
     RandIn {
         target: [i32; 2],
+        /// UI コンポーネントは `instance` を持たない（`reject_ui_instance`）。
+        #[serde(default, rename = "instance", deserialize_with = "reject_ui_instance")]
+        #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
+        unsupported_instance: Option<LegacyField>,
+    },
+    /// 経過時間に合わせて切り替わる入力。`interval` は切り替わりの間隔（秒）。
+    Clock {
+        target: [i32; 2],
+        interval: ClockIntervalJson,
         /// UI コンポーネントは `instance` を持たない（`reject_ui_instance`）。
         #[serde(default, rename = "instance", deserialize_with = "reject_ui_instance")]
         #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
@@ -344,6 +404,10 @@ pub enum ConsoleComponentJson {
         #[serde(default)]
         #[cfg_attr(feature = "wasm", tsify(optional))]
         instance: Option<String>,
+        /// 表示に使うライト（省略可）。省略すると、操作するボタンのセルの値で表示する。
+        #[serde(default)]
+        #[cfg_attr(feature = "wasm", tsify(optional))]
+        light: Option<ConsoleLightRefJson>,
     },
     /// 回路のライト（cell_light・cell_color3_light）を表示する。
     Light {
@@ -379,6 +443,18 @@ pub enum ConsoleComponentJson {
         #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
         unsupported_instance: Option<LegacyField>,
     },
+}
+
+/// コンソールの button の `light`（ボタンの表示に使うライトの参照）。
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
+pub struct ConsoleLightRefJson {
+    /// cell_light の target、または cell_color3_light の左上（`instance` の定義のローカル座標）。
+    pub target: [i32; 2],
+    /// ライトのあるインスタンスのパス。省略・空ならルート回路（ボタンの `instance` は引き継がない）。
+    #[serde(default)]
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub instance: Option<String>,
 }
 
 /// コンソールのウィンドウが映す矩形領域（含む-含む、セル単位）。
@@ -426,13 +502,13 @@ legacy_field_rejector!(reject_module_output, "output", "out");
 legacy_field_rejector!(reject_sub_input, "sub_input", "in");
 legacy_field_rejector!(reject_sub_output, "sub_output", "out");
 
-/// UI コンポーネント（ボタン・rand_in・cell_light・cell_color3_light）の `instance` を拒否する。値は読まずにエラーを返す。
+/// UI コンポーネント（ボタン・rand_in・clock・cell_light・cell_color3_light）の `instance` を拒否する。値は読まずにエラーを返す。
 ///
 /// tester と同じつもりで `instance` を書くと、無視した場合はルートのセル（新しく作られる孤立したセルを
 /// 含む）を指してしまう。インスタンスの中に置くには定義の `components` に置く。
 fn reject_ui_instance<'de, D: Deserializer<'de>>(_: D) -> Result<Option<LegacyField>, D::Error> {
     Err(serde::de::Error::custom(
-        "UI components (buttons, rand_in, cell_light, cell_color3_light) do not support 'instance'; place them in the definition's components instead",
+        "UI components (buttons, rand_in, clock, cell_light, cell_color3_light) do not support 'instance'; place them in the definition's components instead",
     ))
 }
 

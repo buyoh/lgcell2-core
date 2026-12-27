@@ -1,37 +1,37 @@
 {
   "wires": [
     {
-      "src": [
+      "s": [
         0,
         0
       ],
-      "dst": [
+      "d": [
         1,
         0
       ],
-      "kind": "positive"
+      "k": "p"
     },
     {
-      "src": [
+      "s": [
         0,
         1
       ],
-      "dst": [
+      "d": [
         1,
         1
       ],
-      "kind": "positive"
+      "k": "p"
     },
     {
-      "src": [
+      "s": [
         0,
         2
       ],
-      "dst": [
+      "d": [
         1,
         2
       ],
-      "kind": "negative"
+      "k": "n"
     }
   ],
   "components": [

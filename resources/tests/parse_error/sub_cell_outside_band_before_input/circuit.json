@@ -1,12 +1,12 @@
 {
-  "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+  "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }],
   "modules": [{ "def": "probe", "in": [[1, 0]], "out": [[2, 0]] }],
   "components": [{ "type": "generator", "target": [0, 0], "pattern": "1100" }],
   "defs": {
     "probe": {
       "wires": [
-        { "src": [2, 0], "dst": [1, 0], "kind": "positive" },
-        { "src": [1, 0], "dst": [3, 0], "kind": "positive" }
+        { "s": [2, 0], "d": [1, 0], "k": "p" },
+        { "s": [1, 0], "d": [3, 0], "k": "p" }
       ],
       "in": [[2, 0]],
       "out": [[3, 0]]

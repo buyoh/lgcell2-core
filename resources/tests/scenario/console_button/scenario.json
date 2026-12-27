@@ -1,0 +1,16 @@
+{
+  "ticks": 5,
+  "events": [
+    { "tick": 1, "type": "press", "console": "input", "index": 1 },
+    { "tick": 2, "type": "press", "console": "input", "index": 2 },
+    { "tick": 3, "type": "release", "console": "input", "index": 2 },
+    { "tick": 4, "type": "set_button", "console": "input", "index": 1, "value": false }
+  ],
+  "observe": {
+    "cells": [
+      { "target": [0, 0] },
+      { "instance": "p", "target": [1, 0] },
+      { "target": [1, 2] }
+    ]
+  }
+}

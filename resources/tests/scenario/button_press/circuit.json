@@ -1,0 +1,12 @@
+{
+  "wires": [
+    { "s": [0, 0], "d": [1, 0], "k": "p" },
+    { "s": [0, 1], "d": [1, 1], "k": "p" },
+    { "s": [0, 2], "d": [1, 2], "k": "p" }
+  ],
+  "components": [
+    { "type": "toggle_btn", "target": [0, 0] },
+    { "type": "pulse_btn", "target": [0, 1] },
+    { "type": "push_btn", "target": [0, 2] }
+  ]
+}

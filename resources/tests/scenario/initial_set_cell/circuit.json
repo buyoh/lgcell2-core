@@ -1,0 +1,10 @@
+{
+  "wires": [
+    { "s": [0, 0], "d": [1, 0], "k": "p" },
+    { "s": [0, 1], "d": [1, 1], "k": "p" }
+  ],
+  "components": [
+    { "type": "generator", "target": [0, 0], "pattern": "0" },
+    { "type": "toggle_btn", "target": [0, 1] }
+  ]
+}

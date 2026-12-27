@@ -1,0 +1,15 @@
+{
+  "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }],
+  "components": [{ "type": "generator", "target": [0, 0], "pattern": "0110" }],
+  "modules": [{ "name": "inv", "def": "not_buf", "in": [[1, 0]], "out": [[4, 0]] }],
+  "defs": {
+    "not_buf": {
+      "wires": [
+        { "s": [0, 0], "d": [1, 0], "k": "n" },
+        { "s": [1, 0], "d": [2, 0], "k": "p" }
+      ],
+      "in": [[0, 0]],
+      "out": [[2, 0]]
+    }
+  }
+}

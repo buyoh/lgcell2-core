@@ -2,16 +2,19 @@ use wasm_bindgen::prelude::*;
 
 use crate::base::{JsonError, ParseError};
 use crate::circuit::{
-    ConsoleComponentKind, ConsoleLayout, ExpansionLimits, Pos, UiComponentLookup,
+    ConsoleComponentKind, ConsoleLayout, ExpansionLimits, LightReferrer, Pos, UiComponentLookup,
 };
 use crate::parser::json::{circuit_from_json, parse_circuit_json_with_limits};
 use crate::parser::schema::CircuitJson;
+use crate::simulation::clock::duration_from_millis;
 use crate::simulation::{Simulator, SimulatorSimple, StepResult};
 
+use super::coord::pos_from_js;
 use super::error::to_js_error;
 use super::types::{
-    WasmCellState, WasmConsole, WasmConsoleComponent, WasmConsoleRegion, WasmExpansionLimits,
-    WasmInteractiveInput, WasmOutputComponent, WasmStepRunResult, WasmTickResult,
+    WasmCellState, WasmConsole, WasmConsoleComponent, WasmConsoleLightRef, WasmConsoleRegion,
+    WasmExpansionLimits, WasmInteractiveInput, WasmOutputComponent, WasmStepRunResult,
+    WasmTickResult,
 };
 
 /// JavaScript から利用可能なステートフルシミュレータ。
@@ -157,47 +160,51 @@ impl WasmSimulator {
             .collect()
     }
 
-    /// 指定セルの値を取得する。
+    /// 指定セルの値を取得する。セルがなければ `undefined`（整数でない・i32 の範囲外の座標も同じ）。
     #[wasm_bindgen(js_name = "getCell")]
-    pub fn get_cell(&self, x: i32, y: i32) -> Option<bool> {
-        let pos = Pos::new(x, y);
+    pub fn get_cell(&self, x: f64, y: f64) -> Option<bool> {
+        let pos = pos_from_js(x, y).ok()?;
         self.simulator.last_output().cells.get(&pos).copied()
     }
 
     /// インスタンスパス（モジュール名を `/` でつないだもの。例: `"adder0/ha1"`。空文字列はルート）が
-    /// 指すインスタンスの、定義のローカル座標 (x, y) のセルの値を返す。セルがなければ `undefined`。
+    /// 指すインスタンスの、定義のローカル座標 (x, y) のセルの値を返す。セルがなければ `undefined`
+    /// （整数でない・i32 の範囲外の座標も同じ）。
     /// 値は直近に完了した tick のもの。パスがどのインスタンスも指さないなら `unknown-instance` を throw する。
     #[wasm_bindgen(js_name = "getInstanceCell")]
-    pub fn get_instance_cell(&self, path: &str, x: i32, y: i32) -> Result<Option<bool>, JsValue> {
+    pub fn get_instance_cell(&self, path: &str, x: f64, y: f64) -> Result<Option<bool>, JsValue> {
+        let pos = pos_from_js(x, y).ok();
+        // 座標が不正でもパスの誤りは unknown-instance にするため、パスは必ず引く
         self.simulator
-            .instance_cell(path, Pos::new(x, y))
+            .instance_cell(path, pos.unwrap_or(Pos::new(0, 0)))
+            .map(|value| pos.and(value))
             .map_err(|e| to_js_error(e.info()))
     }
 
     /// 指定セルの値を設定する（入力注入用）。
-    /// 存在しないセルなら `unknown-cell`、tick の途中（`isUpdating`）なら
-    /// `set-cell-while-updating` のエラーを throw する。
+    /// 座標が整数でないか i32 の範囲外なら `invalid-coordinate`、存在しないセルなら `unknown-cell`、
+    /// tick の途中（`isUpdating`）なら `set-cell-while-updating` のエラーを throw する。
     #[wasm_bindgen(js_name = "setCell")]
-    pub fn set_cell(&mut self, x: i32, y: i32, value: bool) -> Result<(), JsValue> {
-        self.simulator
-            .set_cell(Pos::new(x, y), value)
+    pub fn set_cell(&mut self, x: f64, y: f64, value: bool) -> Result<(), JsValue> {
+        pos_from_js(x, y)
+            .and_then(|pos| self.simulator.set_cell(pos, value))
             .map_err(|e| to_js_error(e.info()))
     }
 
     /// インスタンスパス `path`（空文字列はルート）の、定義のローカル座標 (x, y) のボタンの値を設定する。
     /// 値は次の tick の開始時に対象セルへ書き込まれる（tick の途中でも呼べ、次の tick から効く）。
-    /// パスがどのインスタンスも指さないなら `unknown-instance`、ボタンでないなら
-    /// `not-interactive-input` を throw する。
+    /// 座標が整数でないか i32 の範囲外なら `invalid-coordinate`、パスがどのインスタンスも指さないなら
+    /// `unknown-instance`、ボタンでないなら `not-interactive-input` を throw する。
     #[wasm_bindgen(js_name = "setInteractiveInput")]
     pub fn set_interactive_input(
         &mut self,
         path: &str,
-        x: i32,
-        y: i32,
+        x: f64,
+        y: f64,
         value: bool,
     ) -> Result<(), JsValue> {
-        self.simulator
-            .set_button(path, Pos::new(x, y), value)
+        pos_from_js(x, y)
+            .and_then(|pos| self.simulator.set_button(path, pos, value))
             .map_err(|e| to_js_error(e.info()))
     }
 
@@ -262,6 +269,22 @@ impl WasmSimulator {
     pub fn get_random_seed(&self) -> u64 {
         self.simulator.random_seed()
     }
+
+    /// 経過時間を `ms` ミリ秒進める。tick は進めない。次の tick の開始時から clock に効く
+    /// （tick の途中でも呼べ、次の tick から効く）。負・NaN・無限大・大きすぎる値は例外（`invalid-time-advance`）。
+    #[wasm_bindgen(js_name = "advanceTime")]
+    pub fn advance_time(&mut self, ms: f64) -> Result<(), JsValue> {
+        let delta = duration_from_millis(ms).map_err(|e| to_js_error(e.info()))?;
+        self.simulator.advance_time(delta);
+        Ok(())
+    }
+
+    /// 経過時間（ミリ秒）。初期値は 0。
+    #[wasm_bindgen(js_name = "elapsedTime", getter)]
+    pub fn elapsed_time(&self) -> f64 {
+        // as_secs_f64() * 1000.0 だと 33.3ms が 33.300000000000004 になるので、ナノ秒から割る
+        self.simulator.elapsed_time().as_nanos() as f64 / 1e6
+    }
 }
 
 impl WasmSimulator {
@@ -313,16 +336,24 @@ fn to_wasm_console(console: &ConsoleLayout, lookup: &mut UiComponentLookup) -> W
             let size = [component.rect.size.width, component.rect.size.height];
             let label = component.label.clone();
             match &component.kind {
-                ConsoleComponentKind::Button(target) => WasmConsoleComponent::Button {
+                ConsoleComponentKind::Button { button, light } => WasmConsoleComponent::Button {
                     pos,
                     size,
                     label,
-                    instance: target.instance.clone(),
-                    target: [target.target.x, target.target.y],
+                    instance: button.instance.clone(),
+                    target: [button.target.x, button.target.y],
                     kind: lookup
-                        .button_kind(name, index, target)
+                        .button_kind(name, index, button)
                         .expect("console refs are validated when the circuit is built")
                         .into(),
+                    light: light.as_ref().map(|light| WasmConsoleLightRef {
+                        instance: light.instance.clone(),
+                        target: [light.target.x, light.target.y],
+                        kind: lookup
+                            .light_kind(name, index, LightReferrer::Button, light)
+                            .expect("console refs are validated when the circuit is built")
+                            .into(),
+                    }),
                 },
                 ConsoleComponentKind::Light(target) => WasmConsoleComponent::Light {
                     pos,
@@ -331,7 +362,7 @@ fn to_wasm_console(console: &ConsoleLayout, lookup: &mut UiComponentLookup) -> W
                     instance: target.instance.clone(),
                     target: [target.target.x, target.target.y],
                     kind: lookup
-                        .light_kind(name, index, target)
+                        .light_kind(name, index, LightReferrer::Light, target)
                         .expect("console refs are validated when the circuit is built")
                         .into(),
                 },
@@ -374,7 +405,7 @@ mod tests {
             "modules": [{ "def": "inverter", "in": [[2, 0]], "out": [[3, 0]] }],
             "defs": {
                 "inverter": {
-                    "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+                    "wires": [{ "s": [0, 0], "d": [1, 0], "k": "n" }],
                     "in": [[0, 0]],
                     "out": [[1, 0]]
                 }
@@ -392,8 +423,8 @@ mod tests {
             "defs": {
                 "inverter": {
                     "wires": [
-                        { "src": [0, 0], "dst": [1, 0], "kind": "negative" },
-                        { "src": [1, 0], "dst": [2, 0], "kind": "positive" }
+                        { "s": [0, 0], "d": [1, 0], "k": "n" },
+                        { "s": [1, 0], "d": [2, 0], "k": "p" }
                     ],
                     "in": [[0, 0]],
                     "out": [[2, 0]]
@@ -401,12 +432,27 @@ mod tests {
             }
         }))
         .unwrap();
-        assert_eq!(sim.get_instance_cell("n", 1, 0).ok(), Some(Some(false)));
+        assert_eq!(sim.get_instance_cell("n", 1.0, 0.0).ok(), Some(Some(false)));
 
         sim.run(1);
-        assert_eq!(sim.get_instance_cell("n", 1, 0).ok(), Some(Some(true)));
-        assert_eq!(sim.get_instance_cell("n", 9, 9).ok(), Some(None));
-        assert_eq!(sim.get_cell(4, 0), Some(true));
+        assert_eq!(sim.get_instance_cell("n", 1.0, 0.0).ok(), Some(Some(true)));
+        assert_eq!(sim.get_instance_cell("n", 9.0, 9.0).ok(), Some(None));
+        assert_eq!(sim.get_cell(4.0, 0.0), Some(true));
+    }
+
+    /// 以前は座標が ToInt32 でラップ・切り捨てされ、別のセルの値を返していた。
+    /// （書き込みのエラーは JsValue を作るため、tools/wasm-test と coord_tests で確かめる）
+    #[test]
+    fn getters_return_none_for_coordinates_outside_i32() {
+        let sim = typed(json!({
+            "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }]
+        }))
+        .unwrap();
+        assert_eq!(sim.get_cell(0.0, 0.0), Some(false));
+        for x in [4294967296.0, 0.5, f64::NAN] {
+            assert_eq!(sim.get_cell(x, 0.0), None, "{x}");
+            assert_eq!(sim.get_instance_cell("", x, 0.0).ok(), Some(None), "{x}");
+        }
     }
 
     /// 03-wasm-build-broken: 型付き入力の generator が target に反映されることを確認する。
@@ -414,14 +460,14 @@ mod tests {
     #[test]
     fn typed_generator_drives_target_cell() {
         let mut sim = typed(json!({
-            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+            "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }],
             "components": [{ "type": "generator", "target": [0, 0], "pattern": "110", "loop": true }]
         }))
         .unwrap();
         let mut observed = Vec::new();
         for _ in 0..6 {
             sim.run(1);
-            observed.push(sim.get_cell(0, 0).unwrap());
+            observed.push(sim.get_cell(0.0, 0.0).unwrap());
         }
         assert_eq!(observed, vec![true, true, false, true, true, false]);
     }
@@ -430,7 +476,7 @@ mod tests {
     #[test]
     fn typed_input_and_from_json_give_same_result() {
         let value = json!({
-            "wires": [{ "src": [0, 0], "dst": [2, 0], "kind": "positive" }],
+            "wires": [{ "s": [0, 0], "d": [2, 0], "k": "p" }],
             "components": [
                 { "type": "generator", "target": [0, 0], "pattern": "0110" },
                 { "type": "tester", "target": [3, 0], "expected": "1001" }
@@ -438,7 +484,7 @@ mod tests {
             "modules": [{ "def": "inverter", "in": [[2, 0]], "out": [[3, 0]] }],
             "defs": {
                 "inverter": {
-                    "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+                    "wires": [{ "s": [0, 0], "d": [1, 0], "k": "n" }],
                     "in": [[0, 0]],
                     "out": [[1, 0]]
                 }
@@ -481,8 +527,8 @@ mod tests {
             "defs": {
                 "inv2": {
                     "wires": [
-                        { "src": [0, 0], "dst": [1, 0], "kind": "negative" },
-                        { "src": [1, 0], "dst": [2, 0], "kind": "negative" }
+                        { "s": [0, 0], "d": [1, 0], "k": "n" },
+                        { "s": [1, 0], "d": [2, 0], "k": "n" }
                     ],
                     "in": [[0, 0]],
                     "out": [[2, 0]]
@@ -514,7 +560,7 @@ mod tests {
         // 回帰テスト: current_tick は以前 `as u32` で切り捨てていた。
         // 戻り値を u64 で受けることで、型が u32 に戻るとコンパイルエラーになる。
         let mut sim = typed(json!({
-            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }]
+            "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }]
         }))
         .unwrap();
         assert_eq!(sim.current_tick(), 0);
@@ -528,8 +574,8 @@ mod tests {
     fn cell_positions_and_values_follow_cells_order() {
         let mut sim = typed(json!({
             "wires": [
-                { "src": [1, -1], "dst": [0, 2], "kind": "negative" },
-                { "src": [0, 2], "dst": [3, 0], "kind": "negative" }
+                { "s": [1, -1], "d": [0, 2], "k": "n" },
+                { "s": [0, 2], "d": [3, 0], "k": "n" }
             ]
         }))
         .unwrap();
@@ -606,7 +652,7 @@ mod tests {
         use super::super::types::{WasmButtonKind, WasmOutputKind};
 
         let mut sim = typed(json!({
-            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+            "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }],
             "components": [
                 { "type": "toggle_btn", "target": [0, 0] },
                 { "type": "cell_light", "target": [1, 0] },
@@ -615,7 +661,7 @@ mod tests {
             "modules": [{ "name": "p", "def": "panel", "in": [[0, 2]], "out": [[1, 2]] }],
             "defs": {
                 "panel": {
-                    "wires": [{ "src": [1, 0], "dst": [2, 0], "kind": "positive" }],
+                    "wires": [{ "s": [1, 0], "d": [2, 0], "k": "p" }],
                     "in": [[0, 0]],
                     "out": [[2, 0]],
                     "components": [
@@ -653,17 +699,47 @@ mod tests {
             ]
         );
 
-        assert!(sim.set_interactive_input("", 0, 0, true).is_ok());
-        assert!(sim.set_interactive_input("p", 1, 0, true).is_ok());
+        assert!(sim.set_interactive_input("", 0.0, 0.0, true).is_ok());
+        assert!(sim.set_interactive_input("p", 1.0, 0.0, true).is_ok());
         assert!(sim.get_interactive_inputs()[0].value);
         sim.run(1);
-        assert_eq!(sim.get_cell(1, 0), Some(true));
-        assert_eq!(sim.get_cell(1, 2), Some(true));
+        assert_eq!(sim.get_cell(1.0, 0.0), Some(true));
+        assert_eq!(sim.get_cell(1.0, 2.0), Some(true));
         // pulse は 1 tick だけ
         assert!(!sim.get_interactive_inputs()[1].value);
         sim.run(1);
-        assert_eq!(sim.get_cell(1, 0), Some(true));
-        assert_eq!(sim.get_cell(1, 2), Some(false));
+        assert_eq!(sim.get_cell(1.0, 0.0), Some(true));
+        assert_eq!(sim.get_cell(1.0, 2.0), Some(false));
+    }
+
+    /// advanceTime / elapsedTime: 経過時間の合計を返し、次の tick から clock の値に効く。
+    /// （エラーの throw は JsValue を作るため、wasm32 以外では確かめない。変換は duration_from_millis のテスト）
+    #[test]
+    fn advance_time_accumulates_and_drives_clock() {
+        let mut sim = typed(json!({
+            "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }],
+            "components": [{ "type": "clock", "target": [0, 0], "interval": "1" }]
+        }))
+        .unwrap();
+        assert_eq!(sim.elapsed_time(), 0.0);
+        sim.advance_time(16.5).unwrap();
+        sim.advance_time(16.5).unwrap();
+        assert_eq!(sim.elapsed_time(), 33.0);
+
+        let mut sim2 = typed(json!({
+            "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }],
+            "components": [{ "type": "clock", "target": [0, 0], "interval": "1" }]
+        }))
+        .unwrap();
+        sim2.advance_time(33.3).unwrap();
+        assert_eq!(sim2.elapsed_time(), 33.3);
+
+        sim.run(1);
+        assert_eq!(sim.get_cell(0.0, 0.0), Some(false));
+        sim.advance_time(1000.0).unwrap();
+        sim.run(1);
+        assert_eq!(sim.get_cell(0.0, 0.0), Some(true));
+        assert_eq!(sim.get_cell(1.0, 0.0), Some(true));
     }
 
     /// getRandomSeed の既定値は 0。setRandomSeed の値が読め、次の tick の rand_in の値になる。
@@ -684,7 +760,7 @@ mod tests {
         let key = stream_key(u64::MAX, stream_id("", Pos::new(0, 0)));
         for tick in 0..32 {
             sim.run(1);
-            assert_eq!(sim.get_cell(0, 0), Some(random_bit(key, tick)));
+            assert_eq!(sim.get_cell(0.0, 0.0), Some(random_bit(key, tick)));
         }
     }
 
@@ -725,10 +801,10 @@ mod tests {
             ]
         );
         // ルートの 3 端子はセルになり、右下はならない
-        for (x, y) in [(4, 0), (5, 0), (4, 1)] {
+        for (x, y) in [(4.0, 0.0), (5.0, 0.0), (4.0, 1.0)] {
             assert_eq!(sim.get_cell(x, y), Some(false), "({x}, {y})");
         }
-        assert_eq!(sim.get_cell(5, 1), None);
+        assert_eq!(sim.get_cell(5.0, 1.0), None);
         assert_eq!(
             serde_json::to_value(WasmOutputKind::CellColor3Light).unwrap(),
             json!("cell_color3_light")
@@ -737,7 +813,7 @@ mod tests {
 
     fn console_circuit() -> serde_json::Value {
         json!({
-            "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "positive" }],
+            "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }],
             "components": [
                 { "type": "toggle_btn", "target": [0, 0] },
                 { "type": "cell_light", "target": [1, 0] },
@@ -746,7 +822,7 @@ mod tests {
             "modules": [{ "name": "p", "def": "panel", "in": [[0, 2]], "out": [[1, 2]] }],
             "defs": {
                 "panel": {
-                    "wires": [{ "src": [1, 0], "dst": [2, 0], "kind": "positive" }],
+                    "wires": [{ "s": [1, 0], "d": [2, 0], "k": "p" }],
                     "in": [[0, 0]],
                     "out": [[2, 0]],
                     "components": [
@@ -761,7 +837,8 @@ mod tests {
                 "viewport": [16, 9.5],
                 "components": [
                     { "type": "button", "pos": [1, 1], "size": [3, 2], "target": [0, 0], "label": "A" },
-                    { "type": "button", "pos": [1, 4], "size": [3, 2], "target": [1, 0], "instance": "p" },
+                    { "type": "button", "pos": [1, 4], "size": [3, 2], "target": [1, 0], "instance": "p",
+                      "light": { "target": [4, 0] } },
                     { "type": "light", "pos": [5, 1], "size": [1.5, 1.5], "target": [1, 0], "instance": "" },
                     { "type": "light", "pos": [5, 4], "size": [1, 1], "target": [2, 0], "instance": "p", "label": "Q" },
                     { "type": "light", "pos": [5, 6], "size": [2, 2], "target": [4, 0] },
@@ -798,7 +875,8 @@ mod tests {
                     { "type": "button", "pos": [1.0, 1.0], "size": [3.0, 2.0], "label": "A",
                       "instance": "", "target": [0, 0], "kind": "toggle_btn" },
                     { "type": "button", "pos": [1.0, 4.0], "size": [3.0, 2.0],
-                      "instance": "p", "target": [1, 0], "kind": "push_btn" },
+                      "instance": "p", "target": [1, 0], "kind": "push_btn",
+                      "light": { "instance": "", "target": [4, 0], "kind": "cell_color3_light" } },
                     { "type": "light", "pos": [5.0, 1.0], "size": [1.5, 1.5],
                       "instance": "", "target": [1, 0], "kind": "cell_light" },
                     { "type": "light", "pos": [5.0, 4.0], "size": [1.0, 1.0], "label": "Q",

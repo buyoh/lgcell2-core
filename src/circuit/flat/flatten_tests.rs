@@ -16,7 +16,7 @@ fn double_inverter_is_flattened_as_documented() {
           "modules": [{ "def": "double_inverter", "in": [[0, 0]], "out": [[1, 0]] }],
           "defs": {
             "inverter": {
-              "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+              "wires": [{ "s": [0, 0], "d": [1, 0], "k": "n" }],
               "in": [[0, 0]], "out": [[1, 0]]
             },
             "double_inverter": {
@@ -93,16 +93,16 @@ fn backward_wire_in_def_is_delayed() {
     // ルートでは in=(5,5)・out=(9,5) に置く。
     let circuit = parse_circuit_json(
         r#"{
-          "wires": [{ "src": [0, 5], "dst": [5, 5], "kind": "positive" }],
+          "wires": [{ "s": [0, 5], "d": [5, 5], "k": "p" }],
           "components": [{ "type": "generator", "target": [0, 5], "pattern": "10" }],
           "modules": [{ "def": "latch", "in": [[5, 5]], "out": [[9, 5]] }],
           "defs": {
             "latch": {
               "wires": [
-                { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
-                { "src": [1, 0], "dst": [3, 0], "kind": "positive" },
-                { "src": [2, 0], "dst": [3, 0], "kind": "positive" },
-                { "src": [3, 0], "dst": [2, 0], "kind": "positive" }
+                { "s": [0, 0], "d": [1, 0], "k": "p" },
+                { "s": [1, 0], "d": [3, 0], "k": "p" },
+                { "s": [2, 0], "d": [3, 0], "k": "p" },
+                { "s": [3, 0], "d": [2, 0], "k": "p" }
               ],
               "in": [[0, 0]], "out": [[3, 0]]
             }
@@ -151,15 +151,15 @@ fn cells_driven_only_by_one_equivalence_group_become_alias() {
     let circuit = parse_circuit_json(
         r#"{
           "wires": [
-            { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
-            { "src": [0, 0], "dst": [1, 1], "kind": "positive" },
-            { "src": [1, 0], "dst": [2, 0], "kind": "positive" },
-            { "src": [1, 1], "dst": [2, 0], "kind": "positive" },
-            { "src": [0, 0], "dst": [3, 1], "kind": "positive" },
-            { "src": [0, 2], "dst": [3, 1], "kind": "positive" },
-            { "src": [0, 2], "dst": [1, 2], "kind": "negative" },
-            { "src": [2, 0], "dst": [0, 3], "kind": "positive" },
-            { "src": [3, 1], "dst": [4, 0], "kind": "positive" }
+            { "s": [0, 0], "d": [1, 0], "k": "p" },
+            { "s": [0, 0], "d": [1, 1], "k": "p" },
+            { "s": [1, 0], "d": [2, 0], "k": "p" },
+            { "s": [1, 1], "d": [2, 0], "k": "p" },
+            { "s": [0, 0], "d": [3, 1], "k": "p" },
+            { "s": [0, 2], "d": [3, 1], "k": "p" },
+            { "s": [0, 2], "d": [1, 2], "k": "n" },
+            { "s": [2, 0], "d": [0, 3], "k": "p" },
+            { "s": [3, 1], "d": [4, 0], "k": "p" }
           ]
         }"#,
     )
