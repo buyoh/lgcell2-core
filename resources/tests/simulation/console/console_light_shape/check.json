@@ -1,0 +1,12 @@
+{
+  "ticks": 2,
+  "unknown_fields": ["$.consoles[0].components[5].shape", "$.consoles[0].components[6].light.shape"],
+  "cases": [
+    {
+      "name": "shape_does_not_affect_simulation",
+      "comment": "light の shape（省略・null・circle・rect）は描画だけに使い、結果に影響しない。button と button の light の shape は未知のフィールドとして無視する",
+      "events": [{ "tick": 1, "type": "press", "console": "main", "index": 5 }],
+      "expected": { "0,0": true, "1,0": false, "0,5": false, "1,5": false, "4,0": false }
+    }
+  ]
+}

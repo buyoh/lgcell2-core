@@ -35,6 +35,7 @@
 | コンソールの表示名 | **タイトル** | `consoles[].title` | `ConsoleLayout::title()` |
 | コンソールの基準サイズ | **ビューポート** | `consoles[].viewport` | `ConsoleSize` |
 | コンソールの部品（button / light / window） | **コンソール部品** | `consoles[].components[]` | `ConsoleComponent` |
+| コンソールライトの形（円 / 長方形） | **形** | `consoles[].components[].shape`（`light` のみ） | `ConsoleLightShape` |
 
 コンソールの中のものは、回路の `components` と区別して「コンソール部品」と呼びます。コンソールの `button` を「コンソールボタン」、回路のボタン（`toggle_btn` など）を「ボタン」と呼び分けます。
 
@@ -286,7 +287,8 @@ GUI 向けの操作画面（コンソール）です。グリッドとは別の�
       "components": [
         { "type": "button", "pos": [1, 1], "size": [3, 2], "target": [0, 0], "label": "A" },
         { "type": "button", "pos": [1, 4], "size": [3, 2], "target": [0, 2], "label": "B" },
-        { "type": "light", "pos": [5, 1], "size": [1.5, 1.5], "target": [2, 0] }
+        { "type": "light", "pos": [5, 1], "size": [1.5, 1.5], "target": [2, 0] },
+        { "type": "light", "pos": [5, 4], "size": [3, 0.5], "target": [2, 0], "shape": "rect" }
       ]
     },
     {
@@ -358,9 +360,11 @@ GUI 向けの操作画面（コンソール）です。グリッドとは別の�
 |---|---|---|---|
 | `target` | `[i32, i32]` | はい | 表示する `cell_light` の target、または `cell_color3_light` の左上（R 端子） |
 | `instance` | `string` | いいえ | 表示コンポーネントのあるインスタンスのパス。button と同じ |
+| `shape` | `string` | いいえ | ライトの形。`"circle"`（円）/ `"rect"`（長方形）。省略・`null` は `"circle"`。ほかの値は `json` エラー。描画だけに使い、検証とシミュレーションに影響しない |
 
 - （`instance`, `target`）は回路の表示コンポーネント（cell_light・cell_color3_light）を指します。ルートなら `components` の、インスタンスならその定義の `components` の表示コンポーネントです。cell_color3_light は左上（R 端子）で指します（G・B 端子では指せません）。表示コンポーネントのないセル（tester だけがあるセルを含む）は指せません
 - 同じ表示コンポーネントを複数のコンソールライトが指してよいです
+- `shape` は `light` だけが持ちます。`button` と、button の `light` オブジェクトに書いても、ほかの未知のフィールドと同じく無視されます
 
 #### window
 
@@ -385,7 +389,7 @@ GUI 向けの操作画面（コンソール）です。グリッドとは別の�
    - 色は、`light` があれば、参照する表示コンポーネントの表示（下の light と同じ）で決めます。なければ、参照するボタンの target のセルの値（直近に完了した tick の値）で決め、`true` と `false` で色を変えます
    - 押す・離すの操作は、参照するボタンへ伝えます。種類ごとの挙動はグリッドの上のボタンと同じです（toggle: 押す度に現在の値を反転して設定、pulse: 押したとき `true` を設定、push: 押したとき `true`・離したとき `false` を設定）
    - 値は次の tick の開始時に書き込まれるので、セルの値が変わるのは次の tick の完了後です
-4. **light**: 参照先が cell_light なら、target のセルの値が `true` のとき点灯します。cell_color3_light なら、グリッドの上と同じく 3 つの端子（R・G・B）のセルの値から色を決めます
+4. **light**: 部品の矩形の中に、`shape` の形で描きます。`circle` は矩形に内接する円（中心は矩形の中心、直径は `min(幅, 高さ)`）、`rect` は矩形そのものです。どちらも見た目のために内側へ余白をとってよいです。点灯・色の決め方は形によりません。参照先が cell_light なら、target のセルの値が `true` のとき点灯します。cell_color3_light なら、グリッドの上と同じく 3 つの端子（R・G・B）のセルの値から色を決めます
 5. **window**: `region` の範囲のグリッド（セル・ワイヤ・UI コンポーネント）を、部品の矩形に縦横比を保って収まるよう拡大縮小し、中央に置いて描きます。1 セルの大きさは `min(幅 / 列数, 高さ / 行数)`（列数 = `max.x − min.x + 1`、行数も同様）です。ウィンドウの中での操作は定めません（表示のみ）
 
 ### k の値
@@ -469,6 +473,7 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | ボタン・`rand_in`・`clock`・`cell_light`・`cell_color3_light` に `instance` がある | `json` | `Json` | `UI components (buttons, rand_in, clock, cell_light, cell_color3_light) do not support 'instance'; place them in the definition's components instead` |
 | `consoles[].components[].type` が `button` / `light` / `window` 以外、または `consoles[].viewport` / `consoles[].name` がない、`consoles` が `null` | `json` | `Json` | `` unknown variant `<type>`, expected ... `` / `` missing field `viewport` `` / `` missing field `name` `` / `invalid type: null, ...` |
 | コンソールの `window` に `instance` がある | `json` | `Json` | `console window does not support 'instance'; the region always refers to the root circuit` |
+| コンソールの `light` の `shape` が `circle` / `rect` 以外（数値も含む） | `json` | `Json` | `` unknown variant `<value>`, expected `circle` or `rect` `` / `invalid type: ...` |
 | `clock` の `interval` がない、または 8 種類の文字列以外（数値の `1` も含む） | `json` | `Json` | `` missing field `interval` `` / `` unknown variant `<value>`, expected one of ... `` / `invalid type: ...` |
 | `k` が `p` / `n` 以外 | `json` | `Json` | `` unknown variant `<kind>`, expected `p` or `n` `` |
 | 旧スキーマ（v1）のフィールドがある | `json` | `Json` | `legacy schema field '<旧名>' is not supported; use '<新名>'` |

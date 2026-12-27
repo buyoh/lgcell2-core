@@ -1,14 +1,23 @@
 //! 回路 JSON の要素（ワイヤ、座標、パターン）をドメインの型に変換する。
 
 use crate::base::{CircuitError, FormatError};
-use crate::circuit::{ClockInterval, Pos, Wire, WireKind};
-use crate::parser::schema::{ClockIntervalJson, WireJson, WireKindJson};
+use crate::circuit::{ClockInterval, ConsoleLightShape, Pos, Wire, WireKind};
+use crate::parser::schema::{ClockIntervalJson, ConsoleLightShapeJson, WireJson, WireKindJson};
 
 impl From<WireKindJson> for WireKind {
     fn from(kind: WireKindJson) -> Self {
         match kind {
             WireKindJson::Positive => WireKind::Positive,
             WireKindJson::Negative => WireKind::Negative,
+        }
+    }
+}
+
+impl From<ConsoleLightShapeJson> for ConsoleLightShape {
+    fn from(shape: ConsoleLightShapeJson) -> Self {
+        match shape {
+            ConsoleLightShapeJson::Circle => ConsoleLightShape::Circle,
+            ConsoleLightShapeJson::Rect => ConsoleLightShape::Rect,
         }
     }
 }

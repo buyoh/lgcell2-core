@@ -377,4 +377,20 @@ const inverterCircuit = {
   console.log("PASS: getConsoles button light");
 }
 
+// getConsoles: light の shape（省略と null は circle に正規化し、常にキーがある）
+{
+  const light = { type: "light", pos: [0, 0], size: [1, 1], target: [1, 0] };
+  const sim = new WasmSimulator({
+    wires: [{ s: [0, 0], d: [1, 0], k: "p" }],
+    components: [{ type: "cell_light", target: [1, 0] }],
+    consoles: [
+      { name: "c", viewport: [4, 4], components: [light, { ...light, shape: null }, { ...light, shape: "rect" }] },
+    ],
+  });
+  const shapes = sim.getConsoles()[0].components.map((c) => c.shape);
+  assert.deepEqual(shapes, ["circle", "circle", "rect"]);
+  sim.free();
+  console.log("PASS: getConsoles light shape");
+}
+
 console.log("All WASM tests passed.");

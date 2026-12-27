@@ -169,7 +169,8 @@ function frame(now) {
 | `ModuleJson` | `name?: string`、`def: string`、`in: [number, number][]`、`out: [number, number][]` |
 | `DefJson` | `wires: WireJson[]`、`in: [number, number][]`、`out: [number, number][]`、`modules?: ModuleJson[]`、`components?: DefComponentJson[]` |
 | `ConsoleJson` | `name: string`、`title?: string`、`viewport: [number, number]`、`components?: ConsoleComponentJson[]` |
-| `ConsoleComponentJson` | `{ type: "button"; pos: [number, number]; size: [number, number]; label?: string; target: [number, number]; instance?: string; light?: ConsoleLightRefJson }`、`{ type: "light"; ... }`（`light` のほかは button と同じフィールド）、`{ type: "window"; pos: [number, number]; size: [number, number]; label?: string; region: ConsoleRegionJson; instance?: never }` のいずれか。window の `instance` は書くとエラー（`json`） |
+| `ConsoleComponentJson` | `{ type: "button"; pos: [number, number]; size: [number, number]; label?: string; target: [number, number]; instance?: string; light?: ConsoleLightRefJson }`、`{ type: "light"; pos: [number, number]; size: [number, number]; label?: string; target: [number, number]; instance?: string; shape?: ConsoleLightShapeJson }`、`{ type: "window"; pos: [number, number]; size: [number, number]; label?: string; region: ConsoleRegionJson; instance?: never }` のいずれか。window の `instance` は書くとエラー（`json`） |
+| `ConsoleLightShapeJson` | `"circle" \| "rect"`（light の形。省略・`null` は `"circle"`） |
 | `ConsoleLightRefJson` | `target: [number, number]`、`instance?: string` |
 | `ConsoleRegionJson` | `min: [number, number]`、`max: [number, number]` |
 | `WasmExpansionLimits` | `cells?: number`、`wires?: number`、`instances?: number`、`depth?: number` |
@@ -187,7 +188,7 @@ tester（`type: "tester"`）も指定できますが、検証結果は WASM の�
 | `WasmOutputComponent` | `instance: string`、`x: number`、`y: number`（cell_color3_light は左上 = R 端子）、`kind: WasmOutputKind` |
 | `WasmOutputKind` | `"tester" \| "cell_light" \| "cell_color3_light"` |
 | `WasmConsole` | `name: string`（コンソール名。回路の中で一意）、`title?: string`（回路 JSON で省略・`null` のときはキーがない）、`viewport: [number, number]`、`components: WasmConsoleComponent[]`（回路 JSON の `consoles[].components` の順。描画順で、後ろが上） |
-| `WasmConsoleComponent` | `{ type: "button"; pos; size; label?; instance: string; target: [number, number]; kind: "toggle_btn" \| "pulse_btn" \| "push_btn"; light?: WasmConsoleLightRef }`、`{ type: "light"; pos; size; label?; instance: string; target: [number, number]; kind: WasmOutputKind }`、`{ type: "window"; pos; size; label?; region: WasmConsoleRegion }` のいずれか。`pos` / `size` は `[number, number]`、`label` と button の `light` は回路 JSON で省略したときはキーがない。`instance` は省略を空文字列（ルート）に正規化する。`target` は定義のローカル座標。light の `kind` は `"cell_light"` または `"cell_color3_light"`（`"tester"` にはならない。cell_color3_light の `target` は左上 = R 端子） |
+| `WasmConsoleComponent` | `{ type: "button"; pos; size; label?; instance: string; target: [number, number]; kind: "toggle_btn" \| "pulse_btn" \| "push_btn"; light?: WasmConsoleLightRef }`、`{ type: "light"; pos; size; label?; instance: string; target: [number, number]; kind: WasmOutputKind; shape: "circle" \| "rect" }`、`{ type: "window"; pos; size; label?; region: WasmConsoleRegion }` のいずれか。`pos` / `size` は `[number, number]`、`label` と button の `light` は回路 JSON で省略したときはキーがない。`instance` は省略を空文字列（ルート）に、light の `shape` は省略・`null` を `"circle"` に正規化する（常にキーがある）。`target` は定義のローカル座標。light の `kind` は `"cell_light"` または `"cell_color3_light"`（`"tester"` にはならない。cell_color3_light の `target` は左上 = R 端子） |
 | `WasmConsoleLightRef` | `instance: string`、`target: [number, number]`、`kind: WasmOutputKind`（light の `instance` / `target` / `kind` と同じ） |
 | `WasmConsoleRegion` | `min: [number, number]`、`max: [number, number]`（含む-含む、ルート回路の座標） |
 

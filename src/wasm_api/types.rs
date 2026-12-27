@@ -154,6 +154,8 @@ pub enum WasmConsoleComponent {
         target: [i32; 2],
         /// 参照する出力コンポーネントの種類（`cell_light` / `cell_color3_light`）。
         kind: WasmOutputKind,
+        /// ライトの形。回路 JSON で省略・`null` のときは `circle`（常にキーがある）。
+        shape: WasmConsoleLightShape,
     },
     Window {
         pos: [f64; 2],
@@ -164,6 +166,23 @@ pub enum WasmConsoleComponent {
         /// 映すルート回路の領域（含む-含む）。
         region: WasmConsoleRegion,
     },
+}
+
+/// コンソールの light の形（`circle` = 部品の矩形に内接する円、`rect` = 部品の矩形）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Tsify)]
+#[serde(rename_all = "snake_case")]
+pub enum WasmConsoleLightShape {
+    Circle,
+    Rect,
+}
+
+impl From<crate::circuit::ConsoleLightShape> for WasmConsoleLightShape {
+    fn from(shape: crate::circuit::ConsoleLightShape) -> Self {
+        match shape {
+            crate::circuit::ConsoleLightShape::Circle => Self::Circle,
+            crate::circuit::ConsoleLightShape::Rect => Self::Rect,
+        }
+    }
 }
 
 /// コンソールの button の表示に使うライトの参照。

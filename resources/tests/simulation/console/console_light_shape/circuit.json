@@ -1,0 +1,32 @@
+{
+  "wires": [{ "s": [0, 0], "d": [1, 0], "k": "n" }],
+  "components": [
+    { "type": "toggle_btn", "target": [0, 0] },
+    { "type": "cell_light", "target": [1, 0] },
+    { "type": "cell_color3_light", "target": [4, 0] }
+  ],
+  "modules": [{ "name": "p", "def": "panel", "in": [[0, 5]], "out": [[1, 5]] }],
+  "defs": {
+    "panel": {
+      "wires": [{ "s": [0, 0], "d": [1, 0], "k": "p" }],
+      "in": [[0, 0]],
+      "out": [[1, 0]],
+      "components": [{ "type": "cell_light", "target": [1, 0] }]
+    }
+  },
+  "consoles": [
+    {
+      "name": "main",
+      "viewport": [16, 9],
+      "components": [
+        { "type": "light", "pos": [0, 0], "size": [2, 2], "target": [1, 0] },
+        { "type": "light", "pos": [2, 0], "size": [2, 2], "target": [1, 0], "shape": null },
+        { "type": "light", "pos": [4, 0], "size": [2, 2], "target": [1, 0], "shape": "circle" },
+        { "type": "light", "pos": [6, 0], "size": [3, 0.5], "target": [4, 0], "shape": "rect" },
+        { "type": "light", "pos": [9, 0], "size": [0.5, 3], "instance": "p", "target": [1, 0], "shape": "rect" },
+        { "type": "button", "pos": [0, 4], "size": [2, 2], "target": [0, 0], "shape": "rect" },
+        { "type": "button", "pos": [2, 4], "size": [2, 2], "target": [0, 0], "light": { "target": [1, 0], "shape": "rect" } }
+      ]
+    }
+  ]
+}

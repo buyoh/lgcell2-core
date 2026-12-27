@@ -1,0 +1,14 @@
+{
+  "wires": [{ "s": [0, 0], "d": [1, 0], "k": "n" }],
+  "components": [
+    { "type": "toggle_btn", "target": [0, 0] },
+    { "type": "cell_light", "target": [1, 0] }
+  ],
+  "consoles": [
+    {
+      "name": "main",
+      "viewport": [16, 9],
+      "components": [{ "type": "light", "pos": [0, 0], "size": [1, 1], "target": [1, 0], "shape": "triangle" }]
+    }
+  ]
+}

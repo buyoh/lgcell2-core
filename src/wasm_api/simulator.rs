@@ -355,16 +355,17 @@ fn to_wasm_console(console: &ConsoleLayout, lookup: &mut UiComponentLookup) -> W
                             .into(),
                     }),
                 },
-                ConsoleComponentKind::Light(target) => WasmConsoleComponent::Light {
+                ConsoleComponentKind::Light { light, shape } => WasmConsoleComponent::Light {
                     pos,
                     size,
                     label,
-                    instance: target.instance.clone(),
-                    target: [target.target.x, target.target.y],
+                    instance: light.instance.clone(),
+                    target: [light.target.x, light.target.y],
                     kind: lookup
-                        .light_kind(name, index, LightReferrer::Light, target)
+                        .light_kind(name, index, LightReferrer::Light, light)
                         .expect("console refs are validated when the circuit is built")
                         .into(),
+                    shape: (*shape).into(),
                 },
                 ConsoleComponentKind::Window(region) => WasmConsoleComponent::Window {
                     pos,
@@ -840,8 +841,8 @@ mod tests {
                     { "type": "button", "pos": [1, 4], "size": [3, 2], "target": [1, 0], "instance": "p",
                       "light": { "target": [4, 0] } },
                     { "type": "light", "pos": [5, 1], "size": [1.5, 1.5], "target": [1, 0], "instance": "" },
-                    { "type": "light", "pos": [5, 4], "size": [1, 1], "target": [2, 0], "instance": "p", "label": "Q" },
-                    { "type": "light", "pos": [5, 6], "size": [2, 2], "target": [4, 0] },
+                    { "type": "light", "pos": [5, 4], "size": [1, 1], "target": [2, 0], "instance": "p", "label": "Q", "shape": "rect" },
+                    { "type": "light", "pos": [5, 6], "size": [2, 2], "target": [4, 0], "shape": null },
                     { "type": "window", "pos": [8, 0], "size": [8, 9.5], "region": { "min": [0, 0], "max": [3, 3] } }
                 ]
             }, {
@@ -862,7 +863,8 @@ mod tests {
     }
 
     /// コンソールの順・name・title の有無（なければキーがない）・部品の順・instance の正規化（省略 → ""）・
-    /// kind の解決・label の有無が回路 JSON と一致する。型付き入力と fromJson で同じ結果になる。
+    /// kind の解決・label の有無・light の shape（省略と null は circle）が回路 JSON と一致する。
+    /// 型付き入力と fromJson で同じ結果になる。
     #[test]
     fn get_consoles_returns_layouts_with_resolved_kinds() {
         let value = console_circuit();
@@ -878,11 +880,11 @@ mod tests {
                       "instance": "p", "target": [1, 0], "kind": "push_btn",
                       "light": { "instance": "", "target": [4, 0], "kind": "cell_color3_light" } },
                     { "type": "light", "pos": [5.0, 1.0], "size": [1.5, 1.5],
-                      "instance": "", "target": [1, 0], "kind": "cell_light" },
+                      "instance": "", "target": [1, 0], "kind": "cell_light", "shape": "circle" },
                     { "type": "light", "pos": [5.0, 4.0], "size": [1.0, 1.0], "label": "Q",
-                      "instance": "p", "target": [2, 0], "kind": "cell_light" },
+                      "instance": "p", "target": [2, 0], "kind": "cell_light", "shape": "rect" },
                     { "type": "light", "pos": [5.0, 6.0], "size": [2.0, 2.0],
-                      "instance": "", "target": [4, 0], "kind": "cell_color3_light" },
+                      "instance": "", "target": [4, 0], "kind": "cell_color3_light", "shape": "circle" },
                     { "type": "window", "pos": [8.0, 0.0], "size": [8.0, 9.5],
                       "region": { "min": [0, 0], "max": [3, 3] } }
                 ]

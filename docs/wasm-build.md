@@ -117,3 +117,4 @@ node tools/wasm-test/test.mjs
 - `getCellPositions()` / `getValues()` が型付き配列で、`getState()` と同じ順・同じ値であること
 - `limits` 引数で上限を引き下げられること
 - `getConsoles()` のコンソールボタンの `light`（参照先の種類が解決され、省略したときはキーがないこと）
+- `getConsoles()` の light の `shape`（省略・`null` は `"circle"` に正規化し、常にキーがあること）

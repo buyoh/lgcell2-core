@@ -8,7 +8,8 @@ pub mod name;
 pub mod refs;
 
 pub use layout::{
-    ConsoleCellRef, ConsoleComponent, ConsoleComponentKind, ConsoleLayout, ConsoleRect, ConsoleSize,
+    ConsoleCellRef, ConsoleComponent, ConsoleComponentKind, ConsoleLayout, ConsoleLightShape,
+    ConsoleRect, ConsoleSize,
 };
 pub use name::{ConsoleName, check_console_names};
 pub use refs::{LightReferrer, UiComponentLookup, check_console_refs};

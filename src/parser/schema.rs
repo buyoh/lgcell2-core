@@ -423,6 +423,10 @@ pub enum ConsoleComponentJson {
         #[serde(default)]
         #[cfg_attr(feature = "wasm", tsify(optional))]
         instance: Option<String>,
+        /// ライトの形（省略可）。省略・`null` は円。
+        #[serde(default)]
+        #[cfg_attr(feature = "wasm", tsify(optional))]
+        shape: Option<ConsoleLightShapeJson>,
     },
     /// ルート回路の矩形領域を映す。
     Window {
@@ -443,6 +447,16 @@ pub enum ConsoleComponentJson {
         #[cfg_attr(feature = "wasm", tsify(type = "never", optional))]
         unsupported_instance: Option<LegacyField>,
     },
+}
+
+/// コンソールの light の形（`circle` = 部品の矩形に内接する円、`rect` = 部品の矩形）。
+/// 未知の値は serde のエラー（コード `json`）になる。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "wasm", derive(tsify_next::Tsify))]
+pub enum ConsoleLightShapeJson {
+    Circle,
+    Rect,
 }
 
 /// コンソールの button の `light`（ボタンの表示に使うライトの参照）。

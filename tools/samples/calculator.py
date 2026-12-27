@@ -282,16 +282,16 @@ def display(b, typed, negative, busy, err, e, a):
 
 
 def consoles():
-    shapes = {  # セグメントの (x, y, 幅, 高さ)
+    segments = {  # セグメントの (x, y, 幅, 高さ)。長方形のライトで描く
         "a": (0.3, 0, 1.2, 0.3), "b": (1.5, 0.3, 0.3, 1.2), "c": (1.5, 1.8, 0.3, 1.2),
         "d": (0.3, 3, 1.2, 0.3), "e": (0, 1.8, 0.3, 1.2), "f": (0, 0.3, 0.3, 1.2), "g": (0.3, 1.5, 1.2, 0.3),
     }  # fmt: skip
     out_x = seven_segment().outputs[0].x
     lights = [
         {"type": "light", "pos": [round(2 + 2.2 * (DIGITS - 1 - i) + x, 2), round(1 + y, 2)], "size": [w, h],
-         "instance": f"d{i}", "target": [out_x, row]}
+         "shape": "rect", "instance": f"d{i}", "target": [out_x, row]}
         for i in reversed(range(DIGITS))
-        for row, (x, y, w, h) in enumerate(shapes.values())
+        for row, (x, y, w, h) in enumerate(segments.values())
     ]  # fmt: skip
     flags = [
         {"type": "light", "pos": [0.5, 1 + 1.2 * i], "size": [0.8, 0.8], "target": pos, "label": name.upper()}

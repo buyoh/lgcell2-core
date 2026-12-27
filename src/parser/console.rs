@@ -77,11 +77,15 @@ fn component(json: ConsoleComponentJson) -> ConsoleComponent {
             label,
             target,
             instance,
+            shape,
         } => (
             pos,
             size,
             label,
-            ConsoleComponentKind::Light(cell_ref(instance, target)),
+            ConsoleComponentKind::Light {
+                light: cell_ref(instance, target),
+                shape: shape.map(Into::into).unwrap_or_default(),
+            },
         ),
         ConsoleComponentJson::Window {
             pos,

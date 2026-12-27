@@ -25,6 +25,16 @@ pub struct ConsoleCellRef {
     pub target: Pos,
 }
 
+/// コンソールライトの形。描画だけに使い、検証・シミュレーションに影響しない。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ConsoleLightShape {
+    /// 部品の矩形に内接する円（中心は矩形の中心、直径は min(幅, 高さ)）。
+    #[default]
+    Circle,
+    /// 部品の矩形そのもの。
+    Rect,
+}
+
 /// コンソール部品の種類と、種類ごとの参照先。
 #[derive(Debug, Clone, PartialEq)]
 pub enum ConsoleComponentKind {
@@ -36,7 +46,12 @@ pub enum ConsoleComponentKind {
         light: Option<ConsoleCellRef>,
     },
     /// 回路のライト（cell_light・cell_color3_light）を（大きく）表示する。
-    Light(ConsoleCellRef),
+    Light {
+        /// 表示するライト。
+        light: ConsoleCellRef,
+        /// 描画の形。
+        shape: ConsoleLightShape,
+    },
     /// ルート回路の矩形領域（含む-含む）を映す。
     Window(Rect),
 }

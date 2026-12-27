@@ -189,6 +189,7 @@ static CONSOLE_COMPONENT: Shape = Shape::Tagged(&[
             ("label", Leaf),
             ("target", Leaf),
             ("instance", Leaf),
+            ("shape", Leaf),
         ],
     ),
     (

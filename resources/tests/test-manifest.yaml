@@ -737,6 +737,11 @@ tests:
     path: simulation/console/console_button_light
     comment: "コンソールボタンの light（ルートとインスタンスのライト）を受け付け、結果に影響しない"
 
+  - name: console_light_shape
+    type: simulation
+    path: simulation/console/console_light_shape
+    comment: "コンソールライトの shape（省略・null・circle・rect。ルート・インスタンス・cell_color3_light）を受け付け、結果に影響しない。button と button の light の shape は未知のフィールド"
+
   - name: console_edge_tolerance
     type: simulation
     path: simulation/console/console_edge_tolerance
@@ -886,6 +891,16 @@ tests:
     type: parse_error
     path: parse_error/console_window_instance
     comment: "ウィンドウの instance は拒否する（黙ってルートの領域を映さない）"
+
+  - name: validation_console_light_unknown_shape
+    type: parse_error
+    path: parse_error/console_light_unknown_shape
+    comment: "コンソールライトの未知の shape"
+
+  - name: validation_console_light_shape_number
+    type: parse_error
+    path: parse_error/console_light_shape_number
+    comment: "コンソールライトの shape が文字列でない"
 
   - name: validation_console_unknown_type
     type: parse_error

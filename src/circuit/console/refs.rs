@@ -29,8 +29,8 @@ pub fn check_console_refs(
                         lookup.light_kind(console.name(), index, LightReferrer::Button, light)?;
                     }
                 }
-                ConsoleComponentKind::Light(target) => {
-                    lookup.light_kind(console.name(), index, LightReferrer::Light, target)?;
+                ConsoleComponentKind::Light { light, .. } => {
+                    lookup.light_kind(console.name(), index, LightReferrer::Light, light)?;
                 }
                 ConsoleComponentKind::Window(_) => {}
             }
