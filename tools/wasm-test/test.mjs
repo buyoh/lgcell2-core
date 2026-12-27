@@ -26,7 +26,7 @@ const { simulate, WasmSimulator } = bg;
 // simulate (BigInt)
 {
   const circuit = JSON.stringify({
-    wires: [{ src: [0, 0], dst: [1, 0], kind: "positive" }],
+    wires: [{ s: [0, 0], d: [1, 0], k: "p" }],
   });
 
   const result = simulate(circuit, 3n);
@@ -40,7 +40,7 @@ const { simulate, WasmSimulator } = bg;
 // WasmSimulator の tick は bigint
 {
   const circuit = JSON.stringify({
-    wires: [{ src: [0, 0], dst: [1, 0], kind: "positive" }],
+    wires: [{ s: [0, 0], d: [1, 0], k: "p" }],
   });
   const sim = WasmSimulator.fromJson(circuit);
 
@@ -79,13 +79,13 @@ const { simulate, WasmSimulator } = bg;
 
 {
   const circuit = JSON.stringify({
-    wires: [{ src: [0, 0], dst: [1, 0], kind: "unknown" }],
+    wires: [{ s: [0, 0], d: [1, 0], k: "unknown" }],
   });
 
   assert.throws(
     () => simulate(circuit, 1n),
     (e) => {
-      // スキーマ v2 では kind は enum で、未知の値は serde のエラー（コード json）
+      // スキーマ v2 では k は enum で、未知の値は serde のエラー（コード json）
       assert.equal(e.code, "json");
       assert.equal(e.line, 1);
       return true;
@@ -102,7 +102,7 @@ const { simulate, WasmSimulator } = bg;
     wires: [],
     defs: {
       bad: {
-        wires: [{ src: [0, 0], dst: [0, 0], kind: "positive" }],
+        wires: [{ s: [0, 0], d: [0, 0], k: "p" }],
         in: [],
         out: [],
       },
@@ -126,7 +126,7 @@ const { simulate, WasmSimulator } = bg;
 // WasmSimulator.fromJson: 構造化されたエラー
 {
   assert.throws(
-    () => WasmSimulator.fromJson(JSON.stringify({ wires: [{ src: [0, 0], dst: [1, 0], kind: "foo" }] })),
+    () => WasmSimulator.fromJson(JSON.stringify({ wires: [{ s: [0, 0], d: [1, 0], k: "foo" }] })),
     (e) => {
       assert.ok(e instanceof Error, "thrown value is an Error");
       assert.equal(typeof e.stack, "string");
@@ -142,7 +142,7 @@ const { simulate, WasmSimulator } = bg;
 // WasmSimulator.setCell: 存在しないセル
 {
   const sim = WasmSimulator.fromJson(
-    JSON.stringify({ wires: [{ src: [0, 0], dst: [1, 0], kind: "positive" }] }),
+    JSON.stringify({ wires: [{ s: [0, 0], d: [1, 0], k: "p" }] }),
   );
   assert.throws(
     () => sim.setCell(99, 99, true),
@@ -158,9 +158,55 @@ const { simulate, WasmSimulator } = bg;
   console.log("PASS: setCell error info");
 }
 
+// 整数でない・i32 の範囲外の座標: 書き込みは invalid-coordinate、読み取りは undefined
+// （以前は ToInt32 で変換され、2**32 や 0.5 が黙ってセル (0, 0) に当たっていた）
+{
+  const sim = WasmSimulator.fromJson(
+    JSON.stringify({
+      wires: [{ s: [0, 0], d: [1, 0], k: "p" }],
+      components: [{ type: "toggle_btn", target: [0, 0] }],
+    }),
+  );
+  const isInvalidCoordinate = (e) => {
+    assert.ok(e instanceof Error, "thrown value is an Error");
+    assert.equal(e.code, "invalid-coordinate");
+    assert.equal(e.pos, null);
+    return true;
+  };
+  for (const value of [2 ** 32, -(2 ** 32), 2 ** 31, 0.5, NaN, Infinity, undefined]) {
+    for (const [x, y] of [[value, 0], [0, value]]) {
+      assert.throws(() => sim.setCell(x, y, true), isInvalidCoordinate, `setCell(${x}, ${y})`);
+      assert.throws(
+        () => sim.setInteractiveInput("", x, y, true),
+        isInvalidCoordinate,
+        `setInteractiveInput(${x}, ${y})`,
+      );
+      assert.equal(sim.getCell(x, y), undefined, `getCell(${x}, ${y})`);
+      assert.equal(sim.getInstanceCell("", x, y), undefined, `getInstanceCell(${x}, ${y})`);
+    }
+  }
+  assert.equal(sim.getCell(0, 0), false, "cell unchanged after rejected setCell");
+  assert.equal(sim.getInteractiveInputs()[0].value, false, "button unchanged after rejection");
+  // 座標が不正でも、パスの誤りは unknown-instance のまま
+  assert.throws(
+    () => sim.getInstanceCell("none", 2 ** 32, 0),
+    (e) => {
+      assert.equal(e.code, "unknown-instance");
+      return true;
+    },
+  );
+  // 書き込みは、パスの誤り・tick の途中より先に座標を判定する
+  assert.throws(() => sim.setInteractiveInput("none", 0.5, 0, true), isInvalidCoordinate);
+  sim.runSteps(1);
+  assert.equal(sim.isUpdating, true, "in the middle of a tick");
+  assert.throws(() => sim.setCell(0.5, 0, true), isInvalidCoordinate);
+  sim.free();
+  console.log("PASS: invalid coordinates");
+}
+
 // 型付きコンストラクタ: fromJson と同じ形のオブジェクト（CircuitJson）を受け取る
 const inverterCircuit = {
-  wires: [{ src: [0, 0], dst: [2, 0], kind: "positive" }],
+  wires: [{ s: [0, 0], d: [2, 0], k: "p" }],
   components: [
     { type: "generator", target: [0, 0], pattern: "01", loop: true },
     { type: "tester", target: [3, 0], expected: "10", loop: true },
@@ -168,7 +214,7 @@ const inverterCircuit = {
   modules: [{ def: "inverter", in: [[2, 0]], out: [[3, 0]] }],
   defs: {
     inverter: {
-      wires: [{ src: [0, 0], dst: [1, 0], kind: "negative" }],
+      wires: [{ s: [0, 0], d: [1, 0], k: "n" }],
       in: [[0, 0]],
       out: [[1, 0]],
     },
@@ -279,6 +325,56 @@ const inverterCircuit = {
     "invalid limits value",
   );
   console.log("PASS: expansion limits");
+}
+
+// clock: advanceTime / elapsedTime と、advanceTime の不正な値
+{
+  const sim = WasmSimulator.fromJson(
+    JSON.stringify({
+      wires: [],
+      components: [{ type: "clock", target: [0, 0], interval: "1" }],
+    }),
+  );
+  assert.equal(sim.elapsedTime, 0, "elapsedTime is 0 initially");
+  sim.run(1n);
+  assert.equal(sim.getCell(0, 0), false, "clock starts false");
+  sim.advanceTime(1000);
+  assert.equal(sim.elapsedTime, 1000, "elapsedTime is the sum of advances");
+  sim.run(1n);
+  assert.equal(sim.getCell(0, 0), true, "clock flips after 1 second");
+  for (const value of [-1, NaN, Infinity]) {
+    assert.throws(
+      () => sim.advanceTime(value),
+      (e) => {
+        assert.equal(e.code, "invalid-time-advance");
+        return true;
+      },
+      `advanceTime(${value}) should throw`,
+    );
+  }
+  assert.equal(sim.elapsedTime, 1000, "elapsedTime unchanged after rejected advance");
+  sim.free();
+  console.log("PASS: clock advanceTime");
+}
+
+// getConsoles: button の light（参照先の種類を解決する。省略したときはキーがない）
+{
+  const button = { type: "button", pos: [0, 0], size: [1, 1], target: [0, 0] };
+  const sim = new WasmSimulator({
+    wires: [{ s: [0, 0], d: [1, 0], k: "p", expect_delayed: false }],
+    components: [
+      { type: "toggle_btn", target: [0, 0] },
+      { type: "cell_light", target: [1, 0] },
+    ],
+    consoles: [
+      { name: "c", viewport: [4, 4], components: [{ ...button, light: { target: [1, 0] } }, button] },
+    ],
+  });
+  const [lit, plain] = sim.getConsoles()[0].components;
+  assert.deepEqual(lit.light, { instance: "", target: [1, 0], kind: "cell_light" });
+  assert.equal("light" in plain, false, "light is absent when omitted");
+  sim.free();
+  console.log("PASS: getConsoles button light");
 }
 
 console.log("All WASM tests passed.");

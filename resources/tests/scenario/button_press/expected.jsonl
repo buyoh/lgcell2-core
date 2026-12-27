@@ -1,0 +1,9 @@
+{"type":"header","format":1,"ticks":9,"seed":0,"cells":[{"instance":"","target":[0,0]},{"instance":"","target":[0,1]},{"instance":"","target":[0,2]},{"instance":"","target":[1,0]},{"instance":"","target":[1,1]},{"instance":"","target":[1,2]}]}
+{"type":"initial","values":[0,0,0,0,0,0]}
+{"type":"tick","tick":1,"changes":[[0,1],[1,1],[2,1],[3,1],[4,1],[5,1]]}
+{"type":"tick","tick":2,"changes":[[1,0],[4,0]]}
+{"type":"tick","tick":3,"changes":[[2,0],[5,0]]}
+{"type":"tick","tick":5,"changes":[[0,0],[3,0]]}
+{"type":"tick","tick":6,"changes":[[0,1],[2,1],[3,1],[5,1]]}
+{"type":"tick","tick":7,"changes":[[2,0],[5,0]]}
+{"type":"summary","ticks":9,"passed":true,"tester_mismatches":0,"expect_mismatches":0}

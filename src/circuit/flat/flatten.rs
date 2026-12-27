@@ -117,7 +117,7 @@ pub fn flatten(circuit: &Circuit) -> FlatCircuit {
         let i = index[&CellAddr::new(InstanceId::ROOT, input.target())];
         kinds[i as usize] = FlatCellKind::External;
     }
-    // 定義の中のボタン・rand_in は、インスタンスごとに外部駆動セルになる。どちらも定義ポートに置けないので
+    // 定義の中のボタン・rand_in・clock は、インスタンスごとに外部駆動セルになる。いずれも定義ポートに置けないので
     // （SubCircuitDef::with_components）、そのインスタンスのアドレスがそのまま正規アドレス
     for (id, info) in instances.iter().enumerate() {
         let Some(def) = &info.def else { continue };
@@ -339,7 +339,7 @@ impl WireWalker<'_, '_> {
                     src: idx(wire.src),
                     negative: wire.kind == WireKind::Negative,
                     // 遅延はワイヤを含む本体のローカル座標で決める
-                    delayed: wire.dst < wire.src,
+                    delayed: wire.is_delayed(),
                 },
             );
         }

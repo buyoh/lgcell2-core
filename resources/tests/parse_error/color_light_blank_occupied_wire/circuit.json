@@ -1,15 +1,15 @@
 {
   "wires": [
     {
-      "src": [
+      "s": [
         1,
         1
       ],
-      "dst": [
+      "d": [
         3,
         1
       ],
-      "kind": "positive"
+      "k": "p"
     }
   ],
   "components": [

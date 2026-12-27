@@ -1,0 +1,3 @@
+{
+  "wires": [{ "s": [0, 0], "d": [0, 0], "k": "p", "expect_delayed": true }]
+}

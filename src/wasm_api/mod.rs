@@ -1,3 +1,4 @@
+mod coord;
 mod error;
 mod legacy;
 mod number;

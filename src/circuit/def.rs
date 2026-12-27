@@ -3,8 +3,8 @@ use std::collections::HashSet;
 use crate::base::CircuitError;
 use crate::circuit::component_check::{check_display_footprints, check_input_targets};
 use crate::circuit::{
-    Button, CellColor3Light, CellLight, CircuitBody, ExpandedSize, ExpansionLimits, PortColumn,
-    Pos, RandomInput,
+    Button, CellColor3Light, CellLight, CircuitBody, Clock, ExpandedSize, ExpansionLimits,
+    PortColumn, Pos, RandomInput,
 };
 
 /// 定義の中の UI コンポーネント（定義のローカル座標）。インスタンスごとに実体化する。
@@ -12,12 +12,13 @@ use crate::circuit::{
 pub struct DefComponents {
     pub buttons: Vec<Button>,
     pub random_inputs: Vec<RandomInput>,
+    pub clocks: Vec<Clock>,
     pub lights: Vec<CellLight>,
     pub color_lights: Vec<CellColor3Light>,
 }
 
 impl DefComponents {
-    /// 本体のセルである必要があるマス（ボタン・rand_in・cell_light の target、cell_color3_light の 3 端子。
+    /// 本体のセルである必要があるマス（ボタン・rand_in・clock・cell_light の target、cell_color3_light の 3 端子。
     /// cell_color3_light の右下は含まない）。パーサはこれを本体のセルに加え、`with_components` は検証する。
     pub fn cells(&self) -> impl Iterator<Item = Pos> + '_ {
         self.input_targets()
@@ -29,18 +30,20 @@ impl DefComponents {
             )
     }
 
-    /// 外部駆動セルになる target（ボタン・rand_in）。
+    /// 外部駆動セルになる target（ボタン・rand_in・clock）。
     pub fn input_targets(&self) -> impl Iterator<Item = Pos> + '_ {
         self.buttons
             .iter()
             .map(Button::target)
             .chain(self.random_inputs.iter().map(RandomInput::target))
+            .chain(self.clocks.iter().map(Clock::target))
     }
 
     /// UI コンポーネントが 1 つもないか。
     pub fn is_empty(&self) -> bool {
         self.buttons.is_empty()
             && self.random_inputs.is_empty()
+            && self.clocks.is_empty()
             && self.lights.is_empty()
             && self.color_lights.is_empty()
     }
@@ -50,7 +53,7 @@ impl DefComponents {
 ///
 /// 構築時に、定義ポートの制約・帯制約・展開サイズの上限（`ExpansionLimits::DEFAULT`）を検証する。
 ///
-/// UI コンポーネント（ボタン・rand_in・cell_light・cell_color3_light）は `with_components` で足す。インスタンスごとに実体化され、
+/// UI コンポーネント（ボタン・rand_in・clock・cell_light・cell_color3_light）は `with_components` で足す。インスタンスごとに実体化され、
 /// 外部からは（インスタンスパス, 定義のローカル座標）で指す（docs-ai/done-task/ui-components/sub-circuit-placement.md）。
 #[derive(Debug)]
 pub struct SubCircuitDef {
@@ -152,7 +155,7 @@ impl SubCircuitDef {
     ///
     /// 検証（順に。最初の違反を返す）:
     /// 1. 全コンポーネントのセルが本体のセル（`ComponentTargetNotFound`）
-    /// 2. ボタン・rand_in が定義ポートにない（`ButtonOnDefPort` / `RandomInputOnDefPort`）。
+    /// 2. ボタン・rand_in・clock が定義ポートにない（`ButtonOnDefPort` / `RandomInputOnDefPort` / `ClockOnDefPort`）。
     ///    入力ポートは親側のセルと、出力ポートは親のモジュールの出力ポートと同じ展開セルなので、二重に駆動される。
     ///    cell_light・cell_color3_light は値を読むだけなので、ポートにも置ける
     /// 3. ルートの `Circuit::from_parts` と同じ入力の制約（入力ワイヤ・重複・モジュールの出力ポート）
@@ -170,6 +173,7 @@ impl SubCircuitDef {
         let DefComponents {
             buttons,
             random_inputs,
+            clocks,
             lights,
             color_lights,
         } = &components;
@@ -184,6 +188,9 @@ impl SubCircuitDef {
         }
         if let Some(random) = random_inputs.iter().find(|r| on_port(r.target())) {
             return Err(CircuitError::RandomInputOnDefPort(random.target()));
+        }
+        if let Some(clock) = clocks.iter().find(|c| on_port(c.target())) {
+            return Err(CircuitError::ClockOnDefPort(clock.target()));
         }
         check_input_targets(&self.body, components.input_targets())?;
         let mut light_targets: HashSet<Pos> = HashSet::new();
@@ -213,7 +220,7 @@ impl SubCircuitDef {
         &self.name
     }
 
-    /// 定義の中の外部駆動セルになる target（ボタン・rand_in。定義のローカル座標）。
+    /// 定義の中の外部駆動セルになる target（ボタン・rand_in・clock。定義のローカル座標）。
     pub fn input_targets(&self) -> impl Iterator<Item = Pos> + '_ {
         self.components.input_targets()
     }
@@ -226,6 +233,11 @@ impl SubCircuitDef {
     /// 定義の中の rand_in（定義のローカル座標）。
     pub fn random_inputs(&self) -> &[RandomInput] {
         &self.components.random_inputs
+    }
+
+    /// 定義の中の clock（定義のローカル座標）。
+    pub fn clocks(&self) -> &[Clock] {
+        &self.components.clocks
     }
 
     /// 定義の中の cell_light（定義のローカル座標）。

@@ -1,0 +1,3 @@
+{"type":"header","format":1,"ticks":4,"seed":0,"cells":[{"instance":"","target":[0,0]},{"instance":"","target":[1,0]},{"instance":"","target":[4,0]}]}
+{"type":"tick","tick":3,"values":[0,0,1]}
+{"type":"summary","ticks":4,"passed":true,"tester_mismatches":0,"expect_mismatches":0}

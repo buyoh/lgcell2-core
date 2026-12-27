@@ -1,7 +1,7 @@
 {
   "wires": [
-    { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
-    { "src": [0, 0], "dst": [3, 0], "kind": "positive" }
+    { "s": [0, 0], "d": [1, 0], "k": "p" },
+    { "s": [0, 0], "d": [3, 0], "k": "p" }
   ],
   "modules": [
     { "def": "inverter", "in": [[1, 0]], "out": [[2, 0]] },
@@ -9,7 +9,7 @@
   ],
   "defs": {
     "inverter": {
-      "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+      "wires": [{ "s": [0, 0], "d": [1, 0], "k": "n" }],
       "in": [[0, 0]],
       "out": [[1, 0]],
       "modules": []

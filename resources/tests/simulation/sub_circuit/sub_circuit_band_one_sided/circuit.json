@@ -1,13 +1,13 @@
 {
-  "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+  "wires": [{ "s": [0, 0], "d": [1, 0], "k": "n" }],
   "defs": {
     "no_input": {
-      "wires": [{ "src": [-10, 0], "dst": [-9, 5], "kind": "negative" }],
+      "wires": [{ "s": [-10, 0], "d": [-9, 5], "k": "n" }],
       "in": [],
       "out": [[0, 0]]
     },
     "no_output": {
-      "wires": [{ "src": [0, 0], "dst": [100, -3], "kind": "positive" }],
+      "wires": [{ "s": [0, 0], "d": [100, -3], "k": "p" }],
       "in": [[0, 0]],
       "out": []
     }

@@ -1,4 +1,4 @@
 {
-  "error_contains": "unknown variant `invalid`, expected `positive` or `negative`",
+  "error_contains": "unknown variant `invalid`, expected `p` or `n`",
   "code": "json"
 }

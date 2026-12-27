@@ -61,11 +61,15 @@ fn component(json: ConsoleComponentJson) -> ConsoleComponent {
             label,
             target,
             instance,
+            light,
         } => (
             pos,
             size,
             label,
-            ConsoleComponentKind::Button(cell_ref(instance, target)),
+            ConsoleComponentKind::Button {
+                button: cell_ref(instance, target),
+                light: light.map(|light| cell_ref(light.instance, light.target)),
+            },
         ),
         ConsoleComponentJson::Light {
             pos,

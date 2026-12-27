@@ -21,6 +21,17 @@ pub enum CircuitError {
         dst: crate::base::Pos,
     },
 
+    /// ワイヤの遅延の宣言（回路 JSON の `expect_delayed`）が、座標で決まる遅延と違う。
+    #[error(
+        "wire is {} by coordinates but declared \"expect_delayed\": {declared}: src={src}, dst={dst}",
+        if *.declared { "not delayed" } else { "delayed" }
+    )]
+    WireDelayMismatch {
+        src: crate::base::Pos,
+        dst: crate::base::Pos,
+        declared: bool,
+    },
+
     #[error("input target {0} must not have incoming wires")]
     InputTargetHasIncomingWires(crate::base::Pos),
 
@@ -187,6 +198,10 @@ pub enum CircuitError {
     #[error("rand_in {0} must not be on a definition port")]
     RandomInputOnDefPort(crate::base::Pos),
 
+    /// 定義の中の clock が、定義の入力ポート・出力ポートのセルにある。
+    #[error("clock {0} must not be on a definition port")]
+    ClockOnDefPort(crate::base::Pos),
+
     /// cell_color3_light の左上の x または y が `i32::MAX`（右・下のマスの座標が作れない）。
     #[error("cell_color3_light at {0} is out of range: its right and bottom cells must fit in i32")]
     ColorLightOutOfRange(crate::base::Pos),
@@ -236,6 +251,18 @@ pub enum CircuitError {
         in_instance(.instance)
     )]
     ConsoleTargetNotLight {
+        console: String,
+        index: usize,
+        instance: String,
+        pos: crate::base::Pos,
+    },
+
+    /// コンソールのボタンの `light` の参照先が、回路のライト（cell_light・cell_color3_light の左上）でない。
+    #[error(
+        "console {console:?} button #{index} light target {pos} is not a cell_light or cell_color3_light{}",
+        in_instance(.instance)
+    )]
+    ConsoleButtonLightNotLight {
         console: String,
         index: usize,
         instance: String,
@@ -296,6 +323,8 @@ pub enum InstanceReferrer {
     ConsoleButton { console: String, index: usize },
     /// コンソールの light。
     ConsoleLight { console: String, index: usize },
+    /// コンソールの button の `light`。
+    ConsoleButtonLight { console: String, index: usize },
 }
 
 impl std::fmt::Display for InstanceReferrer {
@@ -307,6 +336,9 @@ impl std::fmt::Display for InstanceReferrer {
             }
             InstanceReferrer::ConsoleLight { console, index } => {
                 write!(f, "console {console:?} light #{index}")
+            }
+            InstanceReferrer::ConsoleButtonLight { console, index } => {
+                write!(f, "console {console:?} button #{index} light")
             }
         }
     }
@@ -427,6 +459,75 @@ impl From<serde_json::Error> for ParseError {
     }
 }
 
+/// シナリオ（`scenario`）の読み込みと、回路に対する参照の解決のエラー。
+///
+/// location はシナリオ JSON の中の場所（`events[3]`、`expect[1]`、`observe.cells[0]`。元の配列の添字）。
+/// pos はインスタンスの定義のローカル座標（instance が空ならルートの座標）。
+#[derive(Debug, thiserror::Error)]
+pub enum ScenarioError {
+    /// JSON の構文・型の誤り、未知のフィールド、必須フィールドの欠落。
+    #[error("invalid scenario: {0}")]
+    Json(serde_json::Error),
+
+    /// ボタンの参照の書き方（`target` と `console`・`index` の組み合わせ）の誤り。
+    #[error("{location}: invalid button reference: {reason}")]
+    InvalidRef {
+        location: String,
+        reason: &'static str,
+    },
+
+    /// 操作・期待値の tick が、実行する tick の範囲の外。
+    #[error("{location}: tick {tick} is out of range (ticks is {ticks})")]
+    TickOutOfRange {
+        location: String,
+        tick: u64,
+        ticks: u64,
+    },
+
+    #[error("{location}: unknown instance path: {path:?}")]
+    UnknownInstance { location: String, path: String },
+
+    #[error("{location}: cell {pos} does not exist{}", in_instance(.instance))]
+    UnknownCell {
+        location: String,
+        instance: String,
+        pos: crate::base::Pos,
+    },
+
+    #[error("{location}: {pos} is not a button{}", in_instance(.instance))]
+    NotButton {
+        location: String,
+        instance: String,
+        pos: crate::base::Pos,
+    },
+
+    /// コンソールの部品が `button` でない。セルを指していないので `NotButton` と分ける（コードは同じ）。
+    #[error("{location}: console {name:?} component #{index} is not a button")]
+    ConsoleComponentNotButton {
+        location: String,
+        name: String,
+        index: usize,
+    },
+
+    #[error(
+        "{location}: {pos} is not the target of an input component{}",
+        in_instance(.instance)
+    )]
+    NotInput {
+        location: String,
+        instance: String,
+        pos: crate::base::Pos,
+    },
+
+    /// 名前のコンソールがないか、部品の添字が範囲の外。
+    #[error("{location}: console {name:?} component #{index} does not exist")]
+    UnknownConsole {
+        location: String,
+        name: String,
+        index: usize,
+    },
+}
+
 /// Errors that occur during simulation execution.
 #[derive(Debug, thiserror::Error)]
 pub enum SimulationError {
@@ -452,9 +553,22 @@ pub enum SimulationError {
         pos: crate::base::Pos,
     },
 
-    /// 外部（WASM API）から渡された座標が、32 ビット整数の組でない。
-    /// どのセルの座標にもならないので `Pos` では持てず、渡された値を文字列で持つ。
-    #[error("invalid coordinate: ({x}, {y}) (x and y must be 32-bit integers)")]
+    /// インスタンスパスとローカル座標が指すセルが、入力コンポーネント（generator・ボタン・rand_in・clock）の
+    /// target でない。
+    #[error("no input component at {pos} in instance {instance:?}")]
+    NotInputTarget {
+        instance: String,
+        pos: crate::base::Pos,
+    },
+
+    /// 経過時間を進める量（WASM の `advanceTime` のミリ秒）が、有限の 0 以上の数でないか、大きすぎる。
+    /// ms は渡された値の表示（`f64` は `Eq` を持たないため文字列で持つ）。
+    #[error("invalid time advance: {ms} ms (must be a finite non-negative number)")]
+    InvalidTimeAdvance { ms: String },
+
+    /// 座標（WASM の `setCell` などの `x` / `y`）が整数でないか、i32 の範囲外。
+    /// x / y は渡された値の表示（`Pos` で表せないため文字列で持つ）。
+    #[error("invalid coordinate: ({x}, {y}) (must be signed 32-bit integers)")]
     InvalidCoordinate { x: String, y: String },
 
     /// 外部（WASM API）から渡されたステップ数が、32 ビットの符号なし整数でない。
@@ -476,6 +590,7 @@ impl CircuitError {
             CircuitError::WireSrcNotFound(_) => "wire-src-not-found",
             CircuitError::WireDstNotFound(_) => "wire-dst-not-found",
             CircuitError::DuplicateWire { .. } => "duplicate-wire",
+            CircuitError::WireDelayMismatch { .. } => "wire-delay-mismatch",
             CircuitError::InputTargetHasIncomingWires(_) => "input-target-has-incoming-wires",
             CircuitError::DuplicateInputTarget(_) => "duplicate-input-target",
             CircuitError::EmptyGeneratorPattern(_) => "empty-generator-pattern",
@@ -508,6 +623,7 @@ impl CircuitError {
                 "unnamed-instance-with-ui-component"
             }
             CircuitError::RandomInputOnDefPort(_) => "random-input-on-def-port",
+            CircuitError::ClockOnDefPort(_) => "clock-on-def-port",
             CircuitError::ColorLightOutOfRange(_) => "color-light-out-of-range",
             CircuitError::DisplayFootprintOverlap(_) => "display-footprint-overlap",
             CircuitError::ColorLightBlankOccupied(_) => "color-light-blank-occupied",
@@ -519,6 +635,7 @@ impl CircuitError {
             CircuitError::InvalidConsoleWindowRegion { .. } => "invalid-console-window-region",
             CircuitError::ConsoleTargetNotButton { .. } => "console-target-not-button",
             CircuitError::ConsoleTargetNotLight { .. } => "console-target-not-light",
+            CircuitError::ConsoleButtonLightNotLight { .. } => "console-button-light-not-light",
             CircuitError::InvalidConsoleName(_) => "invalid-console-name",
             CircuitError::DuplicateConsoleName(_) => "duplicate-console-name",
         }
@@ -529,12 +646,12 @@ impl CircuitError {
 
 impl CircuitError {
     /// エラーに関係するセルの座標を返す（あれば）。
-    /// ワイヤのエラー（`SelfLoop` / `DuplicateWire`）は `src` を返す。
+    /// ワイヤのエラー（`SelfLoop` / `DuplicateWire` / `WireDelayMismatch`）は `src` を返す。
     pub fn pos(&self) -> Option<crate::base::Pos> {
         match self {
-            CircuitError::SelfLoop { src, .. } | CircuitError::DuplicateWire { src, .. } => {
-                Some(*src)
-            }
+            CircuitError::SelfLoop { src, .. }
+            | CircuitError::DuplicateWire { src, .. }
+            | CircuitError::WireDelayMismatch { src, .. } => Some(*src),
             CircuitError::WireSrcNotFound(pos)
             | CircuitError::WireDstNotFound(pos)
             | CircuitError::InputTargetHasIncomingWires(pos)
@@ -551,6 +668,7 @@ impl CircuitError {
             | CircuitError::ButtonOnDefPort(pos)
             | CircuitError::ComponentTargetNotFound(pos)
             | CircuitError::RandomInputOnDefPort(pos)
+            | CircuitError::ClockOnDefPort(pos)
             | CircuitError::ColorLightOutOfRange(pos)
             | CircuitError::DisplayFootprintOverlap(pos)
             | CircuitError::ColorLightBlankOccupied(pos) => Some(*pos),
@@ -565,6 +683,7 @@ impl CircuitError {
             // ルートならルートの座標。インスタンスのローカル座標はルートの座標として扱われてしまうので返さない
             CircuitError::ConsoleTargetNotButton { instance, pos, .. }
             | CircuitError::ConsoleTargetNotLight { instance, pos, .. }
+            | CircuitError::ConsoleButtonLightNotLight { instance, pos, .. }
             | CircuitError::EmptyTesterPattern { instance, pos } => {
                 instance.is_empty().then_some(*pos)
             }
@@ -595,11 +714,13 @@ impl CircuitError {
             | CircuitError::ConsoleComponentOutOfViewport { index, .. }
             | CircuitError::InvalidConsoleWindowRegion { index, .. }
             | CircuitError::ConsoleTargetNotButton { index, .. }
-            | CircuitError::ConsoleTargetNotLight { index, .. } => Some(*index),
+            | CircuitError::ConsoleTargetNotLight { index, .. }
+            | CircuitError::ConsoleButtonLightNotLight { index, .. } => Some(*index),
             CircuitError::InstanceNotFound {
                 referrer:
                     InstanceReferrer::ConsoleButton { index, .. }
-                    | InstanceReferrer::ConsoleLight { index, .. },
+                    | InstanceReferrer::ConsoleLight { index, .. }
+                    | InstanceReferrer::ConsoleButtonLight { index, .. },
                 ..
             } => Some(*index),
             _ => None,
@@ -617,11 +738,13 @@ impl CircuitError {
             | CircuitError::InvalidConsoleWindowRegion { console, .. }
             | CircuitError::ConsoleTargetNotButton { console, .. }
             | CircuitError::ConsoleTargetNotLight { console, .. }
+            | CircuitError::ConsoleButtonLightNotLight { console, .. }
             | CircuitError::DuplicateConsoleName(console) => Some(console),
             CircuitError::InstanceNotFound {
                 referrer:
                     InstanceReferrer::ConsoleButton { console, .. }
-                    | InstanceReferrer::ConsoleLight { console, .. },
+                    | InstanceReferrer::ConsoleLight { console, .. }
+                    | InstanceReferrer::ConsoleButtonLight { console, .. },
                 ..
             } => Some(console),
             _ => None,
@@ -665,6 +788,54 @@ impl ParseError {
     }
 }
 
+impl ScenarioError {
+    /// 安定したエラーコードを返す。
+    pub fn code(&self) -> &'static str {
+        match self {
+            ScenarioError::Json(_) => "scenario-json",
+            ScenarioError::InvalidRef { .. } => "scenario-invalid-ref",
+            ScenarioError::TickOutOfRange { .. } => "scenario-tick-out-of-range",
+            ScenarioError::UnknownInstance { .. } => "scenario-unknown-instance",
+            ScenarioError::UnknownCell { .. } => "scenario-unknown-cell",
+            ScenarioError::NotButton { .. } | ScenarioError::ConsoleComponentNotButton { .. } => {
+                "scenario-not-button"
+            }
+            ScenarioError::NotInput { .. } => "scenario-not-input",
+            ScenarioError::UnknownConsole { .. } => "scenario-unknown-console",
+        }
+    }
+
+    /// シナリオ JSON の中の場所（JSON のエラーは行・列で示すので持たない）。
+    pub fn location(&self) -> Option<&str> {
+        match self {
+            ScenarioError::Json(_) => None,
+            ScenarioError::InvalidRef { location, .. }
+            | ScenarioError::TickOutOfRange { location, .. }
+            | ScenarioError::UnknownInstance { location, .. }
+            | ScenarioError::UnknownCell { location, .. }
+            | ScenarioError::NotButton { location, .. }
+            | ScenarioError::ConsoleComponentNotButton { location, .. }
+            | ScenarioError::NotInput { location, .. }
+            | ScenarioError::UnknownConsole { location, .. } => Some(location),
+        }
+    }
+
+    /// エラーに関係するルートのセル。インスタンスのローカル座標は、ルートの座標として扱われてしまうので返さない。
+    pub fn pos(&self) -> Option<crate::base::Pos> {
+        match self {
+            ScenarioError::UnknownCell { instance, pos, .. }
+            | ScenarioError::NotButton { instance, pos, .. }
+            | ScenarioError::NotInput { instance, pos, .. } => instance.is_empty().then_some(*pos),
+            ScenarioError::Json(_)
+            | ScenarioError::InvalidRef { .. }
+            | ScenarioError::TickOutOfRange { .. }
+            | ScenarioError::UnknownInstance { .. }
+            | ScenarioError::ConsoleComponentNotButton { .. }
+            | ScenarioError::UnknownConsole { .. } => None,
+        }
+    }
+}
+
 impl SimulationError {
     /// 安定したエラーコードを返す。
     pub fn code(&self) -> &'static str {
@@ -674,6 +845,8 @@ impl SimulationError {
             SimulationError::OutputLimitExceeded { .. } => "output-limit-exceeded",
             SimulationError::UnknownInstance(_) => "unknown-instance",
             SimulationError::NotInteractiveInput { .. } => "not-interactive-input",
+            SimulationError::NotInputTarget { .. } => "not-input-target",
+            SimulationError::InvalidTimeAdvance { .. } => "invalid-time-advance",
             SimulationError::InvalidCoordinate { .. } => "invalid-coordinate",
             SimulationError::InvalidMaxSteps(_) => "invalid-max-steps",
         }

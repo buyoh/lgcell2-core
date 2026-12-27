@@ -1,5 +1,5 @@
 {
-  "wires": [{ "src": [6, 0], "dst": [5, 0], "kind": "positive" }],
+  "wires": [{ "s": [6, 0], "d": [5, 0], "k": "p" }],
   "components": [
     { "type": "generator", "target": [0, 0], "pattern": "1100", "loop": true },
     { "type": "tester", "target": [2, 0], "expected": "0011", "loop": true },
@@ -15,7 +15,7 @@
   ],
   "defs": {
     "inverter": {
-      "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }],
+      "wires": [{ "s": [0, 0], "d": [1, 0], "k": "n" }],
       "in": [[0, 0]],
       "out": [[1, 0]]
     }

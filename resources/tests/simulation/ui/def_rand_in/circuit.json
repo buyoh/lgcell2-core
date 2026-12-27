@@ -33,48 +33,48 @@
     "noise": {
       "wires": [
         {
-          "src": [
+          "s": [
             1,
             0
           ],
-          "dst": [
+          "d": [
             2,
             0
           ],
-          "kind": "positive"
+          "k": "p"
         },
         {
-          "src": [
+          "s": [
             1,
             0
           ],
-          "dst": [
+          "d": [
             2,
             1
           ],
-          "kind": "negative"
+          "k": "n"
         },
         {
-          "src": [
+          "s": [
             2,
             0
           ],
-          "dst": [
+          "d": [
             3,
             0
           ],
-          "kind": "positive"
+          "k": "p"
         },
         {
-          "src": [
+          "s": [
             2,
             1
           ],
-          "dst": [
+          "d": [
             3,
             0
           ],
-          "kind": "positive"
+          "k": "p"
         }
       ],
       "in": [

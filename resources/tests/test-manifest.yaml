@@ -3,6 +3,14 @@ tests:
     type: simulation
     path: simulation/example/half_adder
     comment: "半加算器の真理値表テスト"
+  - name: calculator
+    type: simulation
+    path: simulation/example/calculator
+    comment: "8 桁の整数電卓（tools/samples/calculator.py で生成）"
+  - name: life_game
+    type: simulation
+    path: simulation/example/life_game
+    comment: "16×16 トーラスのライフゲーム（tools/samples/life.py で生成）"
   - name: generator_pattern
     type: simulation
     path: simulation/generator/generator_pattern
@@ -567,6 +575,67 @@ tests:
     path: parse_error/def_rand_in_outside_band
     comment: "定義の中の rand_in が出力ポートより後ろ（帯制約）"
 
+  # === clock（docs-ai/done-task/clock-input） ===
+  - name: ui_clock_intervals
+    type: simulation
+    path: simulation/ui/clock_intervals
+    comment: "8 種類の間隔の clock。tick_duration_ms ごとのパターン、最速（毎 tick 反転）、時間を進めない場合"
+
+  - name: ui_def_clock
+    type: simulation
+    path: simulation/ui/def_clock
+    comment: "定義の中の clock は、インスタンスによらずルートの同じ間隔の clock と同じ値"
+
+  - name: validation_clock_incoming
+    type: parse_error
+    path: parse_error/clock_incoming
+    comment: "clock のセルに入力ワイヤがある"
+
+  - name: validation_clock_generator_duplicate_target
+    type: parse_error
+    path: parse_error/clock_generator_duplicate_target
+    comment: "clock と generator が同じセル"
+
+  - name: validation_clock_module_output
+    type: parse_error
+    path: parse_error/clock_module_output
+    comment: "clock がモジュールの出力ポートにある"
+
+  - name: validation_clock_instance
+    type: parse_error
+    path: parse_error/clock_instance
+    comment: "clock の instance は拒否する"
+
+  - name: validation_clock_invalid_interval
+    type: parse_error
+    path: parse_error/clock_invalid_interval
+    comment: "clock の interval が 8 種類以外"
+
+  - name: validation_clock_interval_number
+    type: parse_error
+    path: parse_error/clock_interval_number
+    comment: "clock の interval が数値（文字列だけ受け付ける）"
+
+  - name: validation_clock_missing_interval
+    type: parse_error
+    path: parse_error/clock_missing_interval
+    comment: "clock の interval がない"
+
+  - name: validation_def_clock_on_def_port
+    type: parse_error
+    path: parse_error/def_clock_on_def_port
+    comment: "定義の中の clock が定義ポートにある"
+
+  - name: validation_def_clock_unnamed_module
+    type: parse_error
+    path: parse_error/def_clock_unnamed_module
+    comment: "clock を持つ定義のモジュールに名前がない"
+
+  - name: validation_def_clock_outside_band
+    type: parse_error
+    path: parse_error/def_clock_outside_band
+    comment: "定義の中の clock が出力ポートより後ろ（帯制約）"
+
   - name: validation_color_light_duplicate_target
     type: parse_error
     path: parse_error/color_light_duplicate_target
@@ -662,6 +731,11 @@ tests:
     type: simulation
     path: simulation/console/console_instance_refs
     comment: "インスタンスの中のボタン・cell_light（定義ポートを含む）・cell_color3_light を指すコンソールを受け付ける。定義の consoles は無視する"
+
+  - name: console_button_light
+    type: simulation
+    path: simulation/console/console_button_light
+    comment: "コンソールボタンの light（ルートとインスタンスのライト）を受け付け、結果に影響しない"
 
   - name: console_edge_tolerance
     type: simulation
@@ -828,6 +902,21 @@ tests:
     path: parse_error/console_light_color3_not_origin
     comment: "コンソールライトは cell_color3_light を左上でだけ指せる（G 端子は指せない）"
 
+  - name: validation_console_button_light_not_light
+    type: parse_error
+    path: parse_error/console_button_light_not_light
+    comment: "コンソールボタンの light が、ライトでないセル（ボタン）を指す"
+
+  - name: validation_console_button_light_color3_not_origin
+    type: parse_error
+    path: parse_error/console_button_light_color3_not_origin
+    comment: "コンソールボタンの light は cell_color3_light を左上でだけ指せる（G 端子は指せない）"
+
+  - name: validation_console_button_light_instance_not_found
+    type: parse_error
+    path: parse_error/console_button_light_instance_not_found
+    comment: "コンソールボタンの light が、存在しないインスタンスを指す"
+
   - name: validation_console_geometry_before_refs
     type: parse_error
     path: parse_error/console_geometry_before_refs
@@ -842,3 +931,216 @@ tests:
     type: parse_error
     path: parse_error/console_instance_trailing_slash
     comment: "末尾が区切りのパス（a/）は a を指さない"
+
+  # === 回路 JSON のスキーマ ===
+  - name: all_fields
+    type: simulation
+    path: simulation/schema/all_fields
+    comment: "すべてのフィールドを書いた回路（未知のフィールドの検出の表と DTO の照合）"
+
+  # === 遅延の宣言（expect_delayed） ===
+  - name: validation_wire_delay_declared_false
+    type: parse_error
+    path: parse_error/wire_delay_declared_false
+    comment: "即時と宣言したワイヤが、座標では遅延する"
+
+  - name: validation_wire_delay_declared_true
+    type: parse_error
+    path: parse_error/wire_delay_declared_true
+    comment: "遅延すると宣言したワイヤが、座標では即時"
+
+  - name: validation_self_loop_declared_delayed
+    type: parse_error
+    path: parse_error/self_loop_declared_delayed
+    comment: "遅延を宣言した self-loop は、宣言の食い違いではなく self-loop と報告する"
+
+  - name: validation_wire_delay_in_def
+    type: parse_error
+    path: parse_error/wire_delay_in_def
+    comment: "定義の中の遅延の宣言の食い違い（使われていない定義も検証する）"
+
+  # === 定義の中のセル・入力の操作 ===
+  - name: def_button_events
+    type: simulation
+    path: simulation/ui/def_button_events
+    comment: "events で定義の中のボタンをインスタンスごとに操作できる"
+
+  - name: def_rand_in_forced
+    type: simulation
+    path: simulation/ui/def_rand_in_forced
+    comment: "定義の中の rand_in を force でインスタンスごとに固定できる"
+
+  - name: initial_instance_cell
+    type: simulation
+    path: simulation/sub_circuit/initial_instance_cell
+    comment: "initial / expected のキーで、定義の中の順序回路の初期状態を与えて確かめる"
+
+  # === シナリオの出力とエラー ===
+  - name: scenario_calculator_keys
+    type: scenario
+    path: scenario/calculator_keys
+    circuit: simulation/example/calculator
+    comment: "電卓のキーをコンソールから打ち、打つたびの表示を検証する（tools/samples/scenario.py で生成）"
+
+  - name: scenario_life_glider
+    type: scenario
+    path: scenario/life_glider
+    circuit: simulation/example/life_game
+    comment: "ライフゲームをコンソールから操作し、盤面の変化だけを出力する（tools/samples/scenario.py で生成）"
+
+  - name: scenario_button_press
+    type: scenario
+    path: scenario/button_press
+    comment: "press / release / set_button の、ボタンの種類ごとの挙動と changes の出力"
+
+  - name: scenario_console_button
+    type: scenario
+    path: scenario/console_button
+    comment: "コンソールの部品の index で指した操作が、参照先のボタン（インスタンスの中を含む）に届く"
+
+  - name: scenario_observe_changes
+    type: scenario
+    path: scenario/observe_modes/changes
+    circuit: scenario/observe_modes
+    comment: "observe の既定はルートの全セルの changes。変化のない tick は出さない"
+
+  - name: scenario_observe_all
+    type: scenario
+    path: scenario/observe_modes/all
+    circuit: scenario/observe_modes
+    comment: "all は毎 tick 全部の値。セルはセレクタの順で、重複は最初だけ、空の領域は 0 個"
+
+  - name: scenario_observe_final
+    type: scenario
+    path: scenario/observe_modes/final
+    circuit: scenario/observe_modes
+    comment: "final は最後の tick の値だけ（initial は出さない）"
+
+  - name: scenario_observe_none
+    type: scenario
+    path: scenario/observe_modes/none
+    circuit: scenario/observe_modes
+    comment: "none は値を出さないが、不一致は出す"
+
+  - name: scenario_observe_zero_ticks
+    type: scenario
+    path: scenario/observe_modes/zero_ticks
+    circuit: scenario/observe_modes
+    comment: "ticks が 0 なら、tick 0 の set_cell の後の初期状態を出して検証する（force は効く tick がない）"
+
+  - name: scenario_initial_set_cell
+    type: scenario
+    path: scenario/initial_set_cell
+    comment: "initial は tick 0 の set_cell を反映し、press は反映しない。generator のセルは tick 0 で generator の値に戻る"
+
+  - name: scenario_force_clock
+    type: scenario
+    path: scenario/force_clock
+    comment: "clock を force で固定しても経過時間は進み、解除するとそのときの clock の値に戻る"
+
+  - name: scenario_mismatch
+    type: scenario
+    path: scenario/mismatch
+    comment: "同じ tick では値、tester、expect の順。tick を省略した expect は最後の tick"
+
+  - name: scenario_error_tick_out_of_range
+    type: scenario
+    path: scenario/error/tick_out_of_range
+    circuit: scenario/error
+    comment: "ticks 以上の tick のイベントは効かないので拒否する"
+
+  - name: scenario_error_expect_tick_out_of_range
+    type: scenario
+    path: scenario/error/expect_tick_out_of_range
+    circuit: scenario/error
+    comment: "ticks が 0 のとき、期待値に tick は書けない"
+
+  - name: scenario_error_not_button
+    type: scenario
+    path: scenario/error/not_button
+    circuit: scenario/error
+    comment: "generator は押せない"
+
+  - name: scenario_error_console_not_button
+    type: scenario
+    path: scenario/error/console_not_button
+    circuit: scenario/error
+    comment: "ボタンでないコンソール部品は押せない"
+
+  - name: scenario_error_not_input
+    type: scenario
+    path: scenario/error/not_input
+    circuit: scenario/error
+    comment: "force できるのは入力コンポーネントの target だけ"
+
+  - name: scenario_error_unknown_console
+    type: scenario
+    path: scenario/error/unknown_console
+    circuit: scenario/error
+    comment: "コンソール名は大文字と小文字を区別する"
+
+  - name: scenario_error_unknown_console_index
+    type: scenario
+    path: scenario/error/unknown_console_index
+    circuit: scenario/error
+    comment: "index が部品の数以上"
+
+  - name: scenario_error_unknown_cell
+    type: scenario
+    path: scenario/error/unknown_cell
+    circuit: scenario/error
+    comment: "観測するセルがない"
+
+  - name: scenario_error_unknown_instance
+    type: scenario
+    path: scenario/error/unknown_instance
+    circuit: scenario/error
+    comment: "インスタンスパスがどのインスタンスも指さない"
+
+  - name: scenario_error_invalid_ref
+    type: scenario
+    path: scenario/error/invalid_ref
+    circuit: scenario/error
+    comment: "回路のボタンとコンソールの部品を同時に指せない"
+
+  - name: scenario_error_invalid_ref_empty
+    type: scenario
+    path: scenario/error/invalid_ref_empty
+    circuit: scenario/error
+    comment: "ボタンの参照がない"
+
+  - name: scenario_error_invalid_ref_console_only
+    type: scenario
+    path: scenario/error/invalid_ref_console_only
+    circuit: scenario/error
+    comment: "console には index が必要"
+
+  - name: scenario_error_invalid_ref_index_only
+    type: scenario
+    path: scenario/error/invalid_ref_index_only
+    circuit: scenario/error
+    comment: "index には console が必要"
+
+  - name: scenario_error_invalid_ref_console_and_instance
+    type: scenario
+    path: scenario/error/invalid_ref_console_and_instance
+    circuit: scenario/error
+    comment: "コンソールはルートにだけあるので、instance とは併用できない"
+
+  - name: scenario_error_first_written
+    type: scenario
+    path: scenario/error/first_written
+    circuit: scenario/error
+    comment: "誤りが複数あれば、tick の順ではなく書かれた順で最初のものを報告する"
+
+  - name: scenario_error_unknown_field
+    type: scenario
+    path: scenario/error/unknown_field
+    circuit: scenario/error
+    comment: "未知のフィールドはエラー"
+
+  - name: scenario_error_force_without_value
+    type: scenario
+    path: scenario/error/force_without_value
+    circuit: scenario/error
+    comment: "force の value の書き忘れを解除（null）として受け付けない"

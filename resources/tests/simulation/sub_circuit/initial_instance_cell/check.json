@@ -1,0 +1,15 @@
+{
+  "ticks": 4,
+  "cases": [
+    {
+      "name": "latch_a_starts_set",
+      "initial": { "a:3,0": true },
+      "expected": { "5,0": true, "5,1": false, "a:2,0": true, "b:1:2,0": false }
+    },
+    {
+      "name": "instance_name_with_colon",
+      "initial": { "b:1:3,0": true },
+      "expected": { "5,0": false, "5,1": true }
+    }
+  ]
+}

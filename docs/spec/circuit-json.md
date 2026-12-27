@@ -4,11 +4,11 @@
 
 ## 概要
 
-回路 JSON（スキーマ v2）は、ワイヤ・コンポーネント（generator / tester / ボタン / rand_in / cell_light / cell_color3_light）・モジュール・定義と、省略可能なコンソール（GUI 向けの操作画面）で構成されます。WASM の型付きコンストラクタ（`new WasmSimulator(input)`）も、同じ形の JS オブジェクトを受け取ります（[wasm-api.md](wasm-api.md)）。
+回路 JSON（スキーマ v2）は、ワイヤ・コンポーネント（generator / tester / ボタン / rand_in / clock / cell_light / cell_color3_light）・モジュール・定義と、省略可能なコンソール（GUI 向けの操作画面）で構成されます。WASM の型付きコンストラクタ（`new WasmSimulator(input)`）も、同じ形の JS オブジェクトを受け取ります（[wasm-api.md](wasm-api.md)）。
 
 セルは明示的に定義しません。次の座標から自動的に登録されます。
 
-- ワイヤの端点（`src` / `dst`）
+- ワイヤの端点（`s` / `d`）
 - コンポーネントの `target`（tester の `instance` を指定したものを除く。cell_color3_light は 3 つの端子）
 - モジュールのポート（`modules[].in` / `out`）
 - 定義の中では、定義のポート（`defs.<name>.in` / `out`）と、定義の中のコンポーネントの `target`（cell_color3_light は 3 つの端子）
@@ -23,9 +23,10 @@
 | 定義を親回路に配置したもの | **モジュール**（インスタンス） | `modules[]` | `ModuleInstance` |
 | 定義側のポート（定義のローカル座標） | **定義ポート** | `defs.<name>.in` / `out` | `SubCircuitDef::input()` / `output()` |
 | 親側のポート（親回路の座標） | **モジュールポート** | `modules[].in` / `out` | `ModuleInstance::input()` / `output()` |
-| generator / tester / ボタン / rand_in / cell_light / cell_color3_light | **コンポーネント** | `components[]` | `Input` / `Output` |
+| generator / tester / ボタン / rand_in / clock / cell_light / cell_color3_light | **コンポーネント** | `components[]` | `Input` / `Output` |
 | toggle_btn / pulse_btn / push_btn | **ボタン**（UI コンポーネント） | `components[]`、`defs.<name>.components[]` | `Input::Button` |
 | rand_in | **ランダム入力**（UI コンポーネント） | `components[]`、`defs.<name>.components[]` | `Input::Random` |
+| clock | **クロック**（UI コンポーネント） | `components[]`、`defs.<name>.components[]` | `Input::Clock` |
 | cell_light | **ライト**（UI コンポーネント） | `components[]`、`defs.<name>.components[]` | `Output::CellLight` |
 | cell_color3_light | **カラーライト**（UI コンポーネント） | `components[]`、`defs.<name>.components[]` | `Output::CellColor3Light` |
 | cell_light / cell_color3_light | **表示コンポーネント** | `components[]`、`defs.<name>.components[]` | `Output::CellLight` / `Output::CellColor3Light` |
@@ -46,18 +47,24 @@
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
 | `wires` | `Wire[]` | はい | ワイヤ定義の配列 |
-| `components` | `Component[]` | いいえ | コンポーネント（generator / tester / ボタン / rand_in / cell_light / cell_color3_light）の配列。既定値 `[]` |
+| `components` | `Component[]` | いいえ | コンポーネント（generator / tester / ボタン / rand_in / clock / cell_light / cell_color3_light）の配列。既定値 `[]` |
 | `modules` | `Module[]` | いいえ | モジュールの配列。既定値 `[]` |
 | `defs` | `{ [name: string]: Def }` | いいえ | 定義のマップ（キー: 定義名）。既定値 `{}`。キーの重複はエラー |
 | `consoles` | `Console[]` | いいえ | コンソール（[Console オブジェクト](#console-オブジェクト)）の配列。既定値 `[]`（コンソールなし）。配列の順が GUI の表示順（タブの順など）。`null` は `json` エラー |
 
 ### Wire オブジェクト
 
+ワイヤは数が多いので、フィールド名と極性の値を 1 文字にしています（`s` = source、`d` = destination、`k` = kind）。
+
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
-| `src` | `[i32, i32]` | はい | 入力元セルの座標 `[x, y]` |
-| `dst` | `[i32, i32]` | はい | 出力先セルの座標 `[x, y]` |
-| `kind` | `string` | はい | ワイヤの極性。`"positive"` または `"negative"` |
+| `s` | `[i32, i32]` | はい | 入力元セルの座標 `[x, y]` |
+| `d` | `[i32, i32]` | はい | 出力先セルの座標 `[x, y]` |
+| `k` | `string` | はい | ワイヤの極性。`"p"`（positive）または `"n"`（negative）。[k の値](#k-の値)を参照 |
+| `expect_delayed` | `bool` | いいえ | このワイヤの遅延の有無の宣言。座標で決まる遅延（`d < s` なら 1 tick 遅延。[index.md](../index.md#伝搬遅延)）と違えばエラー（`wire-delay-mismatch`）。省略すると検証しない |
+
+- `expect_delayed` は確認のための宣言で、シミュレーションの結果は変えません。即時のつもりのワイヤに `"expect_delayed": false` を書いておくと、配置を変えて逆向きになったときにエラーで分かります。帰還のワイヤには `true` を書けます
+- 遅延するワイヤの一覧は、CLI の `--inspect`（[cli.md](../cli.md#診断モード)）で得られます
 
 ### Component オブジェクト
 
@@ -100,7 +107,7 @@
 
 - tick `t` の完了時点の target の値を `expected[t]` と比較します（`loop: true` のときは `expected[t mod len]`）
 - `loop: false` で `t ≥ len` のときは検証しません
-- 検証結果は CLI の JSON 出力にも WASM の出力にも**含まれません**。ライブラリ API の `Simulator::run_with_verification` と、`resources/tests` のテストハーネスだけが使います
+- 検証は、CLI の `--verify`（[cli.md](../cli.md)）とシナリオモード（[scenario.md](scenario.md)）、ライブラリ API の `Simulator::run_with_verification`、`resources/tests` のテストハーネスが行います。それ以外の CLI の実行と WASM の出力には、検証結果は**含まれません**
 
 #### toggle_btn / pulse_btn / push_btn（ボタン）
 
@@ -123,7 +130,7 @@ GUI から操作する入力コンポーネントです。値は WASM API の `s
 
 挙動:
 
-- 既定値は `false` です。CLI（`lgcell2`）にはボタンを操作する手段がないので、常に `false` を出力します
+- 既定値は `false` です。CLI（`lgcell2`）の通常モードはボタンを操作しないので、`false` のままです。操作するには、シナリオモード（[scenario.md](scenario.md)）の `press` / `release` / `set_button` を使います
 - 設定した値は、次の tick の処理開始時に target のセルへ書き込まれます（tick の途中に設定した場合も次の tick から）。tick を挟まずに `true` → `false` と設定した場合、押下は反映されません
 - target は外部駆動セルです（generator と同じ制約）
 - 定義（`defs.<name>.components`）の中にも置けます（インスタンスごとに実体化されます）
@@ -144,8 +151,43 @@ GUI から操作する入力コンポーネントです。値は WASM API の `s
 - tick ごとに `true` / `false` を等確率（1/2）で、tick の処理開始時に target のセルへ書き込みます
 - 値は、シミュレータのシード（回路 JSON には書きません。既定値 `0`。WASM API の `setRandomSeed` で変えます。[wasm-api.md](wasm-api.md)）と、コンポーネントの位置（インスタンスパスとローカル座標）と、tick 番号だけで決まります。同じシード・同じ回路なら、何度実行しても、どの環境でも同じ値になります。rand_in を動かす・モジュールの名前を変えると値の系列が変わります。値を決めるアルゴリズムはバージョン間で変わることがあります
 - 定義の中の rand_in は、インスタンスごとに別の系列になります
-- CLI（`lgcell2`）は既定のシードで動きます
+- CLI（`lgcell2`）は既定のシードで動きます。通常モードの `--seed`（[cli.md](../cli.md)）とシナリオの `seed`（[scenario.md](scenario.md)）で変えられます。シナリオの `force` で、値を固定することもできます
 - target は外部駆動セルです（generator・ボタンと同じ制約）。`setCell` で設定した値は、次の tick の処理開始時に上書きされます
+- 定義（`defs.<name>.components`）の中にも置けます（インスタンスごとに実体化されます）。定義の `in` / `out` のセルには置けません
+
+#### clock
+
+```json
+{ "type": "clock", "target": [0, 0], "interval": "1/2" }
+```
+
+| フィールド | 型 | 必須 | 説明 |
+|---|---|---|---|
+| `type` | `string` | はい | `"clock"` |
+| `target` | `[i32, i32]` | はい | 値を書き込むセル |
+| `interval` | `string` | はい | 切り替わり（値の反転）の間隔（秒）。下の 8 種類のどれか |
+
+| `interval` | 間隔 | 1 秒あたりの切り替わり | 周期（`false` → `true` → `false`） |
+|---|---|---|---|
+| `"10"` | 10 秒 | 0.1 回 | 20 秒 |
+| `"5"` | 5 秒 | 0.2 回 | 10 秒 |
+| `"2"` | 2 秒 | 0.5 回 | 4 秒 |
+| `"1"` | 1 秒 | 1 回 | 2 秒 |
+| `"1/2"` | 0.5 秒 | 2 回 | 1 秒 |
+| `"1/10"` | 0.1 秒 | 10 回 | 0.2 秒 |
+| `"1/30"` | 約 33.3ms | 30 回 | 約 66.7ms |
+| `"1/60"` | 約 16.7ms | 60 回 | 約 33.3ms |
+
+挙動:
+
+- 値はシミュレータの**経過時間**で決まります。経過時間は tick とは別に、シミュレータを動かす側（GUI・CLI のビューモード）が実時間に合わせて進めます（WASM API の `advanceTime`。[wasm-api.md](wasm-api.md#経過時間と-clock)）。1 秒あたりの tick の数は決まっていません
+- 初期値は `false` です。経過時間が間隔の境界（間隔の整数倍）を過ぎた後の tick の処理開始時に、値を反転して target のセルへ書き込みます
+- 前の tick の開始から間隔以上の時間が経っていれば、その tick で必ず反転します。tick が間隔より遅い環境では、毎 tick 反転します（最速）。例: 1 tick に約 1/40 秒かかる環境で `"1/60"` を置くと、約 1/40 秒ごとに反転します
+- 経過時間が同じ tick の間では、反転は 1 回までです（1 回 `advanceTime` した後に何 tick 進めても、反転は 1 回）
+- 反転の回数の合計は、過ぎた境界の数を超えません（間隔より速くはなりません）。tick の時刻の小さなゆらぎで境界を 2 つ過ぎたときは、1 回分を次に時間が進んだ tick に持ち越します。時間が大きく飛んだとき（境界を 4 つ以上過ぎたとき）は、反転は 1 回だけで、残りの境界は捨てます
+- 同じ間隔の clock は、置いた場所（インスタンスの中を含む）によらず同じ値になります
+- 経過時間を進めない実行（CLI の通常モード、WASM の `simulate`）では、`false` のままです。シナリオモードでは `tick_duration_ms`（[scenario.md](scenario.md#ルート)）で進めます
+- target は外部駆動セルです（generator・ボタン・rand_in と同じ制約）。`setCell` で設定した値は、次の tick の処理開始時に上書きされます
 - 定義（`defs.<name>.components`）の中にも置けます（インスタンスごとに実体化されます）。定義の `in` / `out` のセルには置けません
 
 #### cell_light
@@ -162,7 +204,7 @@ GUI から操作する入力コンポーネントです。値は WASM API の `s
 挙動:
 
 - target のセルが `true` のとき点灯する、GUI 向けの表示の指定です。シミュレーションの結果とテスター検証には影響しません
-- `instance` は書けません（書くと `json` エラー。ボタン・rand_in・cell_color3_light も同じ）。インスタンスの中のセルを表示するには、定義の `components` に置きます
+- `instance` は書けません（書くと `json` エラー。ボタン・rand_in・clock・cell_color3_light も同じ）。インスタンスの中のセルを表示するには、定義の `components` に置きます
 
 #### cell_color3_light
 
@@ -217,7 +259,7 @@ GUI から操作する入力コンポーネントです。値は WASM API の `s
 | `in` | `[i32, i32][]` | はい | 定義の入力ポート（定義のローカル座標） |
 | `out` | `[i32, i32][]` | はい | 定義の出力ポート（定義のローカル座標） |
 | `modules` | `Module[]` | いいえ | ネストしたモジュール。既定値 `[]` |
-| `components` | `DefComponent[]` | いいえ | 定義の中の UI コンポーネント（`toggle_btn` / `pulse_btn` / `push_btn` / `rand_in` / `cell_light` / `cell_color3_light`）。既定値 `[]`。インスタンスごとに実体化される（[sub-circuit.md の「定義の中の UI コンポーネント」](sub-circuit.md#定義の中の-ui-コンポーネント)） |
+| `components` | `DefComponent[]` | いいえ | 定義の中の UI コンポーネント（`toggle_btn` / `pulse_btn` / `push_btn` / `rand_in` / `clock` / `cell_light` / `cell_color3_light`）。既定値 `[]`。インスタンスごとに実体化される（[sub-circuit.md の「定義の中の UI コンポーネント」](sub-circuit.md#定義の中の-ui-コンポーネント)） |
 
 定義は generator / tester を持てません（`components` に書くと `json` エラー）。定義の中に UI コンポーネントがあるなら、その定義を使うモジュールと、その祖先のモジュールすべてに `name` が必要です。
 
@@ -228,8 +270,8 @@ GUI 向けの操作画面（コンソール）です。グリッドとは別の�
 ```json
 {
   "wires": [
-    { "src": [0, 0], "dst": [1, 0], "kind": "negative" },
-    { "src": [1, 0], "dst": [2, 0], "kind": "positive" }
+    { "s": [0, 0], "d": [1, 0], "k": "n" },
+    { "s": [1, 0], "d": [2, 0], "k": "p" }
   ],
   "components": [
     { "type": "toggle_btn", "target": [0, 0] },
@@ -295,9 +337,16 @@ GUI 向けの操作画面（コンソール）です。グリッドとは別の�
 |---|---|---|---|
 | `target` | `[i32, i32]` | はい | 操作するボタン（`toggle_btn` / `pulse_btn` / `push_btn`）の target |
 | `instance` | `string` | いいえ | ボタンのあるインスタンスのパス（例: `"adder0/ha1"`）。省略・空文字列ならルート回路で、指定すると `target` はそのインスタンスの定義のローカル座標（tester の `instance` と同じ） |
+| `light` | `{ target: [i32, i32], instance?: string }` | いいえ | ボタンの表示に使う表示コンポーネント。指し方と制約は [light](#light) の `target`・`instance` と同じ。省略すると、操作するボタンのセルの値で表示する |
 
-- （`instance`, `target`）は回路のボタンを指します。ルートなら `components` のボタン、インスタンスならその定義の `components` のボタンです。generator・rand_in・ボタンのないセルは指せません
+- （`instance`, `target`）は回路のボタンを指します。ルートなら `components` のボタン、インスタンスならその定義の `components` のボタンです。generator・rand_in・clock・ボタンのないセルは指せません
 - 同じボタンを複数のコンソールボタンが指してよいです
+- `light` は、押したときの値ではなく回路の状態で光るボタン（選択中のモードのキーなど）に使います。表示だけに使い、操作は `target` のボタンへ伝えます。`light` の `instance` は、ボタンの `instance` を引き継ぎません（省略するとルート回路）
+
+  ```json
+  { "type": "button", "pos": [1, 4], "size": [3, 2], "instance": "panel", "target": [0, 1],
+    "light": { "instance": "panel", "target": [3, 1] } }
+  ```
 
 #### light
 
@@ -331,25 +380,25 @@ GUI 向けの操作画面（コンソール）です。グリッドとは別の�
 コアは検証と配置の提供だけを行います。GUI は一度に 1 つ（または複数）のコンソールを表示し、タイトル（ないか空なら `name`）で切り替えられるようにします。最初に表示するのは配列の先頭を推奨します（コアは既定のコンソールを定めません）。各コンソールは次の規則で描画・操作します（使う WASM API は [wasm-api.md](wasm-api.md#コンソールの描画と操作)）。
 
 1. **拡大縮小**: 表示領域の大きさを `(W, H)` とすると、倍率 `s = min(W / 幅, H / 高さ)` でビューポートを一様に拡大縮小し、中央に置きます（縦横比を保つ）
-2. **重なり**: `components` の順に描画し、後の部品を上に描きます。クリックの判定は上の部品（配列の後ろ）から行います
+2. **重なり**: `components` の順に描画し、後の部品を上に描きます。クリックは、クリックした位置を含む `button` のうち最も上（配列の後ろ）のものに届きます。`light` と `window` はクリックを受けず、下の部品へ透過します
 3. **button**:
-   - 色は、参照するボタンの target のセルの値（直近に完了した tick の値）で決めます。`true` と `false` で色を変えます
+   - 色は、`light` があれば、参照する表示コンポーネントの表示（下の light と同じ）で決めます。なければ、参照するボタンの target のセルの値（直近に完了した tick の値）で決め、`true` と `false` で色を変えます
    - 押す・離すの操作は、参照するボタンへ伝えます。種類ごとの挙動はグリッドの上のボタンと同じです（toggle: 押す度に現在の値を反転して設定、pulse: 押したとき `true` を設定、push: 押したとき `true`・離したとき `false` を設定）
-   - 値は次の tick の開始時に書き込まれるので、色が変わるのは次の tick の完了後です
+   - 値は次の tick の開始時に書き込まれるので、セルの値が変わるのは次の tick の完了後です
 4. **light**: 参照先が cell_light なら、target のセルの値が `true` のとき点灯します。cell_color3_light なら、グリッドの上と同じく 3 つの端子（R・G・B）のセルの値から色を決めます
 5. **window**: `region` の範囲のグリッド（セル・ワイヤ・UI コンポーネント）を、部品の矩形に縦横比を保って収まるよう拡大縮小し、中央に置いて描きます。1 セルの大きさは `min(幅 / 列数, 高さ / 行数)`（列数 = `max.x − min.x + 1`、行数も同様）です。ウィンドウの中での操作は定めません（表示のみ）
 
-### kind の値
+### k の値
 
 | 値 | 説明 |
 |---|---|
-| `"positive"` | 入力元の値をそのまま伝搬する |
-| `"negative"` | 入力元の値を反転して伝搬する |
+| `"p"` | positive。入力元の値をそのまま伝搬する |
+| `"n"` | negative。入力元の値を反転して伝搬する |
 
 ### 未知のフィールド
 
 - すべてのオブジェクトで、表にないフィールドは無視されます（エラーになりません）。ただし、次の「旧スキーマのフィールド」は例外です
-- **注意**: フィールド名を打ち間違えた場合も無視されます。省略可能なフィールド（`components`、`loop` など）を打ち間違えると、既定値が使われ、エラーにならないまま意図と違う動作になります
+- **注意**: フィールド名を打ち間違えた場合も無視されます。省略可能なフィールド（`components`、`loop` など）を打ち間違えると、既定値が使われ、エラーにならないまま意図と違う動作になります。CLI は未知のフィールドごとに標準エラーへ警告を出し、`--strict` を指定するとエラーにします（[cli.md](../cli.md#未知のフィールドの警告)）
 - 以前は定義（`defs.<name>`）の `components` は無視されていましたが、UI コンポーネントを置く場所になりました。generator / tester を書くとエラーになります
 
 ### 旧スキーマ（v1）のフィールド
@@ -398,16 +447,17 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | `code` | 文字列 | コード（下表） |
 | `message` | 文字列 | メッセージ（`Display` と同じ。文言は互換性の対象外） |
 | `sub_circuit_path` | 文字列の配列 | エラーが見つかった定義名を外側から並べたもの。トップレベルなら空配列 |
-| `pos` | `[x, y]` または `null` | 関係するセル。下表のメッセージ形式に `<pos>` を含むエラーで設定され、ワイヤのエラーは `src` です。`sub_circuit_path` が空でなければ、最も内側の定義の座標系の値です。ただし、インスタンスの定義のローカル座標（メッセージで `local target` と書くもの、` in instance "<path>"` を伴うもの）は入れません（`null`）。モジュールのエラーでは[モジュールの位置](#モジュールの位置)です |
+| `pos` | `[x, y]` または `null` | 関係するセル。下表のメッセージ形式に `<pos>` を含むエラーで設定され、ワイヤのエラーは、ワイヤの `s`（入力元）です。`sub_circuit_path` が空でなければ、最も内側の定義の座標系の値です。ただし、インスタンスの定義のローカル座標（メッセージで `local target` と書くもの、` in instance "<path>"` を伴うもの）は入れません（`null`）。モジュールのエラーでは[モジュールの位置](#モジュールの位置)です |
 | `line` / `column` | 数値または `null` | `json` エラーの位置（serde_json の値）。`line` は 1 始まりの行、`column` は行頭からの**バイト数**で、ファイル末尾のエラーでは 0 になることがあります。JSON 文字列を入力したときだけ設定され、WASM の型付きコンストラクタ（JS オブジェクトの入力）では `null` です |
 | `console_name` | 文字列または `null` | 関係するコンソールの名前。[コンソール](#コンソール)の幾何・参照のエラー（メッセージに `console "<name>"` を含むもの）と `duplicate-console-name`（重複した名前）で設定されます。`invalid-console-name` とほかのエラーでは `null` です |
 | `console_component_index` | 数値または `null` | 関係するコンソール部品の添字（そのコンソールの `components` の 0 始まり）。コンソールの部品のエラー（メッセージに `#<index>` を含むもの）だけで設定されます。ほかのエラー（`invalid-console-viewport` を含む）では `null` です |
+| `scenario_location` | 文字列または `null` | シナリオ（[scenario.md](scenario.md)）の中のエラーの場所（例: `events[3]`）。シナリオのエラーだけで設定され、WASM では常に `null` です |
 
 #### モジュールの位置
 
 モジュールのエラー（`sub-circuit-not-found`・`sub-input-count-mismatch`・`sub-output-count-mismatch`・`invalid-module-name`・`duplicate-module-name`・`module-output-before-input`・`module-port-empty`・`unnamed-instance-with-ui-component`）の `pos` とメッセージの `<pos>` は、モジュールの最初の出力ポート（`out[0]`）、`out` が空なら最初の入力ポート（`in[0]`）です（両方空なら `pos` は `null` で、メッセージに位置を書きません）。出力ポートは本体の中で一意なので（入力ポートは共有できる）、`pos` のセルを出力ポートに持つモジュールを引けば、通常はモジュールを一意に特定できます。ただし、出力ポートの重複（`duplicate-module-output`）より先に報告されるエラー（このモジュールのエラーはすべて先に報告されます）では、同じ出力ポートのモジュールがほかにもありうるので、一意とは限りません。`out` が空で `in[0]` を使う場合も、入力ポートを共有するモジュールがありうるので一意とは限りません。メッセージの `<def>` はモジュールが参照する定義名です。
 
-シミュレーション中のエラーとして、存在しないセルを指定した場合の `unknown-cell`（`SimulationError::UnknownCell`。`pos` はそのセル）と、tick の途中（更新中）にセルの値を設定した場合の `set-cell-while-updating`（`SimulationError::SetCellWhileUpdating`。`pos` はそのセル）、WASM の `simulate` で出力が大きすぎる場合の `output-limit-exceeded`（`SimulationError::OutputLimitExceeded`。[wasm-api.md](wasm-api.md)）、インスタンスのセルの読み取り（`getInstanceCell`）やボタンの操作（`setInteractiveInput`）でパスがどのインスタンスも指さない場合の `unknown-instance`（`SimulationError::UnknownInstance`）、ボタンの操作で指したセルがボタンでない場合の `not-interactive-input`（`SimulationError::NotInteractiveInput`。`pos` は、パスが空（ルート）のときだけそのセルで、インスタンスの中を指したときはローカル座標なので `null`）、WASM の `setCell`・`setInteractiveInput` の座標が 32 ビット整数でない場合の `invalid-coordinate`（`SimulationError::InvalidCoordinate`。`pos` は `null`）、`runSteps` のステップ数が 0〜2^32−1 の整数でない場合の `invalid-max-steps`（`SimulationError::InvalidMaxSteps`）があります。
+シミュレーション中のエラーとして、存在しないセルを指定した場合の `unknown-cell`（`SimulationError::UnknownCell`。`pos` はそのセル）と、tick の途中（更新中）にセルの値を設定した場合の `set-cell-while-updating`（`SimulationError::SetCellWhileUpdating`。`pos` はそのセル）、WASM の `simulate` で出力が大きすぎる場合の `output-limit-exceeded`（`SimulationError::OutputLimitExceeded`。[wasm-api.md](wasm-api.md)）、インスタンスのセルの読み取り（`getInstanceCell`）やボタンの操作（`setInteractiveInput`）でパスがどのインスタンスも指さない場合の `unknown-instance`（`SimulationError::UnknownInstance`）、ボタンの操作で指したセルがボタンでない場合の `not-interactive-input`（`SimulationError::NotInteractiveInput`。`pos` は、パスが空（ルート）のときだけそのセルで、インスタンスの中を指したときはローカル座標なので `null`）、WASM の `advanceTime` に負・`NaN`・無限大・大きすぎる値を渡した場合の `invalid-time-advance`（`SimulationError::InvalidTimeAdvance`。`pos` は `null`）、WASM の `setCell` / `setInteractiveInput` の座標が32ビット整数でない場合の `invalid-coordinate`（`SimulationError::InvalidCoordinate`。`pos` は `null`）、`runSteps` のステップ数が 0〜2^32−1 の整数でない場合の `invalid-max-steps`（`SimulationError::InvalidMaxSteps`）があります。
 
 ### JSON の構文・スキーマ
 
@@ -416,10 +466,11 @@ Rust の `ParseError::info()` / `SimulationError::info()` は、次の情報（`
 | JSON として不正、必須フィールド（`modules[].def` など）の欠落、型の不一致 | `json` | `Json` | serde_json のメッセージ |
 | `components[].type` が未知の値、または `type` がない | `json` | `Json` | `` unknown variant `<type>`, expected ... `` / `` missing field `type` `` |
 | `defs.<name>.components[].type` が UI コンポーネント以外（generator / tester を含む） | `json` | `Json` | `` unknown variant `<type>`, expected ... `` |
-| ボタン・`rand_in`・`cell_light`・`cell_color3_light` に `instance` がある | `json` | `Json` | `UI components (buttons, rand_in, cell_light, cell_color3_light) do not support 'instance'; place them in the definition's components instead` |
+| ボタン・`rand_in`・`clock`・`cell_light`・`cell_color3_light` に `instance` がある | `json` | `Json` | `UI components (buttons, rand_in, clock, cell_light, cell_color3_light) do not support 'instance'; place them in the definition's components instead` |
 | `consoles[].components[].type` が `button` / `light` / `window` 以外、または `consoles[].viewport` / `consoles[].name` がない、`consoles` が `null` | `json` | `Json` | `` unknown variant `<type>`, expected ... `` / `` missing field `viewport` `` / `` missing field `name` `` / `invalid type: null, ...` |
 | コンソールの `window` に `instance` がある | `json` | `Json` | `console window does not support 'instance'; the region always refers to the root circuit` |
-| `kind` が `positive` / `negative` 以外 | `json` | `Json` | `` unknown variant `<kind>`, expected `positive` or `negative` `` |
+| `clock` の `interval` がない、または 8 種類の文字列以外（数値の `1` も含む） | `json` | `Json` | `` missing field `interval` `` / `` unknown variant `<value>`, expected one of ... `` / `invalid type: ...` |
+| `k` が `p` / `n` 以外 | `json` | `Json` | `` unknown variant `<kind>`, expected `p` or `n` `` |
 | 旧スキーマ（v1）のフィールドがある | `json` | `Json` | `legacy schema field '<旧名>' is not supported; use '<新名>'` |
 | `defs` に同じ名前のキーが複数 | `json` | `Json` | `duplicate def name: <name>` |
 
@@ -429,17 +480,18 @@ serde_json が行・列番号をメッセージに付けます。未知のフィ
 
 | 制約 | コード | エラー種別 | メッセージ形式 |
 |---|---|---|---|
-| `src` と `dst` が同じ（self-loop） | `self-loop` | `SelfLoop` | `self-loop wire is not allowed: src=<pos>, dst=<pos>` |
-| 同じ `(src, dst)` のワイヤが複数（`kind` を問わない） | `duplicate-wire` | `DuplicateWire` | `duplicate wire is not allowed: src=<pos>, dst=<pos>` |
+| `s` と `d` が同じ（self-loop） | `self-loop` | `SelfLoop` | `self-loop wire is not allowed: src=<pos>, dst=<pos>` |
+| 同じ `(s, d)` のワイヤが複数（`k` を問わない） | `duplicate-wire` | `DuplicateWire` | `duplicate wire is not allowed: src=<pos>, dst=<pos>` |
+| `expect_delayed` の宣言が、座標で決まる遅延と違う | `wire-delay-mismatch` | `WireDelayMismatch` | `wire is delayed by coordinates but declared "expect_delayed": false: src=<pos>, dst=<pos>`、`wire is not delayed by coordinates but declared "expect_delayed": true: src=<pos>, dst=<pos>` |
 
 ### 入出力コンポーネント
 
-入力コンポーネント（generator・ボタン・rand_in）と出力コンポーネント（tester・cell_light・cell_color3_light）の制約です。定義の中の UI コンポーネントは [定義の中の UI コンポーネント](#定義の中の-ui-コンポーネント) も参照してください。
+入力コンポーネント（generator・ボタン・rand_in・clock）と出力コンポーネント（tester・cell_light・cell_color3_light）の制約です。定義の中の UI コンポーネントは [定義の中の UI コンポーネント](#定義の中の-ui-コンポーネント) も参照してください。
 
 | 制約 | コード | エラー種別 | メッセージ形式 |
 |---|---|---|---|
-| 入力コンポーネント（generator・ボタン・rand_in）の target に入力ワイヤがある | `input-target-has-incoming-wires` | `InputTargetHasIncomingWires` | `input target <pos> must not have incoming wires` |
-| 入力コンポーネントの target の重複（generator・ボタン・rand_in の組み合わせを含む） | `duplicate-input-target` | `DuplicateInputTarget` | `duplicate input target is not allowed: <pos>` |
+| 入力コンポーネント（generator・ボタン・rand_in・clock）の target に入力ワイヤがある | `input-target-has-incoming-wires` | `InputTargetHasIncomingWires` | `input target <pos> must not have incoming wires` |
+| 入力コンポーネントの target の重複（generator・ボタン・rand_in・clock の組み合わせを含む） | `duplicate-input-target` | `DuplicateInputTarget` | `duplicate input target is not allowed: <pos>` |
 | generator `pattern` が空 | `empty-generator-pattern` | `EmptyGeneratorPattern` | `generator pattern must not be empty: <pos>` |
 | generator `pattern` に `0` / `1` 以外 | `invalid-pattern-char` | `InvalidPatternChar` | `invalid pattern character: '<c>' (expected '0' or '1') (generator at <pos>, index <i>)` |
 | 同じ種類の出力コンポーネント（tester どうし、cell_light どうし、cell_color3_light どうし）の target の重複 | `duplicate-output-target` | `DuplicateOutputTarget` | `duplicate output target is not allowed: <pos>` |
@@ -452,7 +504,7 @@ serde_json が行・列番号をメッセージに付けます。未知のフィ
 | 表示コンポーネント（cell_light・cell_color3_light）の占有マスが重なる（`<pos>` は重なったマス） | `display-footprint-overlap` | `DisplayFootprintOverlap` | `display components must not overlap: <pos>` |
 | cell_color3_light の右下（端子のないマス）にセルがある（`<pos>` は右下のマス） | `color-light-blank-occupied` | `ColorLightBlankOccupied` | `cell <pos> must be empty because it is the blank cell of a cell_color3_light` |
 
-出力コンポーネントの重複は種類ごとに判定します。tester と cell_light は同じセルに置けます（表示しながら検証できるように）。入力と出力は別なので、generator・ボタン・rand_in のセルにも cell_light や cell_color3_light の端子を置けます。
+出力コンポーネントの重複は種類ごとに判定します。tester と cell_light は同じセルに置けます（表示しながら検証できるように）。入力と出力は別なので、generator・ボタン・rand_in・clock のセルにも cell_light や cell_color3_light の端子を置けます。
 
 表示コンポーネント（cell_light・cell_color3_light）どうしは、占有マス（cell_light は target の 1 マス、cell_color3_light は右下を含む 4 マス）が重なってはいけません（`display-footprint-overlap`。同じ種類で同じ target のときは `duplicate-output-target`）。tester は表示コンポーネントではないので、cell_color3_light の端子と同じセルに置けます。ただしルートの tester の target はセルになるので、右下のマスには置けません（`color-light-blank-occupied`）。`instance` を指定した tester はルートのマスを占めないので、この制約を受けません。右下のマスにほかの表示コンポーネントが重なる場合は、`color-light-blank-occupied` になります。
 
@@ -489,7 +541,7 @@ tester の重複は、`instance` と `target` の組で判定します。定義�
 | 制約 | コード | エラー種別 | メッセージ形式 |
 |---|---|---|---|
 | モジュール出力セルに入力ワイヤがある | `module-output-has-incoming-wires` | `ModuleOutputHasIncomingWires` | `module output <pos> must not have incoming wires` |
-| モジュール出力セルが入力コンポーネント（generator・ボタン・rand_in）の target と重なる | `module-output-is-input-target` | `ModuleOutputIsInputTarget` | `module output <pos> must not be an input component target` |
+| モジュール出力セルが入力コンポーネント（generator・ボタン・rand_in・clock）の target と重なる | `module-output-is-input-target` | `ModuleOutputIsInputTarget` | `module output <pos> must not be an input component target` |
 | モジュール出力セルが複数モジュール間で重複 | `duplicate-module-output` | `DuplicateModuleOutput` | `duplicate module output: <pos>` |
 | 定義の `in` に定義の中から入力ワイヤがある | `sub-input-has-incoming-wires` | `SubInputHasIncomingWires` | `definition input port <pos> must not have incoming wires within the definition` |
 | モジュールの `in` または `out` が空（ポート配列が空の定義をインスタンス化した）。定義だけなら空でもよい | `module-port-empty` | `ModulePortEmpty` | `module input and output ports must both be non-empty (module of definition "<def>" at <pos>)`。両方空なら `(module of definition "<def>")` で、`pos` は `null` |
@@ -502,6 +554,7 @@ tester の重複は、`instance` と `target` の組で判定します。定義�
 |---|---|---|---|
 | 定義の中のボタンが、定義の `in` / `out` のセルにある（cell_light・cell_color3_light の端子は置ける） | `button-on-def-port` | `ButtonOnDefPort` | `button <pos> must not be on a definition port` |
 | 定義の中の rand_in が、定義の `in` / `out` のセルにある | `random-input-on-def-port` | `RandomInputOnDefPort` | `rand_in <pos> must not be on a definition port` |
+| 定義の中の clock が、定義の `in` / `out` のセルにある | `clock-on-def-port` | `ClockOnDefPort` | `clock <pos> must not be on a definition port` |
 | UI コンポーネントを（中のモジュールも含めて）持つ定義のモジュールに `name` がない | `unnamed-instance-with-ui-component` | `UnnamedInstanceWithUiComponent` | `module of definition "<def>" must have a name because the definition contains UI components (directly or in nested modules) (module at <pos>)` |
 
 - 定義の中の UI コンポーネントにも、[入出力コンポーネント](#入出力コンポーネント) の制約（入力ワイヤ・重複・モジュールの出力ポート、表示コンポーネントの占有マス）が掛かります。`pos` は定義のローカル座標で、`sub_circuit_path` に定義名が入ります
@@ -541,13 +594,14 @@ tester の重複は、`instance` と `target` の組で判定します。定義�
 | 部品の `pos` が有限の 0 以上の数でない、または `size` が有限の正の数でない | `invalid-console-component-rect` | `InvalidConsoleComponentRect` | `console "<name>" component #<index> must have a finite non-negative pos and a finite positive size` |
 | 部品がビューポートに収まらない（許容誤差 ε を超えてはみ出す） | `console-component-out-of-viewport` | `ConsoleComponentOutOfViewport` | `console "<name>" component #<index> must lie within the viewport` |
 | `window` の `region` で `min.x > max.x` または `min.y > max.y` | `invalid-console-window-region` | `InvalidConsoleWindowRegion` | `console "<name>" window #<index> region min must not exceed max` |
-| `button` / `light` の `instance` がどのインスタンスも指さない（名前のないモジュール、空の要素を含むパス（`"/a"`、`"a//b"`）は指せない） | `instance-not-found` | `InstanceNotFound` | `unknown instance path: "<path>" (console "<name>" button #<index>)`。`light` なら `(console "<name>" light #<index>)` |
+| `button`（`light` の中を含む）/ `light` の `instance` がどのインスタンスも指さない（名前のないモジュール、空の要素を含むパス（`"/a"`、`"a//b"`）は指せない） | `instance-not-found` | `InstanceNotFound` | `unknown instance path: "<path>" (console "<name>" button #<index>)`。`light` なら `(console "<name>" light #<index>)`、`button` の `light` なら `(console "<name>" button #<index> light)` |
 | `button` の（`instance`, `target`）が回路のボタンでない | `console-target-not-button` | `ConsoleTargetNotButton` | `console "<name>" button #<index> target <pos> is not a button`。`instance` が空でなければ末尾に ` in instance "<path>"` |
 | `light` の（`instance`, `target`）が回路の cell_light・cell_color3_light（左上）でない | `console-target-not-light` | `ConsoleTargetNotLight` | `console "<name>" light #<index> target <pos> is not a cell_light or cell_color3_light`。`instance` が空でなければ末尾に ` in instance "<path>"` |
+| `button` の `light` が回路の cell_light・cell_color3_light（左上）を指していない | `console-button-light-not-light` | `ConsoleButtonLightNotLight` | `console "<name>" button #<index> light target <pos> is not a cell_light or cell_color3_light`。`light` の `instance` が空でなければ末尾に ` in instance "<path>"` |
 
 - `"<name>"` はコンソール名を、引用符で囲み制御文字・引用符をエスケープした形（Rust の文字列の Debug 表記）で書きます
 - `<index>` はそのコンソールの `components` の添字（0 始まり。種類を問わない通し番号）です。構造化されたエラー情報では、`console_name` にコンソール名（`invalid-console-name` 以外）、`console_component_index` に `<index>`（`#<index>` を含むエラーだけ）が入ります
-- `sub_circuit_path` は空配列です。`pos` は `console-target-not-button` / `console-target-not-light` で `instance` が空（ルート）のときだけ `<pos>` で、インスタンスの中を指したとき（`<pos>` は定義のローカル座標）とほかのコンソールのエラーでは `null` です
+- `sub_circuit_path` は空配列です。`pos` は `console-target-not-button` / `console-target-not-light` / `console-button-light-not-light` で `instance` が空（ルート）のときだけ `<pos>` で、インスタンスの中を指したとき（`<pos>` は定義のローカル座標）とほかのコンソールのエラーでは `null` です
 - `NaN`・`Infinity` は JSON には書けませんが、WASM の型付き入力（JS オブジェクト）では渡せます。どちらも有限でない数として上の表のエラーになります
 - コンソールは回路を構築した後で検証します。報告順は「回路（ワイヤ・コンポーネント・モジュール・展開サイズの上限）→ 全コンソールの名前（配列の順に、空でないこと）→ 名前の一意性 → 全コンソールの幾何（コンソールの配列の順に、ビューポート → 部品ごとに配列の順で `pos` / `size`・収まり・`region`）→ 全コンソールの参照（コンソールの配列の順・部品の配列の順）」です。名前を幾何より先に検証するので、幾何・参照のエラーのコンソール名は必ず一意です。JSON の構文・スキーマのエラー（`json`）はこれらより先に報告されます
 
@@ -567,7 +621,7 @@ NOT ゲート（入力を反転する回路）:
 ```json
 {
   "wires": [
-    { "src": [0, 0], "dst": [1, 0], "kind": "negative" }
+    { "s": [0, 0], "d": [1, 0], "k": "n" }
   ]
 }
 ```
@@ -579,8 +633,8 @@ NOT ゲート（入力を反転する回路）:
 ```json
 {
   "wires": [
-    { "src": [0, 0], "dst": [2, 0], "kind": "negative" },
-    { "src": [1, 0], "dst": [2, 0], "kind": "negative" }
+    { "s": [0, 0], "d": [2, 0], "k": "n" },
+    { "s": [1, 0], "d": [2, 0], "k": "n" }
   ]
 }
 ```
@@ -592,16 +646,16 @@ NOT ゲート（入力を反転する回路）:
 ```json
 {
   "wires": [
-    { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
-    { "src": [0, 1], "dst": [1, 0], "kind": "positive" },
-    { "src": [0, 0], "dst": [1, 1], "kind": "negative" },
-    { "src": [0, 1], "dst": [1, 1], "kind": "negative" },
-    { "src": [1, 0], "dst": [2, 0], "kind": "negative" },
-    { "src": [1, 1], "dst": [2, 0], "kind": "negative" },
-    { "src": [2, 0], "dst": [3, 0], "kind": "negative" },
-    { "src": [0, 0], "dst": [2, 1], "kind": "negative" },
-    { "src": [0, 1], "dst": [2, 1], "kind": "negative" },
-    { "src": [2, 1], "dst": [3, 1], "kind": "negative" }
+    { "s": [0, 0], "d": [1, 0], "k": "p" },
+    { "s": [0, 1], "d": [1, 0], "k": "p" },
+    { "s": [0, 0], "d": [1, 1], "k": "n" },
+    { "s": [0, 1], "d": [1, 1], "k": "n" },
+    { "s": [1, 0], "d": [2, 0], "k": "n" },
+    { "s": [1, 1], "d": [2, 0], "k": "n" },
+    { "s": [2, 0], "d": [3, 0], "k": "n" },
+    { "s": [0, 0], "d": [2, 1], "k": "n" },
+    { "s": [0, 1], "d": [2, 1], "k": "n" },
+    { "s": [2, 1], "d": [3, 1], "k": "n" }
   ]
 }
 ```
@@ -613,7 +667,7 @@ NOT ゲート（入力を反転する回路）:
 ```json
 {
   "wires": [
-    { "src": [0, 0], "dst": [1, 0], "kind": "negative" }
+    { "s": [0, 0], "d": [1, 0], "k": "n" }
   ],
   "components": [
     { "type": "generator", "target": [0, 0], "pattern": "01" },
@@ -629,7 +683,7 @@ NOT ゲートの入力に generator で `0, 1` を与え、出力が `1, 0` に�
 ```json
 {
   "wires": [
-    { "src": [0, 0], "dst": [2, 0], "kind": "positive" }
+    { "s": [0, 0], "d": [2, 0], "k": "p" }
   ],
   "modules": [
     { "def": "inverter", "in": [[2, 0]], "out": [[3, 0]] }
@@ -637,7 +691,7 @@ NOT ゲートの入力に generator で `0, 1` を与え、出力が `1, 0` に�
   "defs": {
     "inverter": {
       "wires": [
-        { "src": [0, 0], "dst": [1, 0], "kind": "negative" }
+        { "s": [0, 0], "d": [1, 0], "k": "n" }
       ],
       "in": [[0, 0]],
       "out": [[1, 0]]
@@ -665,4 +719,24 @@ CLI の通常モード（[cli.md](../cli.md)）と、WASM の旧 API `simulate`�
 
 - 最初の tick 完了後の要素は `tick: 0` です
 - `cells` にはルート回路の全セルが含まれます。モジュールの内部セル（定義の中のセル）は含まれません
-- tester の検証結果は含まれません
+- tester の検証結果は、CLI で `--verify` を指定したときだけ、ルートの `verification` に入ります（WASM の `simulate` の出力には含まれません）
+
+```json
+{
+  "ticks": [ ... ],
+  "verification": {
+    "passed": false,
+    "mismatches": [ { "instance": "", "target": [3, 0], "tick": 2, "expected": 1, "actual": 0 } ]
+  }
+}
+```
+
+| フィールド | 型 | 説明 |
+|---|---|---|
+| `passed` | `bool` | 不一致がなければ `true` |
+| `mismatches` | `object[]` | 不一致の一覧。tick の順、同じ tick では tester の順（`components` の順） |
+| `mismatches[].instance` / `target` | `string` / `[i32, i32]` | tester のインスタンスパス（ルートなら空文字列）と対象のセル |
+| `mismatches[].tick` | `u64` | 不一致があった tick の tick 番号 |
+| `mismatches[].expected` / `actual` | `0` / `1` | 期待値と実際の値 |
+
+シナリオモードの出力の形式は [scenario.md](scenario.md#出力json-lines) を参照してください。

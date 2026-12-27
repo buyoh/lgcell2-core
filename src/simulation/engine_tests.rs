@@ -639,11 +639,11 @@ fn replay_tick_during_update_projects_partial_values() {
 fn set_cell_on_alias_cell_is_recomputed_from_group_next_tick() {
     let circuit = crate::parser::json::parse_circuit_json(
         r#"{
-          "wires": [ { "src": [1, 0], "dst": [2, 0], "kind": "positive" } ],
+          "wires": [ { "s": [1, 0], "d": [2, 0], "k": "p" } ],
           "modules": [ { "def": "buffer", "in": [[0, 0]], "out": [[1, 0]] } ],
           "defs": {
             "buffer": {
-              "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "positive" } ],
+              "wires": [ { "s": [0, 0], "d": [1, 0], "k": "p" } ],
               "in": [[0, 0]], "out": [[1, 0]]
             }
           }
@@ -691,8 +691,8 @@ fn instance_cell_reads_cells_inside_named_instances() {
     let circuit = crate::parser::json::parse_circuit_json(
         r#"{
           "wires": [
-            { "src": [0, 0], "dst": [2, 0], "kind": "positive" },
-            { "src": [0, 0], "dst": [2, 4], "kind": "positive" }
+            { "s": [0, 0], "d": [2, 0], "k": "p" },
+            { "s": [0, 0], "d": [2, 4], "k": "p" }
           ],
           "components": [{ "type": "generator", "target": [0, 0], "pattern": "01" }],
           "modules": [
@@ -702,10 +702,10 @@ fn instance_cell_reads_cells_inside_named_instances() {
           "defs": {
             "latch": {
               "wires": [
-                { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
-                { "src": [1, 0], "dst": [3, 0], "kind": "positive" },
-                { "src": [2, 0], "dst": [3, 0], "kind": "positive" },
-                { "src": [3, 0], "dst": [2, 0], "kind": "positive" }
+                { "s": [0, 0], "d": [1, 0], "k": "p" },
+                { "s": [1, 0], "d": [3, 0], "k": "p" },
+                { "s": [2, 0], "d": [3, 0], "k": "p" },
+                { "s": [3, 0], "d": [2, 0], "k": "p" }
               ],
               "in": [[0, 0]],
               "out": [[3, 0]]
@@ -776,8 +776,8 @@ fn tester_mismatch_in_instance_reports_instance_and_local_target() {
           "defs": {
             "inv": {
               "wires": [
-                { "src": [0, 0], "dst": [1, 0], "kind": "negative" },
-                { "src": [1, 0], "dst": [2, 0], "kind": "positive" }
+                { "s": [0, 0], "d": [1, 0], "k": "n" },
+                { "s": [1, 0], "d": [2, 0], "k": "p" }
               ],
               "in": [[0, 0]],
               "out": [[2, 0]]
@@ -809,10 +809,10 @@ fn button_circuit() -> SimulatorSimple {
     let circuit = crate::parser::json::parse_circuit_json(
         r#"{
           "wires": [
-            { "src": [0, 0], "dst": [1, 0], "kind": "positive" },
-            { "src": [0, 1], "dst": [1, 1], "kind": "positive" },
-            { "src": [0, 2], "dst": [1, 2], "kind": "positive" },
-            { "src": [1, 0], "dst": [2, 0], "kind": "positive" }
+            { "s": [0, 0], "d": [1, 0], "k": "p" },
+            { "s": [0, 1], "d": [1, 1], "k": "p" },
+            { "s": [0, 2], "d": [1, 2], "k": "p" },
+            { "s": [1, 0], "d": [2, 0], "k": "p" }
           ],
           "components": [
             { "type": "toggle_btn", "target": [0, 0] },
@@ -909,7 +909,7 @@ fn def_buttons_are_independent_per_instance() {
           ],
           "defs": {
             "panel": {
-              "wires": [ { "src": [1, 0], "dst": [2, 0], "kind": "positive" } ],
+              "wires": [ { "s": [1, 0], "d": [2, 0], "k": "p" } ],
               "in": [[0, 0]], "out": [[2, 0]],
               "components": [ { "type": "push_btn", "target": [1, 0] } ]
             }
@@ -965,8 +965,8 @@ fn nested_def_buttons_are_addressed_by_path() {
           "defs": {
             "inner": {
               "wires": [
-                { "src": [0, 0], "dst": [2, 0], "kind": "positive" },
-                { "src": [1, 0], "dst": [2, 0], "kind": "positive" }
+                { "s": [0, 0], "d": [2, 0], "k": "p" },
+                { "s": [1, 0], "d": [2, 0], "k": "p" }
               ],
               "in": [[0, 0]], "out": [[2, 0]],
               "components": [
@@ -1035,7 +1035,7 @@ fn expected_random_bit(seed: u64, instance: &str, target: Pos, tick: u64) -> boo
 fn rand_in_circuit() -> Circuit {
     crate::parser::json::parse_circuit_json(
         r#"{
-          "wires": [ { "src": [0, 0], "dst": [1, 0], "kind": "positive" } ],
+          "wires": [ { "s": [0, 0], "d": [1, 0], "k": "p" } ],
           "components": [ { "type": "rand_in", "target": [0, 0] } ],
           "modules": [
             { "name": "a", "def": "noise", "in": [[0, 2]], "out": [[1, 2]] },
@@ -1043,7 +1043,7 @@ fn rand_in_circuit() -> Circuit {
           ],
           "defs": {
             "noise": {
-              "wires": [ { "src": [1, 0], "dst": [2, 0], "kind": "positive" } ],
+              "wires": [ { "s": [1, 0], "d": [2, 0], "k": "p" } ],
               "in": [[0, 0]], "out": [[2, 0]],
               "components": [ { "type": "rand_in", "target": [1, 0] } ]
             }
@@ -1136,5 +1136,195 @@ fn rand_in_is_not_an_interactive_input() {
     assert!(matches!(
         sim.set_button("", Pos::new(0, 0), true),
         Err(SimulationError::NotInteractiveInput { .. })
+    ));
+}
+
+// ---- clock（docs-ai/done-task/clock-input/01-time-model.md） ----
+
+/// ルートの clock（"1"）と、2 つのインスタンス a・b の定義の clock（"1"）。
+fn clock_circuit() -> Circuit {
+    crate::parser::json::parse_circuit_json(
+        r#"{
+          "wires": [ { "s": [0, 0], "d": [1, 0], "k": "p" } ],
+          "components": [ { "type": "clock", "target": [0, 0], "interval": "1" } ],
+          "modules": [
+            { "name": "a", "def": "blinker", "in": [[0, 2]], "out": [[1, 2]] },
+            { "name": "b", "def": "blinker", "in": [[0, 4]], "out": [[1, 4]] }
+          ],
+          "defs": {
+            "blinker": {
+              "wires": [ { "s": [1, 0], "d": [2, 0], "k": "p" } ],
+              "in": [[0, 0]], "out": [[2, 0]],
+              "components": [ { "type": "clock", "target": [1, 0], "interval": "1" } ]
+            }
+          }
+        }"#,
+    )
+    .expect("valid circuit")
+}
+
+/// elapsed_time の初期値は 0、advance_time の合計になる。
+#[test]
+fn elapsed_time_accumulates_advances() {
+    use std::time::Duration;
+    let mut sim = SimulatorSimple::new(clock_circuit());
+    assert_eq!(sim.elapsed_time(), Duration::ZERO);
+    sim.advance_time(Duration::from_millis(250));
+    sim.advance_time(Duration::from_millis(750));
+    assert_eq!(sim.elapsed_time(), Duration::from_secs(1));
+    // 飽和して panic しない
+    sim.advance_time(Duration::MAX);
+    assert_eq!(sim.elapsed_time(), Duration::MAX);
+}
+
+/// advance_time を tick の途中で呼ぶと、その tick の clock の値は変わらず、次の tick から変わる。
+#[test]
+fn advance_time_takes_effect_from_next_tick() {
+    use std::time::Duration;
+    let target = Pos::new(0, 0);
+    let mut sim = SimulatorSimple::new(clock_circuit());
+    sim.tick();
+    assert_eq!(output_cell(&sim, target), Some(false));
+
+    // tick 1 の途中で 1 秒進める
+    assert_eq!(sim.step(), StepResult::Continue);
+    sim.advance_time(Duration::from_secs(1));
+    while sim.step() == StepResult::Continue {}
+    assert_eq!(output_cell(&sim, target), Some(false));
+
+    sim.tick();
+    assert_eq!(output_cell(&sim, target), Some(true));
+    // 時間を進めなければ値は変わらない
+    sim.tick();
+    assert_eq!(output_cell(&sim, target), Some(true));
+}
+
+/// 定義の中の clock は、インスタンスによらずルートの同じ間隔の clock と同じ値になる。
+/// clone したシミュレータは、同じ時間を進めると同じ値になる。
+#[test]
+fn clocks_share_value_across_instances_and_clones() {
+    use std::time::Duration;
+    let mut sim = SimulatorSimple::new(clock_circuit());
+    sim.advance_time(Duration::from_millis(600));
+    sim.tick();
+    let mut cloned = sim.clone();
+    let inner = Pos::new(1, 0);
+    let mut values = Vec::new();
+    for _ in 0..8 {
+        sim.advance_time(Duration::from_millis(600));
+        cloned.advance_time(Duration::from_millis(600));
+        sim.tick();
+        cloned.tick();
+        let root = output_cell(&sim, Pos::new(0, 0)).unwrap();
+        assert_eq!(sim.instance_cell("a", inner).unwrap(), Some(root));
+        assert_eq!(sim.instance_cell("b", inner).unwrap(), Some(root));
+        assert_eq!(output_cell(&cloned, Pos::new(0, 0)), Some(root));
+        assert_eq!(cloned.instance_cell("b", inner).unwrap(), Some(root));
+        values.push(root);
+    }
+    // 0.6 秒ごとの tick（1.2・1.8・2.4・… 5.4 秒）で "1" の clock は、境界（整数秒）を過ぎた tick で反転する
+    // （1.2・2.4・3.0・4.2・5.4 秒）
+    assert_eq!(values, [true, true, false, true, true, false, false, true]);
+}
+
+/// 強制（set_input_override）のテスト用の回路。ルートの pulse ボタン (0, 0) と、中に rand_in (1, 0) を持つ
+/// 定義のインスタンス a・b。a の入力ポートの親側のセル (0, 2) は generator（常に 1）。
+fn override_circuit() -> Circuit {
+    crate::parser::json::parse_circuit_json(
+        r#"{
+            "wires": [],
+            "components": [
+                { "type": "pulse_btn", "target": [0, 0] },
+                { "type": "generator", "target": [0, 2], "pattern": "1" }
+            ],
+            "modules": [
+                { "name": "a", "def": "dice", "in": [[0, 2]], "out": [[2, 2]] },
+                { "name": "b", "def": "dice", "in": [[0, 4]], "out": [[2, 4]] }
+            ],
+            "defs": {
+                "dice": {
+                    "wires": [{ "s": [1, 0], "d": [2, 0], "k": "p" }],
+                    "in": [[0, 0]],
+                    "out": [[2, 0]],
+                    "components": [{ "type": "rand_in", "target": [1, 0] }]
+                }
+            }
+        }"#,
+    )
+    .expect("valid circuit")
+}
+
+/// 定義の中の rand_in を強制すると、そのインスタンスだけ固定値になり、解除すると強制しなかった場合の値に戻る。
+#[test]
+fn override_fixes_only_the_given_instance_until_released() {
+    let dice = Pos::new(1, 0);
+    let mut plain = SimulatorSimple::new(override_circuit());
+    let mut sim = plain.clone();
+
+    let mut differed = false;
+    for tick in 0..32 {
+        // tick 0..16 は 1 に、16..24 は 0 に固定し、24 で解除する
+        match tick {
+            0 => sim.set_input_override("a", dice, Some(true)).unwrap(),
+            16 => sim.set_input_override("a", dice, Some(false)).unwrap(),
+            24 => sim.set_input_override("a", dice, None).unwrap(),
+            _ => {}
+        }
+        plain.tick();
+        sim.tick();
+        let natural = plain.instance_cell("a", dice).unwrap();
+        let actual = sim.instance_cell("a", dice).unwrap();
+        let expected = match tick {
+            0..16 => Some(true),
+            16..24 => Some(false),
+            _ => natural,
+        };
+        assert_eq!(actual, expected, "tick {tick}");
+        differed |= actual != natural;
+        assert_eq!(
+            sim.instance_cell("b", dice).unwrap(),
+            plain.instance_cell("b", dice).unwrap(),
+            "tick {tick}"
+        );
+    }
+    assert!(differed, "the override must change some value");
+}
+
+/// pulse ボタンの状態は強制中も進む（押した値は 1 tick で消える）ので、解除した後に true が残らない。
+#[test]
+fn pulse_pressed_during_override_does_not_remain() {
+    let button = Pos::new(0, 0);
+    let mut sim = SimulatorSimple::new(override_circuit());
+    sim.set_input_override("", button, Some(false)).unwrap();
+    sim.set_button("", button, true).unwrap();
+    sim.tick();
+    assert_eq!(output_cell(&sim, button), Some(false));
+
+    sim.set_input_override("", button, None).unwrap();
+    sim.tick();
+    assert_eq!(output_cell(&sim, button), Some(false));
+}
+
+/// 入力コンポーネントの target 以外は強制できない。親側の generator を、子の入力ポートの座標では指せない。
+#[test]
+fn override_rejects_cells_that_are_not_input_targets() {
+    use crate::base::SimulationError;
+    let mut sim = SimulatorSimple::new(override_circuit());
+    // 出力ポート、generator と同一視された入力ポート、存在しないセル
+    for (path, pos) in [
+        ("", Pos::new(2, 2)),
+        ("a", Pos::new(0, 0)),
+        ("", Pos::new(9, 9)),
+    ] {
+        assert_eq!(sim.input_cell(path, pos).ok(), Some(None));
+        assert!(matches!(
+            sim.set_input_override(path, pos, Some(true)),
+            Err(SimulationError::NotInputTarget { .. })
+        ));
+    }
+    assert!(matches!(sim.input_cell("", Pos::new(0, 2)), Ok(Some(_))));
+    assert!(matches!(
+        sim.set_input_override("x", Pos::new(1, 0), None),
+        Err(SimulationError::UnknownInstance(_))
     ));
 }

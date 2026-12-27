@@ -1,0 +1,4 @@
+{
+  "code": "scenario-invalid-ref",
+  "error_contains": "specify \"target\", or"
+}

@@ -1,0 +1,7 @@
+{"type":"header","format":1,"ticks":5,"seed":0,"cells":[{"instance":"","target":[0,0]},{"instance":"p","target":[1,0]},{"instance":"","target":[1,2]}]}
+{"type":"initial","values":[0,0,0]}
+{"type":"tick","tick":1,"changes":[[0,1]]}
+{"type":"tick","tick":2,"changes":[[1,1],[2,1]]}
+{"type":"tick","tick":3,"changes":[[1,0],[2,0]]}
+{"type":"tick","tick":4,"changes":[[0,0]]}
+{"type":"summary","ticks":5,"passed":true,"tester_mismatches":0,"expect_mismatches":0}

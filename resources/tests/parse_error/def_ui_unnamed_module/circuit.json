@@ -21,15 +21,15 @@
     "panel": {
       "wires": [
         {
-          "src": [
+          "s": [
             1,
             0
           ],
-          "dst": [
+          "d": [
             2,
             0
           ],
-          "kind": "positive"
+          "k": "p"
         }
       ],
       "in": [

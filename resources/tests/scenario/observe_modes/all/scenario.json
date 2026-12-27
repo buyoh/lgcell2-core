@@ -1,0 +1,14 @@
+{
+  "ticks": 3,
+  "seed": 7,
+  "observe": {
+    "mode": "all",
+    "cells": [
+      { "instance": "inv", "target": [1, 0] },
+      { "region": { "min": [1, 0], "max": [4, 0] } },
+      { "region": { "min": [50, 50], "max": [60, 60] } },
+      { "target": [4, 0] },
+      { "region": { "min": [0, 0], "max": [4, 0] } }
+    ]
+  }
+}

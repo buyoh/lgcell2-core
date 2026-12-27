@@ -23,6 +23,11 @@ impl Wire {
         Self { src, dst, kind }
     }
 
+    /// 1 tick 遅延するワイヤか（`dst` が `src` より辞書順で前）。遅延は座標だけで決まる。
+    pub fn is_delayed(&self) -> bool {
+        self.dst < self.src
+    }
+
     /// ワイヤ極性を適用した伝搬値を返す。
     pub fn propagate(&self, src_value: bool) -> bool {
         match self.kind {

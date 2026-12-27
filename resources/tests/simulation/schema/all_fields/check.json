@@ -1,0 +1,10 @@
+{
+  "ticks": 2,
+  "cases": [
+    {
+      "name": "all_fields_are_known",
+      "comment": "回路 JSON のすべてのオブジェクトの種類・type・省略可能なフィールドを書いた回路。DTO（parser/schema.rs）にフィールドを足したら、ここにも足す。未知のフィールドの検出の表とのずれは、この回路の unknown_fields（空）との照合で見つかる",
+      "expected": { "1,0": true, "20,0": false }
+    }
+  ]
+}

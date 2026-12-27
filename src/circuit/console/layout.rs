@@ -29,7 +29,12 @@ pub struct ConsoleCellRef {
 #[derive(Debug, Clone, PartialEq)]
 pub enum ConsoleComponentKind {
     /// 回路のボタン（toggle / pulse / push）を操作する。
-    Button(ConsoleCellRef),
+    Button {
+        /// 操作するボタン。
+        button: ConsoleCellRef,
+        /// 表示に使うライト（cell_light・cell_color3_light）。None なら `button` のセルの値で表示する。
+        light: Option<ConsoleCellRef>,
+    },
     /// 回路のライト（cell_light・cell_color3_light）を（大きく）表示する。
     Light(ConsoleCellRef),
     /// ルート回路の矩形領域（含む-含む）を映す。

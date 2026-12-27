@@ -1,10 +1,13 @@
-use crate::circuit::{Button, CellColor3Light, CellLight, Generator, Pos, RandomInput, Tester};
+use crate::circuit::{
+    Button, CellColor3Light, CellLight, Clock, Generator, Pos, RandomInput, Tester,
+};
 
 /// 回路外から値を注入する Input コンポーネントの共通インターフェース。
 /// 各 tick の開始時に、シミュレータが対象セルへ値を書き込む。
 ///
 /// 値はコンポーネントの種類ごとに決め方が違う（generator は `Generator::value_at`、
-/// ボタンはシミュレータが保持する値、rand_in はシミュレータのシード）ので、ここでは対象セルだけを返す。
+/// ボタンはシミュレータが保持する値、rand_in はシミュレータのシード、clock はシミュレータの経過時間）ので、
+/// ここでは対象セルだけを返す。
 pub trait InputComponent {
     /// 対象セルを返す。
     fn target(&self) -> Pos;
@@ -27,6 +30,8 @@ pub enum Input {
     Button(Button),
     /// tick ごとにランダムな値を出力する（rand_in）。
     Random(RandomInput),
+    /// 経過時間に合わせて切り替わる（clock）。
+    Clock(Clock),
 }
 
 impl InputComponent for Input {
@@ -35,6 +40,7 @@ impl InputComponent for Input {
             Input::Generator(generator) => generator.target(),
             Input::Button(button) => button.target(),
             Input::Random(random) => random.target(),
+            Input::Clock(clock) => clock.target(),
         }
     }
 }

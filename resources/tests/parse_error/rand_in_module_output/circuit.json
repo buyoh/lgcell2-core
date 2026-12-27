@@ -30,15 +30,15 @@
     "inverter": {
       "wires": [
         {
-          "src": [
+          "s": [
             0,
             0
           ],
-          "dst": [
+          "d": [
             1,
             0
           ],
-          "kind": "negative"
+          "k": "n"
         }
       ],
       "in": [

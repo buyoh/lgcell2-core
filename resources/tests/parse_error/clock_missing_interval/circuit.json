@@ -1,0 +1,12 @@
+{
+  "wires": [],
+  "components": [
+    {
+      "type": "clock",
+      "target": [
+        0,
+        0
+      ]
+    }
+  ]
+}

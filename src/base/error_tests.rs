@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use crate::base::{
     CircuitError, ErrorInfo, ExpansionKind, FormatError, InstanceReferrer, JsonError, ParseError,
-    Pos, SimulationError,
+    Pos, ScenarioError, SimulationError,
 };
 
 fn p() -> Pos {
@@ -19,6 +19,14 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
         (
             CircuitError::DuplicateWire { src: p(), dst: p() },
             "duplicate-wire",
+        ),
+        (
+            CircuitError::WireDelayMismatch {
+                src: p(),
+                dst: p(),
+                declared: true,
+            },
+            "wire-delay-mismatch",
         ),
         (
             CircuitError::InputTargetHasIncomingWires(p()),
@@ -168,6 +176,7 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             CircuitError::RandomInputOnDefPort(p()),
             "random-input-on-def-port",
         ),
+        (CircuitError::ClockOnDefPort(p()), "clock-on-def-port"),
         (
             CircuitError::ColorLightOutOfRange(p()),
             "color-light-out-of-range",
@@ -226,6 +235,15 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             "console-target-not-light",
         ),
         (
+            CircuitError::ConsoleButtonLightNotLight {
+                console: "c".into(),
+                index: 0,
+                instance: String::new(),
+                pos: p(),
+            },
+            "console-button-light-not-light",
+        ),
+        (
             CircuitError::InvalidConsoleName(String::new()),
             "invalid-console-name",
         ),
@@ -268,6 +286,66 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             "circular-dependency",
         ),
     ];
+    let location = || "events[0]".to_string();
+    let scenario_json_err = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
+    // ConsoleComponentNotButton は NotButton と同じコードなので、ここには入れない
+    let scenario = [
+        (ScenarioError::Json(scenario_json_err), "scenario-json"),
+        (
+            ScenarioError::InvalidRef {
+                location: location(),
+                reason: "x",
+            },
+            "scenario-invalid-ref",
+        ),
+        (
+            ScenarioError::TickOutOfRange {
+                location: location(),
+                tick: 1,
+                ticks: 1,
+            },
+            "scenario-tick-out-of-range",
+        ),
+        (
+            ScenarioError::UnknownInstance {
+                location: location(),
+                path: "a".into(),
+            },
+            "scenario-unknown-instance",
+        ),
+        (
+            ScenarioError::UnknownCell {
+                location: location(),
+                instance: String::new(),
+                pos: p(),
+            },
+            "scenario-unknown-cell",
+        ),
+        (
+            ScenarioError::NotButton {
+                location: location(),
+                instance: String::new(),
+                pos: p(),
+            },
+            "scenario-not-button",
+        ),
+        (
+            ScenarioError::NotInput {
+                location: location(),
+                instance: String::new(),
+                pos: p(),
+            },
+            "scenario-not-input",
+        ),
+        (
+            ScenarioError::UnknownConsole {
+                location: location(),
+                name: "c".into(),
+                index: 0,
+            },
+            "scenario-unknown-console",
+        ),
+    ];
     let simulation = [
         (SimulationError::UnknownCell(p()), "unknown-cell"),
         (
@@ -290,6 +368,17 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
             "not-interactive-input",
         ),
         (
+            SimulationError::NotInputTarget {
+                instance: String::new(),
+                pos: p(),
+            },
+            "not-input-target",
+        ),
+        (
+            SimulationError::InvalidTimeAdvance { ms: "-1".into() },
+            "invalid-time-advance",
+        ),
+        (
             SimulationError::InvalidCoordinate {
                 x: "0.5".into(),
                 y: "0".into(),
@@ -306,6 +395,7 @@ fn all_codes() -> Vec<(&'static str, &'static str)> {
     let mut result = Vec::new();
     result.extend(circuit.iter().map(|(e, c)| (e.code(), *c)));
     result.extend(format.iter().map(|(e, c)| (e.code(), *c)));
+    result.extend(scenario.iter().map(|(e, c)| (e.code(), *c)));
     result.extend(parse.iter().map(|(e, c)| (e.code(), *c)));
     result.extend(simulation.iter().map(|(e, c)| (e.code(), *c)));
     result.extend(other);
@@ -379,6 +469,7 @@ fn info_serializes_pos_as_array() {
             "column": null,
             "console_name": null,
             "console_component_index": null,
+            "scenario_location": null,
         })
     );
 }
@@ -418,13 +509,20 @@ fn console_target_errors_have_pos_only_for_root() {
                 instance: instance.into(),
                 pos: p(),
             },
+            CircuitError::ConsoleButtonLightNotLight {
+                console: "main".into(),
+                index: 2,
+                instance: instance.into(),
+                pos: p(),
+            },
         ]
     };
     for err in make("") {
         assert_eq!(err.pos(), Some(p()));
         let message = err.to_string();
         assert!(message.starts_with(r#"console "main" "#), "{message}");
-        assert!(message.contains("#2 target (1, 2)"), "{message}");
+        assert!(message.contains("#2 "), "{message}");
+        assert!(message.contains("target (1, 2)"), "{message}");
         assert!(!message.contains("in instance"), "{message}");
     }
     for err in make("a/b") {
@@ -432,4 +530,25 @@ fn console_target_errors_have_pos_only_for_root() {
         let message = err.to_string();
         assert!(message.ends_with(r#" in instance "a/b""#), "{message}");
     }
+}
+
+/// シナリオのエラーは場所を持ち、pos はルートを指すときだけ持つ。
+#[test]
+fn scenario_errors_have_location_and_pos_only_for_root() {
+    let not_input = |instance: &str| ScenarioError::NotInput {
+        location: "events[3]".into(),
+        instance: instance.into(),
+        pos: p(),
+    };
+    let root = not_input("").info();
+    assert_eq!(root.scenario_location.as_deref(), Some("events[3]"));
+    assert_eq!(root.pos, Some(p()));
+    assert_eq!(not_input("a").info().pos, None);
+
+    let console = ScenarioError::ConsoleComponentNotButton {
+        location: "events[3]".into(),
+        name: "c".into(),
+        index: 0,
+    };
+    assert_eq!(console.code(), "scenario-not-button");
 }

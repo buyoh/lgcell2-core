@@ -1,0 +1,11 @@
+{
+  "wires": [
+    { "s": [0, 0], "d": [1, 0], "k": "p" },
+    { "s": [0, 0], "d": [1, 1], "k": "n" }
+  ],
+  "components": [
+    { "type": "tester", "target": [1, 1], "expected": "11x" },
+    { "type": "generator", "target": [0, 0], "pattern": "010" },
+    { "type": "tester", "target": [1, 0], "expected": "00" }
+  ]
+}

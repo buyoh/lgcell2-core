@@ -1,0 +1,11 @@
+{
+  "error_contains": "must lie after all input ports",
+  "code": "sub-cell-outside-band",
+  "sub_circuit_path": [
+    "panel"
+  ],
+  "pos": [
+    3,
+    0
+  ]
+}

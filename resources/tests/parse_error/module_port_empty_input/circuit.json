@@ -2,6 +2,6 @@
   "wires": [],
   "modules": [{ "def": "source", "in": [], "out": [[5, 0]] }],
   "defs": {
-    "source": { "wires": [{ "src": [0, 0], "dst": [1, 0], "kind": "negative" }], "in": [], "out": [[1, 0]] }
+    "source": { "wires": [{ "s": [0, 0], "d": [1, 0], "k": "n" }], "in": [], "out": [[1, 0]] }
   }
 }

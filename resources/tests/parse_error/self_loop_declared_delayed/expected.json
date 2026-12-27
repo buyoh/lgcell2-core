@@ -1,0 +1,5 @@
+{
+  "error_contains": "self-loop wire is not allowed",
+  "code": "self-loop",
+  "pos": [0, 0]
+}
