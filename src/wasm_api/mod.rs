@@ -1,6 +1,7 @@
 mod coord;
 mod error;
 mod legacy;
+mod number;
 mod simulator;
 mod types;
 

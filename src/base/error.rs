@@ -568,8 +568,12 @@ pub enum SimulationError {
 
     /// 座標（WASM の `setCell` などの `x` / `y`）が整数でないか、i32 の範囲外。
     /// x / y は渡された値の表示（`Pos` で表せないため文字列で持つ）。
-    #[error("invalid coordinate: ({x}, {y}) (must be integers in the 32-bit signed range)")]
+    #[error("invalid coordinate: ({x}, {y}) (must be signed 32-bit integers)")]
     InvalidCoordinate { x: String, y: String },
+
+    /// 外部（WASM API）から渡されたステップ数が、32 ビットの符号なし整数でない。
+    #[error("invalid max steps: {0} (must be an integer from 0 to 4294967295)")]
+    InvalidMaxSteps(String),
 }
 
 // ---- エラーコード ----
@@ -844,6 +848,7 @@ impl SimulationError {
             SimulationError::NotInputTarget { .. } => "not-input-target",
             SimulationError::InvalidTimeAdvance { .. } => "invalid-time-advance",
             SimulationError::InvalidCoordinate { .. } => "invalid-coordinate",
+            SimulationError::InvalidMaxSteps(_) => "invalid-max-steps",
         }
     }
 }

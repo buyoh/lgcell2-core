@@ -105,6 +105,27 @@ fn single_cell_circuit() -> Circuit {
         .expect("circuit must be valid")
 }
 
+/// 修正前は Ctrl+C が無視され、`q` 以外で終了できなかった。一時停止中でも終了する。
+#[test]
+fn ctrl_c_exits_even_while_paused() {
+    let events = vec![Some(KeyInput::Char(' ')), Some(KeyInput::Interrupt)];
+    let console = StubConsole::new((20, 4), events);
+    let data = Rc::clone(&console.data);
+
+    let result = run_view_loop_with_config(
+        console,
+        single_cell_circuit(),
+        Duration::from_millis(200),
+        Some(10),
+    );
+
+    assert!(result.is_ok());
+    let borrowed = data.borrow();
+    assert_eq!(borrowed.leave_count, 1);
+    // 最初の描画と、Space の後の描画だけ（Ctrl+C でループを抜ける）
+    assert_eq!(borrowed.frames.len(), 2);
+}
+
 #[test]
 fn q_key_exits_and_restores_terminal() {
     let console = StubConsole::new((20, 4), vec![Some(KeyInput::Char('q'))]);

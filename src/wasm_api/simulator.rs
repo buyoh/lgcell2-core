@@ -11,6 +11,7 @@ use crate::simulation::{Simulator, SimulatorSimple, StepResult};
 
 use super::coord::pos_from_js;
 use super::error::to_js_error;
+use super::number::steps_from_js;
 use super::types::{
     WasmCellState, WasmConsole, WasmConsoleComponent, WasmConsoleLightRef, WasmConsoleRegion,
     WasmExpansionLimits, WasmInteractiveInput, WasmOutputComponent, WasmStepRunResult,
@@ -78,8 +79,10 @@ impl WasmSimulator {
     /// 完了しなければ `completed: false` を返し、JS 側で
     /// `setTimeout` 後に再呼び出しすることで UI フリーズを防ぐ。
     /// セル数 0 の回路では 1 ステップで tick が完了する（`steps_executed: 1`）。
+    /// `max_steps` が 0〜2^32−1 の整数でなければ `invalid-max-steps` のエラーを throw する。
     #[wasm_bindgen(js_name = "runSteps")]
-    pub fn run_steps(&mut self, max_steps: u32) -> WasmStepRunResult {
+    pub fn run_steps(&mut self, max_steps: f64) -> Result<WasmStepRunResult, JsValue> {
+        let max_steps = steps_from_js(max_steps).map_err(|e| to_js_error(e.info()))?;
         let mut steps_executed = 0u32;
         let mut ticks_completed = 0u32;
         for _ in 0..max_steps {
@@ -90,11 +93,11 @@ impl WasmSimulator {
                 break;
             }
         }
-        WasmStepRunResult {
+        Ok(WasmStepRunResult {
             steps_executed,
             ticks_completed,
             completed: ticks_completed > 0,
-        }
+        })
     }
 
     /// 完了した tick 数を返す（JavaScript `BigInt`。tick 番号ではない）。
@@ -538,7 +541,7 @@ mod tests {
         }))
         .unwrap();
         // ルート 2 セル + 内部 1 セル
-        let result = sim.run_steps(1000);
+        let result = sim.run_steps(1000.0).unwrap();
         assert_eq!(result.steps_executed, 3);
         assert!(result.completed);
     }
@@ -547,7 +550,7 @@ mod tests {
     #[test]
     fn empty_circuit_from_json_runs_steps() {
         let mut sim = WasmSimulator::from_json(r#"{"wires":[]}"#, None).unwrap();
-        let result = sim.run_steps(10);
+        let result = sim.run_steps(10.0).unwrap();
         assert!(result.completed);
         assert_eq!(result.steps_executed, 1);
         assert_eq!(result.ticks_completed, 1);

@@ -121,7 +121,8 @@ impl SimulationError {
             | SimulationError::UnknownInstance(_)
             | SimulationError::InvalidTimeAdvance { .. }
             // Pos で表せない座標なので pos はない
-            | SimulationError::InvalidCoordinate { .. } => {}
+            | SimulationError::InvalidCoordinate { .. }
+            | SimulationError::InvalidMaxSteps(_) => {}
         }
         info
     }

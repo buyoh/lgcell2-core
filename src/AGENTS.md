@@ -78,6 +78,7 @@ src/
 │   ├── simulator.rs    #   WasmSimulator（ステートフル API）
 │   ├── legacy.rs       #   simulate（JSON 文字列を返す旧 API）
 │   ├── coord.rs        #   JS の数の座標 → Pos（pos_from_js。i32 で表せない値はエラー）
+│   ├── number.rs       #   JS の number → runSteps のステップ数（u32 の範囲外・整数でない値を拒否）
 │   ├── error.rs        #   ErrorInfo → throw する Error オブジェクト
 │   └── types.rs        #   TS 型を生成する出力型・WasmExpansionLimits（tsify）
 └── bin/lgcell2/        # CLI（cli feature のみ）
